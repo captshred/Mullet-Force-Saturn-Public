@@ -20,3 +20,10 @@ Runtime artwork and gameplay are unchanged.
 - [Vehicle refinement before and after at 4×](https://github.com/captshred/Mullet-Force-Saturn-Public/blob/feature/level1-progression-p1/docs/garage-bruce-realignment-preview/08-vehicle-refinement-4x.png) compares the second preview against the proposed placement, including the straight-on lifted pickup, relocated shadows and reflections, and locally spaced parking lines.
 
 The original palette and native dimensions are preserved. Runtime integration awaits artwork approval.
+
+## Yellow car correction and gameplay scale
+
+- [Corrected native indexed panorama](https://github.com/captshred/Mullet-Force-Saturn-Public/blob/feature/level1-progression-p1/docs/garage-bruce-realignment-preview/09-corrected-yellow-native.png) uses a fresh cut from the full-resolution yellow sedan reference. The truck, red car and their surrounding pixels match the previous preview.
+- [320 × 240 gameplay scale comparison](https://github.com/captshred/Mullet-Force-Saturn-Public/blob/feature/level1-progression-p1/docs/garage-bruce-realignment-preview/10-gameplay-scale-viewport.png) places Buck, Chuck and Corporate Punk at camera X2690 using their staged idle textures, normal draw offsets and 1× runtime scale. This is a simulated composition for scale review.
+
+Runtime integration awaits artwork approval.
