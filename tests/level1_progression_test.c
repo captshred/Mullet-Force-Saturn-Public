@@ -29,7 +29,7 @@ static void wait_for_spawn(mf_game *g, int coop)
 
 static void complete_street(int coop)
 {
-    static const int quotas[]={6,7,7,6};
+    static const int quotas[2][4]={{6,7,7,6},{10,12,12,10}};
     mf_game g;
     mf_game_init(&g);
     g.started=1;
@@ -37,7 +37,7 @@ static void complete_street(int coop)
     if(coop)recover_player(&g,1,1);
     for(unsigned index=0;index<MF_ENCOUNTER_COUNT;index++) {
         const mf_encounter_definition *e=encounter(&g);
-        assert(g.encounter_index==index && mf_encounter_quota(&g)==quotas[index]);
+        assert(g.encounter_index==index && mf_encounter_quota(&g)==quotas[coop][index]);
         assert(!g.encounter_kos && !mf_encounter_go(&g));
         for(int t=0;t<2100 && g.players[0].x<e->player_limit*256;t++) {
             tick(&g,MF_RIGHT,coop?MF_RIGHT:0,coop?3:1);
@@ -47,7 +47,7 @@ static void complete_street(int coop)
         assert(g.camera==mf_encounter_camera_cap(e));
         assert(g.players[0].x/256-g.camera==MF_ENCOUNTER_SCREEN_RIGHT);
         if(e->dependencies&MF_ENCOUNTER_WAIT_VEHICLE)assert(g.vehicle_tick>0);
-        for(int credit=1;credit<=e->quota;credit++) {
+        for(int credit=1;credit<=quotas[coop][index];credit++) {
             wait_for_spawn(&g,coop);
             int slot=0;
             while(!g.enemies[slot].hp)++slot;
@@ -83,7 +83,7 @@ static void complete_street(int coop)
             assert(g.encounter_index==index+1 && !mf_encounter_go(&g));
         }
     }
-    assert(g.stage_kills==26 && g.stage==MF_STAGE_LEVEL1);
+    assert(g.stage_kills==(coop?44:26) && g.stage==MF_STAGE_LEVEL1);
     for(int t=0;t<400 && !mf_bruce_approach(&g.bruce,&g);t++)
         tick(&g,MF_RIGHT,coop?MF_RIGHT:0,coop?3:1);
     assert(g.bruce.approach && !mf_encounter_go(&g));
@@ -111,7 +111,7 @@ static void complete_street(int coop)
     g.bruce.state=MF_BRUCE_READY;
     mf_bruce_receive(&g.bruce,MF_BRUCE_MAX_HP,0,1);
     for(int t=0;t<120;t++)tick(&g,0,0,coop?3:1);
-    assert(g.bruce.state==MF_BRUCE_DEFEATED && g.stage_kills==26);
+    assert(g.bruce.state==MF_BRUCE_DEFEATED && g.stage_kills==(coop?44:26));
     assert(g.stage==MF_STAGE_LEVEL1);
 }
 
@@ -219,7 +219,7 @@ static void check_reveal_interlock(void)
     mf_game_init(&g);
     mf_section_init(&g,MF_SECTION_GARAGE);
     assert(mf_encounter_camera_cap(encounter(&g))==2616 && encounter(&g)->player_limit==2910 &&
-           encounter(&g)->restart_x==2640 && encounter(&g)->quota==6);
+           encounter(&g)->restart_x==2640 && mf_encounter_quota(&g)==6);
     mf_section_init(&g,MF_SECTION_BRUCE);
     assert(g.camera==2860 && g.players[0].x==3002*256 && g.encounter_kos==6);
     assert(mf_bruce_approach(&g.bruce,&g));
@@ -553,12 +553,75 @@ static void check_victory(unsigned survivors,int x0,int x1,int y0,int y1)
     assert(!g.victory_state);
 }
 
+static void check_drop_in_quotas(void)
+{
+    static const mf_section starts[]={MF_SECTION_OPENING,MF_SECTION_INTERSECTION,
+                                      MF_SECTION_DOWNHILL,MF_SECTION_GARAGE};
+    const unsigned idle[]={0,0}, join[]={0,MF_START};
+    for(unsigned i=0;i<MF_ENCOUNTER_COUNT;i++) {
+        mf_game g;
+        mf_game_init(&g);
+        mf_section_init(&g,starts[i]);
+        const mf_encounter_definition *e=encounter(&g);
+        assert(g.encounter_index==i && mf_encounter_quota(&g)==e->solo_quota);
+        g.vehicle_tick=VEHICLE_END+1;
+        g.spawn_wait=500;
+        g.encounter_kos=e->solo_quota-2;
+        int earned=g.encounter_kos;
+        unsigned seed=g.spawn_rng;
+        mf_game_step_inputs(&g,idle,join,3);
+        assert(g.players[1].active && mf_enemy_limit(&g)==3);
+        assert(g.encounter_kos==earned && mf_encounter_quota(&g)==e->coop_quota);
+        assert(!mf_encounter_go(&g) && g.spawn_rng==seed && g.spawn_wait==499);
+        g.players[1].health=0;
+        g.players[1].defeated=4;
+        mf_game_step_inputs(&g,idle,idle,3);
+        assert(mf_encounter_quota(&g)==e->coop_quota);
+        mf_game_step_inputs(&g,idle,idle,1);
+        assert(!g.players[1].active && mf_enemy_limit(&g)==2);
+        assert(g.encounter_kos==earned && mf_encounter_quota(&g)==e->coop_quota);
+        assert(mf_encounter_restart(&g));
+        assert(!g.encounter_kos && mf_encounter_quota(&g)==e->solo_quota);
+
+        /* Join on the tick that otherwise awards GO after the last solo KO. */
+        g.vehicle_tick=VEHICLE_END+1;
+        g.encounter_kos=e->solo_quota;
+        mf_game_step_inputs(&g,idle,join,3);
+        assert(g.encounter_kos==e->solo_quota && mf_encounter_quota(&g)==e->coop_quota);
+        assert(!mf_encounter_go(&g));
+        assert(mf_encounter_restart(&g));
+        assert(!g.encounter_kos && mf_encounter_quota(&g)==e->coop_quota);
+
+        mf_section_init(&g,MF_SECTION_BRUCE);
+        assert(g.players[1].active && g.encounter_cleared && mf_encounter_garage_cleared(&g));
+        assert(g.encounter_kos==10 && mf_encounter_quota(&g)==10);
+        mf_game_init(&g); /* The same fresh state used after a global reset. */
+        assert(!g.players[1].active && !g.encounter_kos && mf_encounter_quota(&g)==6);
+
+        /* Once GO is earned, the completed quota stays frozen. */
+        mf_section_init(&g,starts[i]);
+        g.vehicle_tick=VEHICLE_END+1;
+        g.encounter_kos=e->solo_quota;
+        mf_game_step_inputs(&g,idle,idle,1);
+        assert(mf_encounter_go(&g));
+        mf_game_step_inputs(&g,idle,join,3);
+        assert(g.players[1].active && mf_encounter_go(&g));
+        assert(g.encounter_kos==e->solo_quota && mf_encounter_quota(&g)==e->solo_quota);
+        if(i+1<MF_ENCOUNTER_COUNT) {
+            for(int t=0;t<900 && g.encounter_index==i;t++)tick(&g,MF_RIGHT,MF_RIGHT,3);
+            assert(g.encounter_index==i+1 && !g.encounter_kos);
+            assert(mf_encounter_quota(&g)==encounter(&g)->coop_quota);
+        }else assert(mf_encounter_garage_cleared(&g));
+    }
+}
+
 int main(void)
 {
     assert(mf_encounter_config_valid());
     assert(MF_ENCOUNTER_COUNT==4);
     complete_street(0);
     complete_street(1);
+    check_drop_in_quotas();
     check_menu_and_population();
     check_empty_gate_spawn();
     check_reveal_interlock();

@@ -182,7 +182,8 @@ static int encounter_right(const mf_game *g)
 
 int mf_encounter_quota(const mf_game *g)
 {
-    return encounter(g)->quota;
+    const mf_encounter_definition *e=encounter(g);
+    return g->encounter_coop?e->coop_quota:e->solo_quota;
 }
 
 int mf_encounter_go(const mf_game *g)
@@ -194,7 +195,7 @@ int mf_encounter_go(const mf_game *g)
 int mf_encounter_garage_cleared(const mf_game *g)
 {
     return g->encounter_index+1==MF_ENCOUNTER_COUNT && g->encounter_cleared &&
-           g->encounter_kos==encounter(g)->quota;
+           g->encounter_kos==mf_encounter_quota(g);
 }
 
 int mf_encounter_config_valid(void)
@@ -205,7 +206,7 @@ int mf_encounter_config_valid(void)
         const mf_encounter_definition *e=&mf_encounters[i];
         int next=i+1<MF_ENCOUNTER_COUNT?mf_encounters[i+1].activation_x:MF_BRUCE_LOT_FIRST;
         int cap=mf_encounter_camera_cap(e);
-        if(!e->name || !*e->name || e->activation_x>=next || e->quota<1 || e->quota>99 ||
+        if(!e->name || !*e->name || e->activation_x>=next || e->solo_quota<1 || e->coop_quota<e->solo_quota || e->coop_quota>99 ||
            e->restart_x<e->activation_x || e->restart_x>e->player_limit ||
            e->player_limit>=next || cap<0 || cap>=MF_BRUCE_CAMERA_MIN ||
            cap<e->activation_x-MF_ENCOUNTER_SCREEN_RIGHT || e->restart_x-142>cap ||
@@ -379,6 +380,7 @@ static void recover_player(mf_game *g,int index,int joining)
 #endif
 #if MF_LEVEL1_PROGRESSION
     if(encounter_locked(g)) {
+        if(index==1 && joining)g->encounter_coop=1;
         p->x=clamp(p->x,encounter_left(g)*256,encounter_right(g)*256);
         p->y=mf_world_clamp_y(p->x,p->y);
     }
@@ -411,7 +413,7 @@ static void stage_defeat(mf_game *g,int index)
         ))return;
     ++g->stage_kills;
 #if MF_LEVEL1_PROGRESSION
-    if(encounter_locked(g) && g->encounter_kos<encounter(g)->quota)++g->encounter_kos;
+    if(encounter_locked(g) && g->encounter_kos<mf_encounter_quota(g))++g->encounter_kos;
 #endif
 #if !MF_LEVEL1_WORLD_FLOW
     if(g->stage_kills==MF_STAGE_KILL_TARGET) {
@@ -434,7 +436,7 @@ static void stage_spawns(mf_game *g)
     unsigned roll;
     if(g->stage!=MF_STAGE_LEVEL1 || g->street_spawns_suspended)return;
 #if MF_LEVEL1_PROGRESSION
-    if(!encounter_locked(g) || live_enemies(g)>=e->quota-g->encounter_kos)return;
+    if(!encounter_locked(g) || live_enemies(g)>=mf_encounter_quota(g)-g->encounter_kos)return;
 #endif
     if(g->spawn_wait>0 && --g->spawn_wait>0)return;
     free_slots=mf_enemy_limit(g)-mf_enemy_count(g);
@@ -531,6 +533,7 @@ static void encounter_advance(mf_game *g)
         if(living(&g->players[i]) && g->players[i].x>=mf_encounters[next].activation_x*256) {
             g->encounter_index=next;
             g->encounter_kos=g->encounter_cleared=0;
+            g->encounter_coop=g->players[1].active;
             g->spawn_wait=encounter(g)->spawn_delay;
             g->spawn_pair=0;
             return;
@@ -540,7 +543,7 @@ static void encounter_advance(mf_game *g)
 
 static void encounter_clear(mf_game *g)
 {
-    if(!encounter_locked(g) || g->encounter_kos<encounter(g)->quota || mf_enemy_count(g))return;
+    if(!encounter_locked(g) || g->encounter_kos<mf_encounter_quota(g) || mf_enemy_count(g))return;
     if((encounter(g)->dependencies&MF_ENCOUNTER_WAIT_VEHICLE) && g->vehicle_tick<=VEHICLE_END)return;
     g->encounter_cleared=1;
 }
@@ -1108,7 +1111,7 @@ void mf_section_init(mf_game *g, mf_section section)
     const mf_encounter_definition *e=encounter(g);
     g->spawn_wait=e->spawn_delay;
     if(section>=MF_SECTION_BRUCE) {
-        g->encounter_kos=e->quota;
+        g->encounter_kos=mf_encounter_quota(g);
         g->encounter_cleared=1;
     }
     else {

@@ -146,6 +146,7 @@ typedef struct {
 #if MF_LEVEL1_PROGRESSION
     unsigned encounter_index;
     int encounter_kos, encounter_cleared;
+    unsigned char encounter_coop; /* Latched until the next encounter or restart. */
     unsigned short victory_tick;
     unsigned char victory_state, victory_right_player;
 #endif

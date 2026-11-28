@@ -14,15 +14,15 @@ the fighter gate minus 294 pixels. Both sides use the existing 26-pixel
 padding on a 320-pixel viewport. While locked, the same visible bounds
 constrain walking, knockback, recovery, and enemy placement.
 
-| Encounter | Activation X | Camera limit | Player limit | Restart X | KOs | Spawn delay (ticks) | Pair chance |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Opening street | 26 | 985 | 1279 | 100 | 6 | 90–150 | 25% |
-| Intersection | 1280 | 1625 | 1919 | 1570 | 7 | 66–120 | 40% |
-| Downhill street | 1920 | 2265 | 2559 | 1950 | 7 | 45–90 | 50% |
-| Garage approach | 2560 | 2616 | 2910 | 2640 | 6 | 30–66 | 65% |
+| Encounter | Activation X | Camera limit | Player limit | Restart X | 1P KOs | 2P KOs | Spawn delay (ticks) | Pair chance |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Opening street | 26 | 985 | 1279 | 100 | 6 | 10 | 90–150 | 25% |
+| Intersection | 1280 | 1625 | 1919 | 1570 | 7 | 12 | 66–120 | 40% |
+| Downhill street | 1920 | 2265 | 2559 | 1950 | 7 | 12 | 45–90 | 50% |
+| Garage approach | 2560 | 2616 | 2910 | 2640 | 6 | 10 | 30–66 | 65% |
 
 Each row defines its name, activation, fighter limit, restart,
-quota, spawn delay and jitter, staggered-pair chance, enemy mask, and event
+solo and co-op quotas, spawn delay and jitter, staggered-pair chance, enemy mask, and event
 dependency bits. Both Corporate Punk and Ricky are enabled in the initial
 rows. The existing class schedule still selects among allowed types. A
 paired spawn uses the shared 18–36 tick delay. Placement retries use the
@@ -43,7 +43,7 @@ boundaries, update the expected rows and quotas in
 The vehicle trigger stays at X2240. The row covering it must use
 `MF_ENCOUNTER_WAIT_VEHICLE` and restart at or before the trigger. Reaching
 the downhill quota before the ambush leaves the gate locked until the car
-passes are complete. The garage gate opens after six credited KOs and
+passes are complete. The garage gate opens after six solo or ten co-op credited KOs and
 retirement of all street enemies. After GO, the Bruce bank handoff waits for
 a lead fighter at X3002, the shared camera at X2860 or farther right, and
 all living fighters inside X2866–3174. The existing bank drain and audio
@@ -58,7 +58,11 @@ with the standard 26-pixel sprite padding.
 The first living fighter to reach the next activation after a clear advances
 the encounter. The existing camera tether continues to control visibility
 for both players, and the existing floor milestones still govern
-backtracking. Local progress survives joining, disconnecting and defeat.
+backtracking. A second player joining raises an uncleared encounter to its co-op quota
+without changing its KO count. The HUD uses the new quota immediately.
+Knockdown and disconnect leave that encounter's quota in place. Once GO
+appears, its completed quota is frozen. The next encounter, Restart, and
+Section Select choose their quota from the active player configuration.
 After a disconnect, excess living enemies retire without KO credit on the
 next advancing gameplay tick. Already dying enemies finish normally.
 
