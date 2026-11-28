@@ -44,7 +44,9 @@ static inline int mf_world_clamp_y(int x_fixed, int y_fixed)
 #if MF_LEVEL1_WORLD_FLOW
 #ifndef MF_WORLD_WIDTH
 #define MF_WORLD_WIDTH 3200
+#if !MF_LEVEL1_PROGRESSION
 #define MF_WORLD_RIGHT 3130
+#endif
 #endif
 #define MF_WORLD_BEND_X 1920
 #define MF_WORLD_SLOPE_END 2560

@@ -46,10 +46,12 @@ the downhill quota before the ambush leaves the gate locked until the car
 passes are complete. The garage gate opens after six credited KOs and
 retirement of all street enemies. After GO, the Bruce bank handoff waits for
 a lead fighter at X3002, the shared camera at X2860 or farther right, and
-all living fighters inside X2866–3130. The existing bank drain and audio
+all living fighters inside X2866–3174. The existing bank drain and audio
 handoff then run before the entrance. Bruce launches from X3244 and lands
 at X3040 over 48 ticks, with the unchanged 78-pixel apex. The camera holds
-the reveal through the jump, then uses X2840 as its arena floor.
+the reveal through the jump, then uses X2840 as its arena floor. At the
+final camera cap of X2880, the front boundary projects to screen X294
+with the standard 26-pixel sprite padding.
 
 ## Checkpoints and developer controls
 
@@ -108,10 +110,10 @@ song on control 0 and continues to service the existing defeat SFX. The
 victory song is disabled until an owner-supplied cue is available. The
 hold state is the point to use a cue completion signal in the future.
 
-Surviving heroes walk at 390/256 pixels per tick toward the arcade doors
-at X3098 and lane Y158, with 20 pixels between co-op destinations. Each
-hero stays inside the normal rear boundary until passing the parked cars
-at X3000. The 30-tick fade starts at lead X3060 once all surviving heroes
-reach lane Y184 or deeper and are within 24 pixels of their X marks. The sequence ends on the arcade interior card with
+Surviving heroes walk at 390/256 pixels per tick toward X3098 and the
+normal rear lane at Y183. A hero reaching that lane continues horizontally.
+Co-op destinations are 20 pixels apart, in the heroes' starting left-to-right
+order. The 30-tick fade starts at lead X3060 once all surviving heroes reach
+the rear lane and are within 24 pixels of their X marks. The sequence ends on the arcade interior card with
 the Level 1 game state retained. Pause and the developer toolkit remain
 available, and Restart replays the Bruce checkpoint.

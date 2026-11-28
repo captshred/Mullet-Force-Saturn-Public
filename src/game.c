@@ -1604,28 +1604,35 @@ static void victory_step(mf_game *g)
 
     int coop=living(&g->players[0]) && living(&g->players[1]);
     int ready=1,lead=MF_WORLD_LEFT;
-    for(int i=0;i<MF_PLAYERS;i++) {
+    int right=g->victory_right_player;
+    int spacing=MF_VICTORY_COOP_SPACING*256;
+    /* Preserve the initial order and build up spacing without moving either hero abruptly. */
+    int gap=g->players[right].x-g->players[1-right].x;
+    int min_gap=gap<spacing?gap:spacing;
+    for(int slot=0;slot<MF_PLAYERS;slot++) {
+        int i=slot?1-right:right;
         mf_player *p=&g->players[i];
         if(!living(p))continue;
         int offset=coop?(i==g->victory_right_player?1:-1)*MF_VICTORY_COOP_SPACING/2:0;
         int goal_x=(MF_VICTORY_TARGET_X+offset)*256;
-        /* Stay on the road until the actor has passed the parked cars. */
-        int rear=p->x<MF_VICTORY_CLEAR_CARS_X*256
-                 ? mf_world_rear_y(p->x) : MF_VICTORY_REAR_Y*256;
-        int goal_y=clamp(MF_VICTORY_TARGET_Y*256,rear,MF_ROAD_FRONT*256);
+        int goal_y=mf_world_rear_y(goal_x);
         int speed=MF_VICTORY_WALK_SPEED;
         if(p->x!=goal_x && p->y!=goal_y)speed=speed*181/256;
         int dx=clamp(goal_x-p->x,-speed,speed);
         int lane_speed=speed*3/4;
         int dy=clamp(goal_y-p->y,-lane_speed,lane_speed);
+        if(coop && i==right && dx<0)
+            dx=clamp(dx,g->players[1-right].x+min_gap-p->x,0);
+        if(coop && i!=right && dx>0)
+            dx=clamp(dx,0,g->players[right].x-min_gap-p->x);
         p->x+=dx;
-        p->y=clamp(p->y+dy,rear,MF_ROAD_FRONT*256);
+        p->y=mf_world_clamp_y(p->x,p->y+dy);
         p->facing=dx<0?-1:1;
         p->moving=dx || dy;
         p->walk=p->moving?p->walk+1:0;
         if(p->x/256>lead)lead=p->x/256;
-        if(abs_i(goal_x-p->x)>MF_VICTORY_FADE_APPROACH*256 ||
-           p->y>MF_VICTORY_FADE_Y*256)ready=0;
+        if(abs_i(goal_x-p->x)>MF_VICTORY_FADE_APPROACH*256 || p->y!=goal_y)
+            ready=0;
     }
     update_camera(g);
     if(g->victory_state==MF_VICTORY_WALK) {
