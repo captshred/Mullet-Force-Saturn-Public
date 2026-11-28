@@ -27,3 +27,10 @@ The original palette and native dimensions are preserved. Runtime integration aw
 - [320 × 240 gameplay scale comparison](https://github.com/captshred/Mullet-Force-Saturn-Public/blob/feature/level1-progression-p1/docs/garage-bruce-realignment-preview/10-gameplay-scale-viewport.png) places Buck, Chuck and Corporate Punk at camera X2690 using their staged idle textures, normal draw offsets and 1× runtime scale. This is a simulated composition for scale review.
 
 Runtime integration awaits artwork approval.
+
+## Downhill-to-parking transition preview
+
+- [Native indexed panorama](https://github.com/captshred/Mullet-Force-Saturn-Public/blob/feature/level1-progression-p1/docs/garage-bruce-realignment-preview/11-downhill-transition-native.png)
+- [Transition before and after at 4×](https://github.com/captshred/Mullet-Force-Saturn-Public/blob/feature/level1-progression-p1/docs/garage-bruce-realignment-preview/12-downhill-transition-before-after-4x.png)
+
+The draft continues the middle road hash, carries a faint pavement joint across X2561, and mixes original indexed pavement grain through the join. The parked vehicles and the X2790 amber reflection correction are untouched. Runtime integration awaits approval.
