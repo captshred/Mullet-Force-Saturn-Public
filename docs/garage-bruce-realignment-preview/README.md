@@ -6,3 +6,10 @@ These four PNGs are for visual review against the owner-tested P1 baseline `473b
 2. [Asphalt before and after](https://github.com/captshred/Mullet-Force-Saturn-Public/blob/feature/level1-progression-p1/docs/garage-bruce-realignment-preview/02-asphalt-before-after.png) — 4× comparison of the proposed amber reflection fade at world X2790.
 3. [Gate and checkpoint comparison](https://github.com/captshred/Mullet-Force-Saturn-Public/blob/feature/level1-progression-p1/docs/garage-bruce-realignment-preview/03-annotated-gates.png) — P1 and proposed fighter gates, camera caps, and restart positions. The garage quota stays at nine KOs.
 4. [Bruce entrance preview](https://github.com/captshred/Mullet-Force-Saturn-Public/blob/feature/level1-progression-p1/docs/garage-bruce-realignment-preview/04-entrance-viewport.png) — simulated 320 × 240 views at camera X2860 before entry and at Bruce's proposed landing at X3040.
+
+## Second parking lot preview
+
+- [Updated native indexed panorama](https://github.com/captshred/Mullet-Force-Saturn-Public/blob/feature/level1-progression-p1/docs/garage-bruce-realignment-preview/05-parking-native-panorama.png) shows the revised parking alignment and straight-on square-body pickup.
+- [Parking lot before and after at 4×](https://github.com/captshred/Mullet-Force-Saturn-Public/blob/feature/level1-progression-p1/docs/garage-bruce-realignment-preview/06-parking-before-after-4x.png) shows the revised cars, retaining wall, and bay marking across X2790. The draft retains the amber pavement fade from the first preview.
+
+Runtime artwork and gameplay are unchanged.
