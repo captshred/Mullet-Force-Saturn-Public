@@ -9,16 +9,19 @@ The existing developer toolkit workflow selects the complete Noah profile.
 Edit the ordered `mf_encounters` table in
 `src/level1_progression_config.h`. All coordinates are integer world pixels.
 The camera limit is the maximum **left edge** while the encounter is locked;
-the player limit is the maximum **fighter center**.
+the player limit is the maximum **fighter center**. The cap is derived as
+the fighter gate minus 294 pixels. Both sides use the existing 26-pixel
+padding on a 320-pixel viewport. While locked, the same visible bounds
+constrain walking, knockback, recovery, and enemy placement.
 
 | Encounter | Activation X | Camera limit | Player limit | Restart X | KOs | Spawn delay (ticks) | Pair chance |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Opening street | 26 | 1100 | 1279 | 100 | 6 | 90–150 | 25% |
-| Intersection | 1280 | 1740 | 1919 | 1570 | 7 | 66–120 | 40% |
-| Downhill street | 1920 | 2380 | 2559 | 1950 | 7 | 45–90 | 50% |
-| Garage approach | 2560 | 2710 | 2910 | 2640 | 7 | 30–66 | 65% |
+| Opening street | 26 | 985 | 1279 | 100 | 6 | 90–150 | 25% |
+| Intersection | 1280 | 1625 | 1919 | 1570 | 7 | 66–120 | 40% |
+| Downhill street | 1920 | 2265 | 2559 | 1950 | 7 | 45–90 | 50% |
+| Garage approach | 2560 | 2616 | 2910 | 2640 | 6 | 30–66 | 65% |
 
-Each row defines its name, activation, camera and fighter limits, restart,
+Each row defines its name, activation, fighter limit, restart,
 quota, spawn delay and jitter, staggered-pair chance, enemy mask, and event
 dependency bits. Both Corporate Punk and Ricky are enabled in the initial
 rows. The existing class schedule still selects among allowed types. A
@@ -40,7 +43,7 @@ boundaries, update the expected rows and quotas in
 The vehicle trigger stays at X2240. The row covering it must use
 `MF_ENCOUNTER_WAIT_VEHICLE` and restart at or before the trigger. Reaching
 the downhill quota before the ambush leaves the gate locked until the car
-passes are complete. The garage gate opens after nine credited KOs and
+passes are complete. The garage gate opens after six credited KOs and
 retirement of all street enemies. After GO, the Bruce bank handoff waits for
 a lead fighter at X3002, the shared camera at X2860 or farther right, and
 all living fighters inside X2866–3130. The existing bank drain and audio
@@ -105,9 +108,10 @@ song on control 0 and continues to service the existing defeat SFX. The
 victory song is disabled until an owner-supplied cue is available. The
 hold state is the point to use a cue completion signal in the future.
 
-Surviving heroes walk at 390/256 pixels per tick toward X3080 and lane
-Y206, with 20 pixels between co-op destinations. The 30-tick fade starts
-at lead X3060 once all surviving heroes are within 24 pixels of their
-marks on both axes. The sequence ends on the arcade interior card with
+Surviving heroes walk at 390/256 pixels per tick toward the arcade doors
+at X3098 and lane Y158, with 20 pixels between co-op destinations. Each
+hero stays inside the normal rear boundary until passing the parked cars
+at X3000. The 30-tick fade starts at lead X3060 once all surviving heroes
+reach lane Y184 or deeper and are within 24 pixels of their X marks. The sequence ends on the arcade interior card with
 the Level 1 game state retained. Pause and the developer toolkit remain
 available, and Restart replays the Bruce checkpoint.

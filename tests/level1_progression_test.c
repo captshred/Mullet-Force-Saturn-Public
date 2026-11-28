@@ -14,7 +14,7 @@ static void tick(mf_game *g, unsigned p1, unsigned p2, unsigned connected)
     }
     if(encounter_locked(g)) {
         const mf_encounter_definition *e=encounter(g);
-        assert(g->camera<=e->camera_limit);
+        assert(g->camera<=mf_encounter_camera_cap(e));
         for(int i=0;i<MF_PLAYERS;i++)
             if(living(&g->players[i]))assert(g->players[i].x<=e->player_limit*256);
     }
@@ -29,7 +29,7 @@ static void wait_for_spawn(mf_game *g, int coop)
 
 static void complete_street(int coop)
 {
-    static const int quotas[]={6,7,7,7};
+    static const int quotas[]={6,7,7,6};
     mf_game g;
     mf_game_init(&g);
     g.started=1;
@@ -44,6 +44,8 @@ static void complete_street(int coop)
             assert(mf_enemy_count(&g)<=mf_enemy_limit(&g));
         }
         assert(g.players[0].x==e->player_limit*256);
+        assert(g.camera==mf_encounter_camera_cap(e));
+        assert(g.players[0].x/256-g.camera==MF_ENCOUNTER_SCREEN_RIGHT);
         if(e->dependencies&MF_ENCOUNTER_WAIT_VEHICLE)assert(g.vehicle_tick>0);
         for(int credit=1;credit<=e->quota;credit++) {
             wait_for_spawn(&g,coop);
@@ -81,7 +83,7 @@ static void complete_street(int coop)
             assert(g.encounter_index==index+1 && !mf_encounter_go(&g));
         }
     }
-    assert(g.stage_kills==27 && g.stage==MF_STAGE_LEVEL1);
+    assert(g.stage_kills==26 && g.stage==MF_STAGE_LEVEL1);
     for(int t=0;t<400 && !mf_bruce_approach(&g.bruce,&g);t++)
         tick(&g,MF_RIGHT,coop?MF_RIGHT:0,coop?3:1);
     assert(g.bruce.approach && !mf_encounter_go(&g));
@@ -109,7 +111,7 @@ static void complete_street(int coop)
     g.bruce.state=MF_BRUCE_READY;
     mf_bruce_receive(&g.bruce,MF_BRUCE_MAX_HP,0,1);
     for(int t=0;t<120;t++)tick(&g,0,0,coop?3:1);
-    assert(g.bruce.state==MF_BRUCE_DEFEATED && g.stage_kills==27);
+    assert(g.bruce.state==MF_BRUCE_DEFEATED && g.stage_kills==26);
     assert(g.stage==MF_STAGE_LEVEL1);
 }
 
@@ -121,10 +123,10 @@ static void check_menu_and_population(void)
     for(int section=0;section<MF_SECTION_COUNT;section++) {
         mf_section_init(&g,(mf_section)section);
         assert(g.encounter_index==rows[section]);
-        assert(g.encounter_kos==(section>=MF_SECTION_BRUCE?7:0));
+        assert(g.encounter_kos==(section>=MF_SECTION_BRUCE?6:0));
         assert((section>=MF_SECTION_BRUCE)==g.encounter_cleared);
         if(section<MF_SECTION_BRUCE) {
-            assert(g.camera<=encounter(&g)->camera_limit);
+            assert(g.camera<=mf_encounter_camera_cap(encounter(&g)));
             assert(g.players[0].x<=encounter(&g)->player_limit*256);
             unsigned index=g.encounter_index;
             g.encounter_kos=2;
@@ -196,7 +198,7 @@ static void check_empty_gate_spawn(void)
     for(unsigned i=0;i<MF_ENCOUNTER_COUNT;i++) {
         g.encounter_index=i;
         const mf_encounter_definition *e=encounter(&g);
-        g.camera=e->camera_limit;
+        g.camera=mf_encounter_camera_cap(e);
         g.camera_floor=mf_world_checkpoint(g.camera);
         for(int x=g.camera+26;x<=e->player_limit;x+=13)
             for(int y=x;y<=e->player_limit;y+=13)
@@ -216,10 +218,10 @@ static void check_reveal_interlock(void)
     mf_game g;
     mf_game_init(&g);
     mf_section_init(&g,MF_SECTION_GARAGE);
-    assert(encounter(&g)->camera_limit==2710 && encounter(&g)->player_limit==2910 &&
-           encounter(&g)->restart_x==2640 && encounter(&g)->quota==7);
+    assert(mf_encounter_camera_cap(encounter(&g))==2616 && encounter(&g)->player_limit==2910 &&
+           encounter(&g)->restart_x==2640 && encounter(&g)->quota==6);
     mf_section_init(&g,MF_SECTION_BRUCE);
-    assert(g.camera==2860 && g.players[0].x==3002*256 && g.encounter_kos==7);
+    assert(g.camera==2860 && g.players[0].x==3002*256 && g.encounter_kos==6);
     assert(mf_bruce_approach(&g.bruce,&g));
     --g.camera;
     assert(!mf_bruce_approach(&g.bruce,&g));
@@ -233,9 +235,9 @@ static void check_reveal_interlock(void)
     mf_bruce_step(&g.bruce,&g);
     assert(!g.bruce.active);
     g.encounter_cleared=1;
-    g.encounter_kos=6;
+    g.encounter_kos=5;
     assert(!mf_bruce_approach(&g.bruce,&g));
-    g.encounter_kos=7;
+    g.encounter_kos=6;
     --g.encounter_index;
     assert(!mf_bruce_approach(&g.bruce,&g));
     ++g.encounter_index;
@@ -330,7 +332,7 @@ static void check_variable_depth(int coop)
     assert(landed && g.players[0].x>2560*256 && g.players[0].y==183*256);
 
     mf_section_init(&g,MF_SECTION_DOWNHILL);
-    g.camera=2370;g.vehicle_tick=VEHICLE_END+1;
+    g.encounter_cleared=1;g.camera=2370;g.vehicle_tick=VEHICLE_END+1;
     g.players[0].x=2479*256;g.players[0].y=mf_world_rear_y(g.players[0].x);
     g.players[0].hurt=2;g.players[0].knockback=650;
     int previous=g.players[0].y;
@@ -364,6 +366,39 @@ static void check_variable_depth(int coop)
             if(e->state==MF_ENEMY_ACTIVE)engaged=1;
         }
         assert(engaged);
+    }
+}
+
+static void check_camera_walls(void)
+{
+    static const int caps[]={985,1625,2265,2616};
+    for(unsigned i=0;i<MF_ENCOUNTER_COUNT;i++) {
+        mf_game g;
+        mf_game_init(&g);
+        g.started=1;
+        g.encounter_index=i;
+        g.camera=caps[i];
+        g.camera_floor=mf_world_checkpoint(g.camera);
+        g.vehicle_tick=VEHICLE_END+1;
+        g.spawn_wait=1;
+        recover_player(&g,1,1);
+        assert(mf_encounter_camera_cap(encounter(&g))==caps[i]);
+        int left=(caps[i]+26)*256, right=(caps[i]+294)*256;
+        g.players[0].x=left;
+        g.players[1].x=right;
+        for(int k=0;k<MF_PLAYERS;k++) {
+            g.players[k].y=200*256;
+            g.players[k].hurt=3;
+            g.players[k].knockback=k?1800:-1800;
+        }
+        /* Ground knockback and held directions cannot cross either edge. */
+        for(int t=0;t<8;t++) {
+            tick(&g,MF_LEFT,MF_RIGHT,3);
+            assert(g.players[0].x==left && g.players[1].x==right);
+            for(int k=0;k<MF_ENEMIES;k++)
+                if(g.enemies[k].hp)assert(g.enemies[k].x>=left && g.enemies[k].x<=right);
+        }
+        assert(live_enemies(&g)>0);
     }
 }
 
@@ -405,7 +440,7 @@ static void check_victory(unsigned survivors)
     for(int i=0;i<MF_PLAYERS;i++) {
         g.players[i].attack=5;g.players[i].hurt=20;g.players[i].knockback=900;
     }
-    g.score=1234;g.stage_kills=27;g.spawn_wait=1;
+    g.score=1234;g.stage_kills=26;g.spawn_wait=1;
     g.bruce=(mf_bruce){.active=1,.ready=1,.health=1,.state=MF_BRUCE_READY,
                       .x=2980*256,.y=203*256};
     mf_bruce_receive(&g.bruce,1,0,1);
@@ -431,7 +466,7 @@ static void check_victory(unsigned survivors)
     }
     assert(!g.players[0].active || !g.players[0].height);
     const unsigned pause[]={MF_START,0};
-    int fade_ticks=0;
+    int fade_ticks=0, walked_deeper=0;
     for(int t=0;t<420 && g.victory_state!=MF_VICTORY_INTERIOR;t++) {
         int camera=g.camera;
         mf_game_step_inputs(&g,manual,manual,survivors);
@@ -439,7 +474,10 @@ static void check_victory(unsigned survivors)
         assert(!(g.events&MF_BRUCE_VICTORY_MUSIC));
         for(int i=0;i<MF_PLAYERS;i++)if(survivors&(1u<<i)) {
             assert(abs_i(g.players[i].x-x[i])<=MF_VICTORY_WALK_SPEED);
-            assert(g.players[i].y>=mf_world_rear_y(g.players[i].x));
+            if(g.players[i].y<mf_world_rear_y(g.players[i].x)) {
+                assert(g.players[i].x>=MF_VICTORY_CLEAR_CARS_X*256);
+                walked_deeper=1;
+            }
             assert(!g.players[i].attack && !g.players[i].height);
             x[i]=g.players[i].x;
         }
@@ -456,6 +494,7 @@ static void check_victory(unsigned survivors)
             }
         }
     }
+    assert(walked_deeper);
     assert(fade_ticks==MF_VICTORY_FADE_TICKS && g.victory_state==MF_VICTORY_INTERIOR);
     assert(!mf_enemy_count(&g) && g.spawn_wait==1);
     for(int i=0;i<MF_PLAYERS;i++)if(survivors&(1u<<i)) {
@@ -468,7 +507,7 @@ static void check_victory(unsigned survivors)
     assert(g.stage==MF_STAGE_LEVEL1);
     mf_game_step_inputs(&g,manual,manual,3);
     assert(g.victory_state==MF_VICTORY_INTERIOR && !g.events);
-    assert(g.score==1234 && g.stage_kills==27 && g.players[0].health==43 && g.players[1].health==57);
+    assert(g.score==1234 && g.stage_kills==26 && g.players[0].health==43 && g.players[1].health==57);
     assert((unsigned)(g.players[0].active+2*g.players[1].active)==survivors);
     assert(mf_section_current(&g,MF_SECTION_GARAGE)==MF_SECTION_BRUCE);
     mf_game_step_inputs(&g,manual,pause,3);
@@ -494,6 +533,7 @@ int main(void)
     check_arena_combat();
     check_variable_depth(0);
     check_variable_depth(1);
+    check_camera_walls();
     check_lethal_victory_cue();
     check_victory(1);
     check_victory(2);

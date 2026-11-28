@@ -168,6 +168,18 @@ static int encounter_locked(const mf_game *g)
     return g->stage == MF_STAGE_LEVEL1 && !g->bruce.active && !g->encounter_cleared;
 }
 
+static int encounter_left(const mf_game *g)
+{
+    return g->camera+MF_ENCOUNTER_SCREEN_LEFT;
+}
+
+static int encounter_right(const mf_game *g)
+{
+    int screen_right=g->camera+MF_ENCOUNTER_SCREEN_RIGHT;
+    int gate=encounter(g)->player_limit;
+    return screen_right<gate?screen_right:gate;
+}
+
 int mf_encounter_quota(const mf_game *g)
 {
     return encounter(g)->quota;
@@ -192,12 +204,13 @@ int mf_encounter_config_valid(void)
     for(unsigned i=0;i<MF_ENCOUNTER_COUNT;i++) {
         const mf_encounter_definition *e=&mf_encounters[i];
         int next=i+1<MF_ENCOUNTER_COUNT?mf_encounters[i+1].activation_x:MF_BRUCE_LOT_FIRST;
+        int cap=mf_encounter_camera_cap(e);
         if(!e->name || !*e->name || e->activation_x>=next || e->quota<1 || e->quota>99 ||
            e->restart_x<e->activation_x || e->restart_x>e->player_limit ||
-           e->player_limit>=next || e->camera_limit<0 ||
-           e->camera_limit>=MF_BRUCE_CAMERA_MIN || e->camera_limit<e->activation_x-26 ||
-           e->camera_limit+294<e->player_limit || e->camera_limit+160>e->player_limit || e->restart_x-142>e->camera_limit ||
-           (i && e->camera_limit<mf_encounters[i-1].camera_limit) ||
+           e->player_limit>=next || cap<0 || cap>=MF_BRUCE_CAMERA_MIN ||
+           cap<e->activation_x-MF_ENCOUNTER_SCREEN_RIGHT || e->restart_x-142>cap ||
+           (i && (cap<mf_encounter_camera_cap(&mf_encounters[i-1]) ||
+                  cap<e->activation_x-MF_ENCOUNTER_SCREEN_LEFT)) ||
            e->spawn_delay<1 || e->spawn_delay>600 || e->spawn_jitter<0 || e->spawn_jitter>600 ||
            e->pair_percent<0 || e->pair_percent>100 ||
            !e->enemy_types || (e->enemy_types&~(MF_ENCOUNTER_PUNK|MF_ENCOUNTER_RICKY)) ||
@@ -263,20 +276,15 @@ static void enemy_spawn(mf_game *g,int index,int initial)
             unsigned pick=g->spawn_rng=g->spawn_rng*1664525u+1013904223u;
             cy=lanes[(pick>>16)&3];
 #if MF_LEVEL1_WORLD_FLOW
-            x=(n&1)?g->camera+384+(int)((pick>>8)&31u):g->camera-96;
-#if !MF_LEVEL1_PROGRESSION
-            if(!(n&1) && x<g->camera_floor+MF_WORLD_LEFT)continue;
-#endif
-            if(x<MF_ENEMY_WORLD_LEFT || x>MF_ENEMY_WORLD_RIGHT)continue;
 #if MF_LEVEL1_PROGRESSION
-            /* Keep the normal offscreen entry where there is room. Sample
-               the visible road too so a fighter waiting at the gate can
-               always get another opponent without walking back. */
-            if(n>=4) {
-                x=n<8?g->camera+26:g->camera+294;
-                cy=lanes[n&3];
-            }
-            x=clamp(x,g->camera_floor+MF_WORLD_LEFT,encounter(g)->player_limit);
+            /* Sample both edges and the middle, including when co-op
+               fighters are waiting at opposite walls. */
+            x=n<4?encounter_left(g):n<8?encounter_right(g):g->camera+160;
+            cy=lanes[n&3];
+#else
+            x=(n&1)?g->camera+384+(int)((pick>>8)&31u):g->camera-96;
+            if(!(n&1) && x<g->camera_floor+MF_WORLD_LEFT)continue;
+            if(x<MF_ENEMY_WORLD_LEFT || x>MF_ENEMY_WORLD_RIGHT)continue;
 #endif
 #else
             if(n<8)x=clamp(g->camera+((n&1)?344:-24),MF_WORLD_LEFT,MF_WORLD_RIGHT);
@@ -370,8 +378,10 @@ static void recover_player(mf_game *g,int index,int joining)
     if(bruce_arena_active(g))contain_arena_player(p);
 #endif
 #if MF_LEVEL1_PROGRESSION
-    if(encounter_locked(g) && p->x>encounter(g)->player_limit*256)
-        p->x=encounter(g)->player_limit*256;
+    if(encounter_locked(g)) {
+        p->x=clamp(p->x,encounter_left(g)*256,encounter_right(g)*256);
+        p->y=mf_world_clamp_y(p->x,p->y);
+    }
 #endif
     /* Recovery never resets another player, an enemy, barrels or the score. */
 }
@@ -1104,12 +1114,12 @@ void mf_section_init(mf_game *g, mf_section section)
     else {
         /* A tuned gate can move behind a fixed developer landmark. A
            section reset must still start inside its selected encounter. */
-        g->camera=clamp(g->camera,0,e->camera_limit);
+        g->camera=clamp(g->camera,0,mf_encounter_camera_cap(e));
         g->camera_floor=mf_world_checkpoint(g->camera);
-        int right=clamp(e->player_limit,g->camera+26,g->camera+294);
+        int right=encounter_right(g);
         for(int i=0;i<MF_PLAYERS;i++)
             if(g->players[i].active)
-                g->players[i].x=clamp(g->players[i].x,(g->camera+26)*256,right*256);
+                g->players[i].x=clamp(g->players[i].x,encounter_left(g)*256,right*256);
     }
 #endif
 #if MF_LEVEL1_PROGRESSION
@@ -1135,7 +1145,7 @@ int mf_encounter_restart(mf_game *g)
     mf_section_init(g,MF_SECTION_OPENING);
     g->encounter_index=index;
     g->spawn_wait=e->spawn_delay;
-    g->camera=clamp(e->restart_x-142,0,e->camera_limit);
+    g->camera=clamp(e->restart_x-142,0,mf_encounter_camera_cap(e));
     g->camera_floor=mf_world_checkpoint(g->camera);
     g->players[0].x=e->restart_x*256;
     if(g->players[1].active)
@@ -1236,11 +1246,14 @@ static void player_step(mf_game *g,int index,unsigned held,unsigned pressed)
     }
     if(p->landing)--p->landing;
     if(p->hurt){
-        int hi=MF_WORLD_RIGHT;
+        int lo=MF_WORLD_LEFT,hi=MF_WORLD_RIGHT;
 #if MF_LEVEL1_PROGRESSION
-        if(encounter_locked(g))hi=encounter(g)->player_limit;
+        if(encounter_locked(g)) {
+            lo=encounter_left(g);
+            hi=encounter_right(g);
+        }
 #endif
-        --p->hurt;p->x=clamp(p->x+p->knockback,MF_WORLD_LEFT*256,hi*256);p->knockback=p->knockback*3/4;
+        --p->hurt;p->x=clamp(p->x+p->knockback,lo*256,hi*256);p->knockback=p->knockback*3/4;
 #if MF_LEVEL1_PROGRESSION
         p->y=mf_world_clamp_y(p->x,p->y);
 #endif
@@ -1333,7 +1346,10 @@ static void player_step(mf_game *g,int index,unsigned held,unsigned pressed)
         const mf_player *other=&g->players[1-index];
         if(hi>MF_WORLD_RIGHT*256)hi=MF_WORLD_RIGHT*256;
 #if MF_LEVEL1_PROGRESSION
-        if(encounter_locked(g) && hi>encounter(g)->player_limit*256)hi=encounter(g)->player_limit*256;
+        if(encounter_locked(g)) {
+            lo=encounter_left(g)*256;
+            hi=encounter_right(g)*256;
+        }
 #endif
         if(living(other)) {
             if(p->x>=other->x && dx>0 && other->x+MF_WORLD_PAIR_SPAN*256<hi)hi=other->x+MF_WORLD_PAIR_SPAN*256<p->x?p->x:other->x+MF_WORLD_PAIR_SPAN*256;
@@ -1520,7 +1536,7 @@ static void update_camera(mf_game *g)
             if(target>minx-26)target=minx-26;
             int camera_max=MF_WORLD_CAMERA_MAX;
 #if MF_LEVEL1_PROGRESSION
-            if(encounter_locked(g))camera_max=encounter(g)->camera_limit;
+            if(encounter_locked(g))camera_max=mf_encounter_camera_cap(encounter(g));
 #endif
             target=clamp(target,camera_min,camera_max);
             delta=clamp(target-g->camera,-MF_WORLD_CAMERA_STEP,MF_WORLD_CAMERA_STEP);
@@ -1593,20 +1609,23 @@ static void victory_step(mf_game *g)
         if(!living(p))continue;
         int offset=coop?(i==g->victory_right_player?1:-1)*MF_VICTORY_COOP_SPACING/2:0;
         int goal_x=(MF_VICTORY_TARGET_X+offset)*256;
-        int goal_y=mf_world_clamp_y(goal_x,MF_VICTORY_TARGET_Y*256);
+        /* Stay on the road until the actor has passed the parked cars. */
+        int rear=p->x<MF_VICTORY_CLEAR_CARS_X*256
+                 ? mf_world_rear_y(p->x) : MF_VICTORY_REAR_Y*256;
+        int goal_y=clamp(MF_VICTORY_TARGET_Y*256,rear,MF_ROAD_FRONT*256);
         int speed=MF_VICTORY_WALK_SPEED;
         if(p->x!=goal_x && p->y!=goal_y)speed=speed*181/256;
         int dx=clamp(goal_x-p->x,-speed,speed);
         int lane_speed=speed*3/4;
         int dy=clamp(goal_y-p->y,-lane_speed,lane_speed);
         p->x+=dx;
-        p->y=mf_world_clamp_y(p->x,p->y+dy);
+        p->y=clamp(p->y+dy,rear,MF_ROAD_FRONT*256);
         p->facing=dx<0?-1:1;
         p->moving=dx || dy;
         p->walk=p->moving?p->walk+1:0;
         if(p->x/256>lead)lead=p->x/256;
         if(abs_i(goal_x-p->x)>MF_VICTORY_FADE_APPROACH*256 ||
-           abs_i(goal_y-p->y)>MF_VICTORY_FADE_APPROACH*256)ready=0;
+           p->y>MF_VICTORY_FADE_Y*256)ready=0;
     }
     update_camera(g);
     if(g->victory_state==MF_VICTORY_WALK) {
@@ -1758,8 +1777,7 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
         enemy_step(g,i);
 #if MF_LEVEL1_PROGRESSION
         if(encounter_locked(g) && g->enemies[i].hp>0)
-            g->enemies[i].x=clamp(g->enemies[i].x,(g->camera_floor+MF_WORLD_LEFT)*256,
-                                  encounter(g)->player_limit*256);
+            g->enemies[i].x=clamp(g->enemies[i].x,encounter_left(g)*256,encounter_right(g)*256);
         if(g->enemies[i].state!=MF_ENEMY_ABSENT)
             g->enemies[i].y=mf_world_clamp_y(g->enemies[i].x,g->enemies[i].y);
 #endif
