@@ -6,6 +6,9 @@
 #include "art_data.h"
 #include "build-info.h"
 #include "bruce.h"
+#if MF_LEVEL1_PROGRESSION
+#include "bruce_victory_config.h"
+#endif
 #include "dev_sections.h"
 #if MF_LEVEL2_WINGSUIT
 #include "wingsuit_runtime.h"
@@ -508,11 +511,41 @@ static void draw_anchored(int sprite,int x,int y,const short *anchor,int facing,
 {
     jo_sprite_draw3D2(sprite,x-(facing>0?anchor[0]:jo_sprite_get_width(sprite)-anchor[0]),y-anchor[1],depth);
 }
+#if MF_LEVEL1_PROGRESSION
+/* The compositor applies the offset after VDP1 and VDP2 layer rendering,
+   including the NBG0 text plane. Keep NBG0 visible for the interior card. */
+static int victory_display(void)
+{
+    static int previous;
+    int fade=game.victory_state==MF_VICTORY_FADE && !game.paused
+             ? game.victory_tick : 0;
+    int interior=game.victory_state==MF_VICTORY_INTERIOR && !game.paused;
+    int display=interior?MF_VICTORY_FADE_TICKS+1:fade;
+    if(display!=previous) {
+        if(display) {
+            short offset=interior?-256:(short)(-256*fade/MF_VICTORY_FADE_TICKS);
+            jo_set_screen_color_filter_a(JO_ALL_SCROLL_SCREEN,offset,offset,offset);
+            if(interior)jo_disable_screen_color_filter(JO_NBG0_SCREEN);
+        }else jo_disable_all_screen_color_filter();
+        if(interior || previous==MF_VICTORY_FADE_TICKS+1)jo_clear_screen();
+        previous=display;
+    }
+    if(interior)jo_print(7,14,"MEGA ARCADE  COMING SOON");
+    return interior;
+}
+#endif
+
 static void draw_game(void)
 {
     MF_PERF_BEGIN(render_start);
     int i,j,x,y,depth,mode,engaged;
     int camera = game.camera;
+#if MF_LEVEL1_PROGRESSION
+    if(victory_display()) {
+        MF_PERF_END(MF_PERF_RENDER,render_start);
+        return;
+    }
+#endif
 #if MF_DEV_MODE
     if (dev_camera >= 0) camera = dev_camera;
 #endif
@@ -1034,6 +1067,10 @@ static void update(void)
         ){
 #if MF_ENEMY_SPRITE_BANKS
             mf_enemy_bank_retire();
+#endif
+#if MF_LEVEL1_PROGRESSION
+            game.victory_state=MF_VICTORY_INACTIVE;
+            victory_display();
 #endif
             mf_parallax_leave(); /* Release Phase 3A CPU decode cache before Level 2. */
 #if MF_DEV_MODE

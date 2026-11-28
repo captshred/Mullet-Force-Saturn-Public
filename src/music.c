@@ -10,7 +10,15 @@
 
 extern char sddrvstsk[]; /* Existing Jo Engine driver 2.10; no second/new driver. */
 static int ready,paused_state,pause_target=-1;
-enum { MUSIC_IDLE, MUSIC_STREET, MUSIC_STOPPING, MUSIC_STARTING_BRUCE, MUSIC_BRUCE };
+enum {
+    MUSIC_IDLE, MUSIC_STREET, MUSIC_STOPPING, MUSIC_STARTING_BRUCE, MUSIC_BRUCE
+#if MF_LEVEL1_PROGRESSION
+    , MUSIC_STOPPING_VICTORY, MUSIC_STARTING_VICTORY, MUSIC_VICTORY
+#endif
+};
+#if MF_LEVEL1_PROGRESSION
+#include "bruce_victory_config.h"
+#endif
 static int music_state;
 static unsigned int pause_mask;
 static unsigned char sfx_wait[3];
@@ -452,6 +460,15 @@ static void update_music(int started,int events)
             music_state=MUSIC_IDLE;
         return;
     }
+#if MF_LEVEL1_PROGRESSION
+    if((events&MF_BRUCE_VICTORY_MUSIC) && music_state<MUSIC_STOPPING_VICTORY)
+        music_state=MUSIC_STOPPING_VICTORY;
+    if(music_state==MUSIC_STOPPING_VICTORY && SND_StopSeq(0)==SND_RET_SET)
+        music_state=MUSIC_STARTING_VICTORY;
+    if(music_state==MUSIC_STARTING_VICTORY &&
+       (MF_VICTORY_MUSIC_SONG<0 || start_music(MF_VICTORY_MUSIC_SONG)))
+        music_state=MUSIC_VICTORY;
+#endif
     if((music_state==MUSIC_IDLE || music_state==MUSIC_STREET) &&
        (events&MF_BRUCE_ENTRANCE_JUMP))
         music_state=MUSIC_STOPPING;

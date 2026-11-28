@@ -4,6 +4,7 @@
 #include "dev_sections.h"
 #if MF_LEVEL1_PROGRESSION
 #include "level1_progression_config.h"
+#include "bruce_victory_config.h"
 #endif
 /* JAB BEGIN */
 #include "punch_combo.h"
@@ -1051,6 +1052,9 @@ mf_section mf_section_current(const mf_game *g, mf_section previous)
         ++living_players;
         if (g->players[i].x / 256 > lead) lead = g->players[i].x / 256;
     }
+#if MF_LEVEL1_PROGRESSION
+    if (g->victory_state) return MF_SECTION_BRUCE;
+#endif
     if (!living_players) return previous;
     if (lead >= sections[MF_SECTION_APRON].boundary &&
         g->bruce.active && g->bruce.state == MF_BRUCE_DEFEATED)
@@ -1494,6 +1498,126 @@ static void stage_transition_step(mf_game *g)
     }else g->stage=MF_STAGE_LEVEL2_ENTRY;
 }
 #endif
+static void update_camera(mf_game *g)
+{
+#if MF_LEVEL1_WORLD_FLOW
+#if MF_LEVEL1_PROGRESSION
+    /* Hold the readable reveal view until the entrance touches down. */
+    if(bruce_arena_active(g) && g->bruce.state==MF_BRUCE_ENTRANCE)return;
+#endif
+    {
+        int i,minx=MF_WORLD_RIGHT,maxx=MF_WORLD_LEFT,count=0,target,delta;
+        int camera_min=g->camera_floor;
+#if MF_BRUCE_RUNTIME
+        if(bruce_arena_active(g) && camera_min<MF_BRUCE_CAMERA_MIN)
+            camera_min=MF_BRUCE_CAMERA_MIN;
+#endif
+        for(i=0;i<MF_PLAYERS;i++)if(living(&g->players[i])) {
+            int x=g->players[i].x/256;if(x<minx)minx=x;if(x>maxx)maxx=x;++count;
+        }
+        if(count) {
+            target=count==1?minx-142:(minx+maxx)/2-160;
+            if(target>minx-26)target=minx-26;
+            int camera_max=MF_WORLD_CAMERA_MAX;
+#if MF_LEVEL1_PROGRESSION
+            if(encounter_locked(g))camera_max=encounter(g)->camera_limit;
+#endif
+            target=clamp(target,camera_min,camera_max);
+            delta=clamp(target-g->camera,-MF_WORLD_CAMERA_STEP,MF_WORLD_CAMERA_STEP);
+            g->camera+=delta;
+            if(mf_world_checkpoint(g->camera)>g->camera_floor)g->camera_floor=mf_world_checkpoint(g->camera);
+        }
+    }
+#else
+    if(living(&g->players[1]))g->camera=clamp((living(&g->players[0])?(g->players[0].x+g->players[1].x)/512:g->players[1].x/256)-160,0,320);
+    else g->camera=clamp(g->players[0].x/256-142,0,320);
+#endif
+}
+
+#if MF_LEVEL1_PROGRESSION
+static void victory_begin(mf_game *g)
+{
+    g->victory_state=MF_VICTORY_DEFEAT;
+    g->hitstop=g->spark=0;
+    g->street_spawns_suspended=1;
+    g->victory_right_player=g->players[1].x>=g->players[0].x;
+    for(int i=0;i<MF_PLAYERS;i++) {
+        mf_player *p=&g->players[i];
+        if(!p->active)continue;
+        p->attack=p->attack_air=p->bat=p->hurt=p->knockback=p->landing=0;
+        p->moving=p->walk=p->buffered=0;
+        p->facing=1;
+        clear_gesture(p);
+        torch_cancel(p);
+        g->dash[i]=(mf_dash_state){0};
+        g->running_bat[i]=(mf_running_bat){0};
+#if MF_DASH_ENABLED
+        g->running_jump[i]=0;
+#endif
+    }
+}
+
+static void victory_step(mf_game *g)
+{
+    if(g->victory_state==MF_VICTORY_INTERIOR)return;
+    ++g->ticks;
+    for(int i=0;i<MF_PLAYERS;i++) {
+        mf_player *p=&g->players[i];
+        if(living(p) && (p->height || p->vz)) {
+            p->height+=p->vz;
+            p->vz-=74;
+            if(p->height<=0)p->height=p->vz=0;
+        }
+    }
+    if(g->victory_state==MF_VICTORY_DEFEAT) {
+        mf_bruce_step(&g->bruce,g);
+        if(g->bruce.state==MF_BRUCE_DEFEATED) {
+            g->victory_state=MF_VICTORY_HOLD;
+            g->events|=MF_BRUCE_VICTORY_MUSIC;
+        }
+        return;
+    }
+    if(g->victory_state==MF_VICTORY_HOLD) {
+        /* The timer can be replaced by a cue-completion signal once available. */
+        if(++g->victory_tick>=MF_VICTORY_HOLD_TICKS) {
+            g->victory_state=MF_VICTORY_WALK;
+            g->victory_tick=0;
+        }
+        return;
+    }
+
+    int coop=living(&g->players[0]) && living(&g->players[1]);
+    int ready=1,lead=MF_WORLD_LEFT;
+    for(int i=0;i<MF_PLAYERS;i++) {
+        mf_player *p=&g->players[i];
+        if(!living(p))continue;
+        int offset=coop?(i==g->victory_right_player?1:-1)*MF_VICTORY_COOP_SPACING/2:0;
+        int goal_x=(MF_VICTORY_TARGET_X+offset)*256;
+        int goal_y=mf_world_clamp_y(goal_x,MF_VICTORY_TARGET_Y*256);
+        int speed=MF_VICTORY_WALK_SPEED;
+        if(p->x!=goal_x && p->y!=goal_y)speed=speed*181/256;
+        int dx=clamp(goal_x-p->x,-speed,speed);
+        int lane_speed=speed*3/4;
+        int dy=clamp(goal_y-p->y,-lane_speed,lane_speed);
+        p->x+=dx;
+        p->y=mf_world_clamp_y(p->x,p->y+dy);
+        p->facing=dx<0?-1:1;
+        p->moving=dx || dy;
+        p->walk=p->moving?p->walk+1:0;
+        if(p->x/256>lead)lead=p->x/256;
+        if(abs_i(goal_x-p->x)>MF_VICTORY_FADE_APPROACH*256 ||
+           abs_i(goal_y-p->y)>MF_VICTORY_FADE_APPROACH*256)ready=0;
+    }
+    update_camera(g);
+    if(g->victory_state==MF_VICTORY_WALK) {
+        if(ready && (lead>=MF_VICTORY_FADE_X || lead==MF_WORLD_LEFT))
+            g->victory_state=MF_VICTORY_FADE;
+    }else if(++g->victory_tick>=MF_VICTORY_FADE_TICKS) {
+        g->victory_state=MF_VICTORY_INTERIOR;
+    }
+}
+#endif
+
 void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned pressed[2],unsigned connected)
 {
     int i;
@@ -1501,6 +1625,18 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
     int was_live=g->started && !g->paused;
 #endif
     g->events=0;
+#if MF_LEVEL1_PROGRESSION
+    if(g->stage==MF_STAGE_LEVEL1 && g->started) {
+        if(!g->victory_state && g->bruce.active && !g->bruce.health &&
+           g->bruce.state!=MF_BRUCE_DEFEATED)victory_begin(g);
+        if(g->victory_state) {
+            /* Keep the existing pause menu and pause-only developer skip. */
+            if(pressed[0]&MF_START)g->paused^=1;
+            if(!g->paused)victory_step(g);
+            return;
+        }
+    }
+#endif
     if(!(connected&2u) && g->players[1].active) {
 #if MF_DASH_ENABLED
         g->running_jump[1]=0;
@@ -1696,38 +1832,7 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
 #endif
     if(g->vehicle_tick>0 && g->vehicle_tick<=VEHICLE_END)return;
 #endif
-#if MF_LEVEL1_WORLD_FLOW
-#if MF_LEVEL1_PROGRESSION
-    /* Hold the readable reveal view until the entrance touches down. */
-    if(bruce_arena_active(g) && g->bruce.state==MF_BRUCE_ENTRANCE)return;
-#endif
-    {
-        int i,minx=MF_WORLD_RIGHT,maxx=MF_WORLD_LEFT,count=0,target,delta;
-        int camera_min=g->camera_floor;
-#if MF_BRUCE_RUNTIME
-        if(bruce_arena_active(g) && camera_min<MF_BRUCE_CAMERA_MIN)
-            camera_min=MF_BRUCE_CAMERA_MIN;
-#endif
-        for(i=0;i<MF_PLAYERS;i++)if(living(&g->players[i])) {
-            int x=g->players[i].x/256;if(x<minx)minx=x;if(x>maxx)maxx=x;++count;
-        }
-        if(count) {
-            target=count==1?minx-142:(minx+maxx)/2-160;
-            if(target>minx-26)target=minx-26;
-            int camera_max=MF_WORLD_CAMERA_MAX;
-#if MF_LEVEL1_PROGRESSION
-            if(encounter_locked(g))camera_max=encounter(g)->camera_limit;
-#endif
-            target=clamp(target,camera_min,camera_max);
-            delta=clamp(target-g->camera,-MF_WORLD_CAMERA_STEP,MF_WORLD_CAMERA_STEP);
-            g->camera+=delta;
-            if(mf_world_checkpoint(g->camera)>g->camera_floor)g->camera_floor=mf_world_checkpoint(g->camera);
-        }
-    }
-#else
-    if(living(&g->players[1]))g->camera=clamp((living(&g->players[0])?(g->players[0].x+g->players[1].x)/512:g->players[1].x/256)-160,0,320);
-    else g->camera=clamp(g->players[0].x/256-142,0,320);
-#endif
+    update_camera(g);
 }
 void mf_game_step_coop(mf_game *g,const unsigned held[2],const unsigned pressed[2])
 {

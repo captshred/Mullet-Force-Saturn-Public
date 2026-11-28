@@ -1,5 +1,12 @@
 #include <assert.h>
 #include <stdio.h>
+#define MF_LEVEL1_PROGRESSION 1
+#define MF_BRUCE_RUNTIME 1
+#define MF_VEHICLE_AMBUSH 1
+#define MF_RICKY_ENEMY 1
+#define MF_LEVEL1_STAGE_CLEAR 1
+char *jo_fs_read_file_in_dir(const char *,const char *,int *);
+int SND_CtrlDirMidi(int,int,int,int,int,int);
 #include "../src/music.c"
 
 static int reject_stop, reject_start, starts[2], stops;
@@ -50,6 +57,18 @@ int main(void)
     assert(starts[0]==2);
     update_music(1,MF_BRUCE_ENTRANCE_JUMP);
     assert(starts[1]==2 && stops==3 && music_state==MUSIC_BRUCE);
-    puts("PASS Bruce music: same-update port 0 handoff, retries, one shot, reset");
+    reject_stop=1;
+    update_music(1,MF_BRUCE_VICTORY_MUSIC);
+    assert(stops==3 && music_state==MUSIC_STOPPING_VICTORY);
+    reject_stop=0;
+    update_music(1,0);
+    assert(stops==4 && music_state==MUSIC_VICTORY);
+    update_music(1,MF_BRUCE_VICTORY_MUSIC|MF_BRUCE_ENTRANCE_JUMP);
+    update_music(1,0);
+    assert(stops==4 && starts[0]==2 && starts[1]==2);
+    update_music(0,0);
+    update_music(1,0);
+    assert(starts[0]==3 && music_state==MUSIC_STREET);
+    puts("PASS Bruce music: port 0 handoffs, victory stop retry, no placeholder playback, reset");
     return 0;
 }

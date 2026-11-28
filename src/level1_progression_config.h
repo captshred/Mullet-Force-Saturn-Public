@@ -19,9 +19,9 @@ typedef struct {
 static const mf_encounter_definition mf_encounters[] = {
     /* Name              Start            Camera   Player limit             Restart  KOs Delay Jitter Pair  Enemy types       Dependencies */
     {"Opening street",    MF_WORLD_LEFT,   1100,    1279,                   100,     6,  90,   60,    25,   MF_STREET_ENEMIES, 0},
-    {"Intersection",     1280,            1740,    MF_WORLD_BEND_X - 1,    1570,    8,  66,   54,    40,   MF_STREET_ENEMIES, 0},
+    {"Intersection",     1280,            1740,    MF_WORLD_BEND_X - 1,    1570,    7,  66,   54,    40,   MF_STREET_ENEMIES, 0},
     {"Downhill street",   MF_WORLD_BEND_X,  2380,    MF_WORLD_SLOPE_END - 1, 1950,    7,  45,   45,    50,   MF_STREET_ENEMIES, MF_ENCOUNTER_WAIT_VEHICLE},
-    {"Garage approach",   MF_WORLD_SLOPE_END, 2710,  2910,                   2640, 9, 30, 36, 65, MF_STREET_ENEMIES, 0},
+    {"Garage approach",   MF_WORLD_SLOPE_END, 2710,  2910,                   2640, 7, 30, 36, 65, MF_STREET_ENEMIES, 0},
 };
 #undef MF_STREET_ENEMIES
 

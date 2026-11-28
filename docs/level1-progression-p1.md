@@ -14,9 +14,9 @@ the player limit is the maximum **fighter center**.
 | Encounter | Activation X | Camera limit | Player limit | Restart X | KOs | Spawn delay (ticks) | Pair chance |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Opening street | 26 | 1100 | 1279 | 100 | 6 | 90–150 | 25% |
-| Intersection | 1280 | 1740 | 1919 | 1570 | 8 | 66–120 | 40% |
+| Intersection | 1280 | 1740 | 1919 | 1570 | 7 | 66–120 | 40% |
 | Downhill street | 1920 | 2380 | 2559 | 1950 | 7 | 45–90 | 50% |
-| Garage approach | 2560 | 2710 | 2910 | 2640 | 9 | 30–66 | 65% |
+| Garage approach | 2560 | 2710 | 2910 | 2640 | 7 | 30–66 | 65% |
 
 Each row defines its name, activation, camera and fighter limits, restart,
 quota, spawn delay and jitter, staggered-pair chance, enemy mask, and event
@@ -95,3 +95,19 @@ drop at the lot, the rear limit projects to panorama Y311.
 The [annotated panorama](level1-variable-walkable-depth.png) shows the
 change. The boundary constrains ground contacts; sprite tops, altitude and
 the entrance arc use their existing rules.
+
+## Bruce victory
+
+Tune the sequence in `src/bruce_victory_config.h`. After Bruce's existing
+defeat animation, the game requests a one-shot music handoff and holds
+the scene for 180 simulation ticks. The music transport stops the boss
+song on control 0 and continues to service the existing defeat SFX. The
+victory song is disabled until an owner-supplied cue is available. The
+hold state is the point to use a cue completion signal in the future.
+
+Surviving heroes walk at 390/256 pixels per tick toward X3080 and lane
+Y206, with 20 pixels between co-op destinations. The 30-tick fade starts
+at lead X3060 once all surviving heroes are within 24 pixels of their
+marks on both axes. The sequence ends on the arcade interior card with
+the Level 1 game state retained. Pause and the developer toolkit remain
+available, and Restart replays the Bruce checkpoint.

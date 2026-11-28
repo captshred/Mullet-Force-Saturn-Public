@@ -92,7 +92,8 @@ HQ_DELTA.update({"tools/validate-noah-disc-e1.py", "tools/validate-e108-root-cau
 HQ_DELTA.update({
     "src/level1_progression_config.h", "src/dev_sections.h",
     "tests/level1_progression_test.c", "docs/level1-progression-p1.md",
-    "docs/level1-variable-walkable-depth.png",
+    "docs/level1-variable-walkable-depth.png", "src/bruce_victory_config.h",
+    "tests/bruce_music_test.c",
 })
 REVEAL_DOCS = "docs/garage-bruce-realignment-preview/"
 HQ_DELTA.update(REVEAL_DOCS + name for name in (

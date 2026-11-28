@@ -29,7 +29,7 @@ static void wait_for_spawn(mf_game *g, int coop)
 
 static void complete_street(int coop)
 {
-    static const int quotas[]={6,8,7,9};
+    static const int quotas[]={6,7,7,7};
     mf_game g;
     mf_game_init(&g);
     g.started=1;
@@ -81,7 +81,7 @@ static void complete_street(int coop)
             assert(g.encounter_index==index+1 && !mf_encounter_go(&g));
         }
     }
-    assert(g.stage_kills==30 && g.stage==MF_STAGE_LEVEL1);
+    assert(g.stage_kills==27 && g.stage==MF_STAGE_LEVEL1);
     for(int t=0;t<400 && !mf_bruce_approach(&g.bruce,&g);t++)
         tick(&g,MF_RIGHT,coop?MF_RIGHT:0,coop?3:1);
     assert(g.bruce.approach && !mf_encounter_go(&g));
@@ -109,7 +109,7 @@ static void complete_street(int coop)
     g.bruce.state=MF_BRUCE_READY;
     mf_bruce_receive(&g.bruce,MF_BRUCE_MAX_HP,0,1);
     for(int t=0;t<120;t++)tick(&g,0,0,coop?3:1);
-    assert(g.bruce.state==MF_BRUCE_DEFEATED && g.stage_kills==30);
+    assert(g.bruce.state==MF_BRUCE_DEFEATED && g.stage_kills==27);
     assert(g.stage==MF_STAGE_LEVEL1);
 }
 
@@ -121,7 +121,7 @@ static void check_menu_and_population(void)
     for(int section=0;section<MF_SECTION_COUNT;section++) {
         mf_section_init(&g,(mf_section)section);
         assert(g.encounter_index==rows[section]);
-        assert(g.encounter_kos==(section>=MF_SECTION_BRUCE?9:0));
+        assert(g.encounter_kos==(section>=MF_SECTION_BRUCE?7:0));
         assert((section>=MF_SECTION_BRUCE)==g.encounter_cleared);
         if(section<MF_SECTION_BRUCE) {
             assert(g.camera<=encounter(&g)->camera_limit);
@@ -217,9 +217,9 @@ static void check_reveal_interlock(void)
     mf_game_init(&g);
     mf_section_init(&g,MF_SECTION_GARAGE);
     assert(encounter(&g)->camera_limit==2710 && encounter(&g)->player_limit==2910 &&
-           encounter(&g)->restart_x==2640 && encounter(&g)->quota==9);
+           encounter(&g)->restart_x==2640 && encounter(&g)->quota==7);
     mf_section_init(&g,MF_SECTION_BRUCE);
-    assert(g.camera==2860 && g.players[0].x==3002*256 && g.encounter_kos==9);
+    assert(g.camera==2860 && g.players[0].x==3002*256 && g.encounter_kos==7);
     assert(mf_bruce_approach(&g.bruce,&g));
     --g.camera;
     assert(!mf_bruce_approach(&g.bruce,&g));
@@ -233,9 +233,9 @@ static void check_reveal_interlock(void)
     mf_bruce_step(&g.bruce,&g);
     assert(!g.bruce.active);
     g.encounter_cleared=1;
-    g.encounter_kos=8;
+    g.encounter_kos=6;
     assert(!mf_bruce_approach(&g.bruce,&g));
-    g.encounter_kos=9;
+    g.encounter_kos=7;
     --g.encounter_index;
     assert(!mf_bruce_approach(&g.bruce,&g));
     ++g.encounter_index;
@@ -367,6 +367,121 @@ static void check_variable_depth(int coop)
     }
 }
 
+static void check_lethal_victory_cue(void)
+{
+    mf_game g;
+    mf_game_init(&g);
+    mf_section_init(&g,MF_SECTION_BRUCE);
+    mf_player *p=&g.players[0];
+    p->attack=6;p->facing=1;p->y=203*256;
+    g.bruce=(mf_bruce){.active=1,.ready=1,.health=1,.state=MF_BRUCE_READY,
+                       .x=p->x+30*256,.y=p->y};
+
+    tick(&g,0,0,1);
+    assert(!g.bruce.health && (g.events&MF_BRUCE_SFX_DEATH));
+    assert(!(g.events&MF_BRUCE_VICTORY_MUSIC));
+    int t=0;
+    for(;t<20 && g.victory_state!=MF_VICTORY_HOLD;t++) {
+        tick(&g,0,0,1);
+        assert(!(g.events&MF_BRUCE_SFX_DEATH));
+    }
+    assert(t>1 && g.victory_state==MF_VICTORY_HOLD && (g.events&MF_BRUCE_VICTORY_MUSIC));
+}
+
+static void check_victory(unsigned survivors)
+{
+    mf_game g;
+    mf_game_init(&g);
+    mf_section_init(&g,MF_SECTION_BRUCE);
+    g.players[0].active=!!(survivors&1);
+    g.players[1].active=!!(survivors&2);
+    g.players[0].health=43;
+    g.players[1].health=57;
+    g.players[0].x=3120*256;
+    g.players[1].x=2890*256;
+    g.players[0].y=229*256;
+    g.players[1].y=183*256;
+    g.players[0].height=128;g.players[0].vz=1000;
+    for(int i=0;i<MF_PLAYERS;i++) {
+        g.players[i].attack=5;g.players[i].hurt=20;g.players[i].knockback=900;
+    }
+    g.score=1234;g.stage_kills=27;g.spawn_wait=1;
+    g.bruce=(mf_bruce){.active=1,.ready=1,.health=1,.state=MF_BRUCE_READY,
+                      .x=2980*256,.y=203*256};
+    mf_bruce_receive(&g.bruce,1,0,1);
+    assert(!g.bruce.health);
+    int starts=0;
+    for(int t=0;g.victory_state!=MF_VICTORY_HOLD && t<30;t++) {
+        tick(&g,MF_LEFT|MF_A,MF_RIGHT|MF_B,survivors);
+        assert(g.victory_state==MF_VICTORY_DEFEAT || g.victory_state==MF_VICTORY_HOLD);
+        if(g.events&MF_BRUCE_VICTORY_MUSIC)++starts;
+    }
+    assert(starts==1 && g.bruce.state==MF_BRUCE_DEFEATED && !g.victory_tick);
+    const unsigned manual[]={MF_LEFT|MF_A|MF_B,MF_LEFT|MF_A|MF_B};
+    int x[]={g.players[0].x,g.players[1].x};
+    for(int t=1;t<=MF_VICTORY_HOLD_TICKS;t++) {
+        mf_game_step_inputs(&g,manual,manual,1); /* Unplugging P2 preserves the cast. */
+        assert(!(g.events&MF_BRUCE_VICTORY_MUSIC));
+        assert(g.victory_state==(t<MF_VICTORY_HOLD_TICKS?MF_VICTORY_HOLD:MF_VICTORY_WALK));
+        for(int i=0;i<MF_PLAYERS;i++)if(survivors&(1u<<i)) {
+            const mf_player *p=&g.players[i];
+            assert(p->active && p->x==x[i] && p->facing==1 && !p->moving);
+            assert(!p->attack && !p->hurt && !p->knockback && !p->torch);
+        }
+    }
+    assert(!g.players[0].active || !g.players[0].height);
+    const unsigned pause[]={MF_START,0};
+    int fade_ticks=0;
+    for(int t=0;t<420 && g.victory_state!=MF_VICTORY_INTERIOR;t++) {
+        int camera=g.camera;
+        mf_game_step_inputs(&g,manual,manual,survivors);
+        assert(abs_i(g.camera-camera)<=MF_WORLD_CAMERA_STEP && g.stage==MF_STAGE_LEVEL1);
+        assert(!(g.events&MF_BRUCE_VICTORY_MUSIC));
+        for(int i=0;i<MF_PLAYERS;i++)if(survivors&(1u<<i)) {
+            assert(abs_i(g.players[i].x-x[i])<=MF_VICTORY_WALK_SPEED);
+            assert(g.players[i].y>=mf_world_rear_y(g.players[i].x));
+            assert(!g.players[i].attack && !g.players[i].height);
+            x[i]=g.players[i].x;
+        }
+        if(g.victory_state==MF_VICTORY_FADE) {
+            assert(g.victory_tick==fade_ticks++);
+            if(fade_ticks==1) {
+                mf_game_step_inputs(&g,manual,pause,3);
+                assert(g.paused && !g.victory_tick);
+                mf_game_step_inputs(&g,manual,manual,3);
+                assert(g.paused && !g.victory_tick && g.victory_state==MF_VICTORY_FADE);
+                mf_game_step_inputs(&g,manual,pause,3);
+                assert(!g.paused && g.victory_tick==fade_ticks++);
+                for(int i=0;i<MF_PLAYERS;i++)x[i]=g.players[i].x;
+            }
+        }
+    }
+    assert(fade_ticks==MF_VICTORY_FADE_TICKS && g.victory_state==MF_VICTORY_INTERIOR);
+    assert(!mf_enemy_count(&g) && g.spawn_wait==1);
+    for(int i=0;i<MF_PLAYERS;i++)if(survivors&(1u<<i)) {
+        int expected=MF_VICTORY_TARGET_X;
+        if(survivors==3)expected+=(i==0?1:-1)*MF_VICTORY_COOP_SPACING/2;
+        assert(g.players[i].x==expected*256 && g.players[i].y==MF_VICTORY_TARGET_Y*256);
+    }
+    unsigned skip[]={MF_X,0};
+    mf_dev_stage_skip(&g,skip);
+    assert(g.stage==MF_STAGE_LEVEL1);
+    mf_game_step_inputs(&g,manual,manual,3);
+    assert(g.victory_state==MF_VICTORY_INTERIOR && !g.events);
+    assert(g.score==1234 && g.stage_kills==27 && g.players[0].health==43 && g.players[1].health==57);
+    assert((unsigned)(g.players[0].active+2*g.players[1].active)==survivors);
+    assert(mf_section_current(&g,MF_SECTION_GARAGE)==MF_SECTION_BRUCE);
+    mf_game_step_inputs(&g,manual,pause,3);
+    assert(g.paused);
+    mf_dev_stage_skip(&g,skip);
+    assert(g.stage==MF_STAGE_LEVEL2_ENTRY);
+    mf_section_init(&g,MF_SECTION_BRUCE);
+    assert(!g.victory_state && !g.victory_tick && !g.bruce.active);
+    mf_section_init(&g,MF_SECTION_APRON);
+    tick(&g,0,0,3);
+    assert(!g.victory_state);
+}
+
 int main(void)
 {
     assert(mf_encounter_config_valid());
@@ -379,5 +494,9 @@ int main(void)
     check_arena_combat();
     check_variable_depth(0);
     check_variable_depth(1);
-    puts("PASS P1: four encounter quotas, gates, exact credit, spawn cutoff, solo/co-op, checkpoints, vehicle, Bruce, pause handoff and variable walkable depth");
+    check_lethal_victory_cue();
+    check_victory(1);
+    check_victory(2);
+    check_victory(3);
+    puts("PASS P1: four encounter quotas, gates, exact credit, spawn cutoff, solo/co-op, checkpoints, vehicle, Bruce, pause handoff, variable walkable depth and victory cinematic");
 }

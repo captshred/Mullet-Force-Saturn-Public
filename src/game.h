@@ -44,6 +44,7 @@ typedef struct { int x,y,vx,hp,facing,state,timer,walk,hit_done,grace,flash,targ
 #define MF_BRUCE_SFX_LAUGH (1u<<28)
 #define MF_BRUCE_SFX_DEATH (1u<<29)
 #define MF_BRUCE_SFX_LAND (1u<<30)
+#define MF_BRUCE_VICTORY_MUSIC (1u<<31)
 #define MF_WORLD_IMPACT (1u<<11) /* inorganic destruction only */
 #define MF_COMBAT_HURT(i) (1u << (16+(i)))
 #define MF_COMBAT_DESTROY(i) (1u << (14+(i)))
@@ -87,6 +88,12 @@ typedef struct {
     int slam_start_y, slam_land_y;
     int pressure_hits, pressure_window, counter_cooldown;
 } mf_bruce;
+#endif
+#if MF_LEVEL1_PROGRESSION
+enum {
+    MF_VICTORY_INACTIVE, MF_VICTORY_DEFEAT, MF_VICTORY_HOLD,
+    MF_VICTORY_WALK, MF_VICTORY_FADE, MF_VICTORY_INTERIOR
+};
 #endif
 typedef struct {
     mf_player players[MF_PLAYERS];
@@ -139,6 +146,8 @@ typedef struct {
 #if MF_LEVEL1_PROGRESSION
     unsigned encounter_index;
     int encounter_kos, encounter_cleared;
+    unsigned short victory_tick;
+    unsigned char victory_state, victory_right_player;
 #endif
 } mf_game;
 #if MF_LEVEL1_PROGRESSION
