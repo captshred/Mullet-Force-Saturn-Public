@@ -13,3 +13,10 @@ These four PNGs are for visual review against the owner-tested P1 baseline `473b
 - [Parking lot before and after at 4×](https://github.com/captshred/Mullet-Force-Saturn-Public/blob/feature/level1-progression-p1/docs/garage-bruce-realignment-preview/06-parking-before-after-4x.png) shows the revised cars, retaining wall, and bay marking across X2790. The draft retains the amber pavement fade from the first preview.
 
 Runtime artwork and gameplay are unchanged.
+
+## Final vehicle refinement preview
+
+- [Native indexed panorama](https://github.com/captshred/Mullet-Force-Saturn-Public/blob/feature/level1-progression-p1/docs/garage-bruce-realignment-preview/07-vehicle-refinement-native.png) shows the three ground-level vehicles enlarged by about 25% and set forward of the retaining wall.
+- [Vehicle refinement before and after at 4×](https://github.com/captshred/Mullet-Force-Saturn-Public/blob/feature/level1-progression-p1/docs/garage-bruce-realignment-preview/08-vehicle-refinement-4x.png) compares the second preview against the proposed placement, including the straight-on lifted pickup, relocated shadows and reflections, and locally spaced parking lines.
+
+The original palette and native dimensions are preserved. Runtime integration awaits artwork approval.
