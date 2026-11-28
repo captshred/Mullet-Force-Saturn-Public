@@ -274,14 +274,15 @@ static void check_arena_combat(void)
     }
     g.bruce.x=2940*256;g.bruce.y=203*256;
     g.bruce.cooldown=0;g.bruce.attack_cycle=2;
-    g.players[0].x=3025*256;g.players[0].y=203*256;
+    g.players[0].x=3025*256;g.players[0].y=183*256;
     g.players[1].x=3065*256;g.players[1].y=203*256;
     mf_bruce_step(&g.bruce,&g);
-    assert(g.bruce.state==MF_BRUCE_SLAM && g.bruce.land_x==g.players[0].x);
+    assert(g.bruce.state==MF_BRUCE_SLAM && g.bruce.land_x==g.players[0].x && g.bruce.slam_land_y==183*256);
     int peaked=0;
     for(int t=0;t<75;t++) {
         mf_bruce_step(&g.bruce,&g);
         assert(g.bruce.x>=MF_BRUCE_ARENA_REAR*256 && g.bruce.x<=MF_BRUCE_ARENA_FRONT*256);
+        assert(g.bruce.y>=mf_world_rear_y(g.bruce.x));
         if(g.bruce.height==55)peaked=1;
     }
     assert(peaked && !g.bruce.height && g.bruce.state==MF_BRUCE_READY);
@@ -290,6 +291,80 @@ static void check_arena_combat(void)
     g.players[1].x=2880*256;
     mf_bruce_step(&g.bruce,&g);
     assert(g.bruce.target==1 && g.bruce.x<2940*256 && g.bruce.facing==-1);
+}
+
+static void check_variable_depth(int coop)
+{
+    mf_game g;
+    mf_game_init(&g);
+    mf_section_init(&g,MF_SECTION_DOWNHILL);
+    g.camera=2280;
+    g.camera_floor=mf_world_checkpoint(g.camera);
+    g.encounter_kos=7;g.encounter_cleared=1;
+    g.vehicle_tick=VEHICLE_END+1;
+    g.players[0].x=2380*256;g.players[0].y=MF_ROAD_BACK*256;
+    if(coop) {
+        recover_player(&g,1,1);
+        g.players[1].x=2340*256;g.players[1].y=MF_ROAD_BACK*256;
+    }
+    assert(mf_world_rear_y(2399*256)==168*256);
+    assert(mf_world_rear_y(2440*256)==171*256);
+    assert(mf_world_rear_y(2520*256)==178*256+128);
+    assert(mf_world_rear_y(3002*256)==183*256);
+    int airborne=0,landed=0;
+    for(int t=0;t<180;t++) {
+        const unsigned move=MF_RIGHT|(t<75?MF_UP:0);
+        const unsigned held[]={move,coop?move:0};
+        const unsigned pressed[]={t==55?MF_B:0,0};
+        int prev_x=g.players[0].x,prev_y=g.players[0].y;
+        mf_game_step_inputs(&g,held,pressed,coop?3:1);
+        assert(g.players[0].x>prev_x);
+        assert(g.players[0].y-prev_y<256);
+        for(int i=0;i<=coop;i++) {
+            assert(g.players[i].y>=mf_world_rear_y(g.players[i].x));
+            assert(g.players[i].y<=MF_ROAD_FRONT*256);
+        }
+        if(g.players[0].height)airborne=1;
+        if(airborne && !g.players[0].height)landed=1;
+    }
+    assert(landed && g.players[0].x>2560*256 && g.players[0].y==183*256);
+
+    mf_section_init(&g,MF_SECTION_DOWNHILL);
+    g.camera=2370;g.vehicle_tick=VEHICLE_END+1;
+    g.players[0].x=2479*256;g.players[0].y=mf_world_rear_y(g.players[0].x);
+    g.players[0].hurt=2;g.players[0].knockback=650;
+    int previous=g.players[0].y;
+    tick(&g,0,0,1);
+    assert(g.players[0].y==mf_world_rear_y(g.players[0].x) && g.players[0].y>previous);
+
+    for(int section=MF_SECTION_GARAGE;section<MF_SECTION_COUNT;section++) {
+        mf_section_init(&g,(mf_section)section);
+        assert(g.players[0].y>=mf_world_rear_y(g.players[0].x));
+    }
+    mf_section_init(&g,MF_SECTION_GARAGE);
+    assert(mf_encounter_restart(&g) && g.players[0].y>=183*256);
+    g.players[0].y=183*256;
+    recover_player(&g,1,1);
+    assert(g.players[1].y>=mf_world_rear_y(g.players[1].x));
+    g.spawn_wait=0;
+    stage_spawns(&g);
+    assert(live_enemies(&g)>0 && g.enemies[0].y>=mf_world_rear_y(g.enemies[0].x));
+
+    for(int ricky=0;ricky<=1;ricky++) {
+        mf_enemy *e=&g.enemies[0];
+        *e=(mf_enemy){.x=2700*256,.y=183*256,.hp=6,.state=MF_ENEMY_IDLE,.target=-1};
+        g.enemy_class[0]=ricky?MF_ENEMY_RICKY:MF_ENEMY_CORPORATE_PUNK;
+        g.players[0].x=2785*256;g.players[1].x=2795*256;
+        g.players[0].y=g.players[1].y=183*256;
+        g.god_mode=1;g.spawn_wait=1000;g.camera=2540;
+        int engaged=0;
+        for(int t=0;t<160;t++) {
+            tick(&g,0,0,3);
+            assert(e->y>=mf_world_rear_y(e->x) && e->y<=MF_ROAD_FRONT*256);
+            if(e->state==MF_ENEMY_ACTIVE)engaged=1;
+        }
+        assert(engaged);
+    }
 }
 
 int main(void)
@@ -302,5 +377,7 @@ int main(void)
     check_empty_gate_spawn();
     check_reveal_interlock();
     check_arena_combat();
-    puts("PASS P1: four encounter quotas, gates, exact credit, spawn cutoff, solo/co-op, checkpoints, vehicle, Bruce and pause handoff");
+    check_variable_depth(0);
+    check_variable_depth(1);
+    puts("PASS P1: four encounter quotas, gates, exact credit, spawn cutoff, solo/co-op, checkpoints, vehicle, Bruce, pause handoff and variable walkable depth");
 }

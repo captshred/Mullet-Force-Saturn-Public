@@ -7,9 +7,6 @@
 #include "stage_config.h"
 #include "ricky_config.h"
 #include "world_config.h"
-#ifndef MF_LEVEL1_PROGRESSION
-#define MF_LEVEL1_PROGRESSION 0
-#endif
 #if MF_LEVEL1_PROGRESSION && (!MF_LEVEL1_WORLD_FLOW || !MF_LEVEL1_STAGE_CLEAR || !MF_BRUCE_RUNTIME || !MF_VEHICLE_AMBUSH || !MF_RICKY_ENEMY)
 #error Encounter progression requires the complete Level 1 world, vehicle and Bruce profile
 #endif

@@ -153,6 +153,7 @@ static int bruce_arena_active(const mf_game *g)
 static void contain_arena_player(mf_player *p)
 {
     p->x = clamp(p->x, MF_BRUCE_ARENA_REAR * 256, MF_BRUCE_ARENA_FRONT * 256);
+    p->y = mf_world_clamp_y(p->x,p->y);
 }
 #endif
 #if MF_LEVEL1_PROGRESSION
@@ -280,6 +281,11 @@ static void enemy_spawn(mf_game *g,int index,int initial)
             if(n<8)x=clamp(g->camera+((n&1)?344:-24),MF_WORLD_LEFT,MF_WORLD_RIGHT);
             else {x=clamp(g->camera+48+(int)((pick>>8)%225u),MF_WORLD_LEFT,MF_WORLD_RIGHT);cy=(n&1)?229:168;}
 #endif
+#if MF_LEVEL1_PROGRESSION
+            /* Keep the four spawn lanes spread across the usable depth. */
+            int rear=(mf_world_rear_y(x*256)+255)/256;
+            cy=rear+(cy-MF_ROAD_BACK)*(MF_ROAD_FRONT-rear)/(MF_ROAD_FRONT-MF_ROAD_BACK);
+#endif
             for(k=0;k<MF_PLAYERS;k++)if(living(&g->players[k])) {
                 int dx=abs_i(x-g->players[k].x/256),dy=abs_i(cy-g->players[k].y/256);
                 int d=dx+2*dy;
@@ -347,7 +353,7 @@ static void recover_player(mf_game *g,int index,int joining)
         int lo=clamp(g->camera+32,MF_WORLD_LEFT,MF_WORLD_RIGHT),hi=clamp(g->camera+288,MF_WORLD_LEFT,MF_WORLD_RIGHT);
         if(x>hi && living(other))x=other->x/256-40;
         x=clamp(x,lo,hi);
-        if(living(other))y=clamp(other->y/256+(other->y>200*256?-20:20),168,229);
+        if(living(other))y=other->y/256+(other->y>200*256?-20:20);
     }
 #if MF_PUNCH_COMBO
     mf_combo_reset(g,index);
@@ -357,7 +363,7 @@ static void recover_player(mf_game *g,int index,int joining)
     g->running_jump[index]=0;
 #endif
     g->running_bat[index]=(mf_running_bat){0};
-    *p=(mf_player){0};p->active=1;p->health=100;p->x=x*256;p->y=y*256;
+    *p=(mf_player){0};p->active=1;p->health=100;p->x=x*256;p->y=mf_world_clamp_y(p->x,y*256);
     p->facing=1;p->invulnerable=120;p->a_blocked=1;
 #if MF_BRUCE_RUNTIME
     if(bruce_arena_active(g))contain_arena_player(p);
@@ -477,7 +483,6 @@ static void player_take_hit(mf_game *g,int i,int damage,int direction)
     p->attack=p->bat=0;p->buffered=0;torch_interrupt(p);impact(g,p->x/256,p->y/256,48+p->height/256);hit_sound(g,i,p->health,0);g->events|=MF_COMBAT_HURT(i);
     if(!p->health)p->defeated=MF_BUCK_RECOVERY_TICKS;
 }
-enum { MF_ROAD_BACK=168, MF_ROAD_FRONT=229 };
 
 #if MF_VEHICLE_AMBUSH
 enum { VEHICLE_WARN=90, VEHICLE_FIRST=109, VEHICLE_GAP=120, VEHICLE_RETURN=126,
@@ -664,8 +669,8 @@ static void punk_pursue(mf_game *g,int index)
         if(++a->age>=MF_PUNK_APPROACH_LIMIT)a->phase=MF_PUNK_CLOSE;
         /* A moving target cannot trap an enemy in an offset orbit forever. */
         if(abs_i(dx)>160*256 && a->age==40+(int)((a->rng>>8)%25u))a->lane=lane=-lane;
-        if(clamp(p->y/256+lane*MF_PUNK_LANE,168,229)-p->y/256<12 && lane>0)lane=-1;
-        if(p->y/256-clamp(p->y/256+lane*MF_PUNK_LANE,168,229)<12 && lane<0)lane=1;
+        if(mf_world_clamp_y(p->x,(p->y/256+lane*MF_PUNK_LANE)*256)/256-p->y/256<12 && lane>0)lane=-1;
+        if(p->y/256-mf_world_clamp_y(p->x,(p->y/256+lane*MF_PUNK_LANE)*256)/256<12 && lane<0)lane=1;
         a->lane=lane;
         if(a->phase==MF_PUNK_APPROACH){
             if(a->behavior==MF_PUNK_OPPORTUNIST){
@@ -674,7 +679,7 @@ static void punk_pursue(mf_game *g,int index)
                 else tx=clamp(p->x+a->side*(engaged?56:72)*256,MF_WORLD_LEFT*256,MF_WORLD_RIGHT*256);
             }
             if(a->behavior!=MF_PUNK_BRAWLER && a->phase!=MF_PUNK_CLOSE)
-                ty=clamp(p->y+lane*MF_PUNK_LANE*256,168*256,229*256);
+                ty=mf_world_clamp_y(tx,p->y+lane*MF_PUNK_LANE*256);
             if(a->behavior==MF_PUNK_FLANKER && abs_i(dx)<=76*256)a->phase=MF_PUNK_CLOSE;
             if(a->behavior==MF_PUNK_AMBUSHER && abs_i(dx)<=120*256)a->phase=MF_PUNK_CLOSE;
             if(a->phase==MF_PUNK_CLOSE){
@@ -695,7 +700,7 @@ static void punk_pursue(mf_game *g,int index)
             const mf_enemy *other=&g->enemies[k];
             if(abs_i(e->x-other->x)<18*256 && abs_i(e->y-other->y)<10*256 &&
                other->state!=MF_ENEMY_ABSENT && other->state!=MF_ENEMY_DYING) {
-                ty=clamp(ty+lane*6*256,168*256,229*256);break;
+                ty=mf_world_clamp_y(tx,ty+lane*6*256);break;
             }
         }
         dx=tx-e->x;dy=ty-e->y;
@@ -716,7 +721,7 @@ static void punk_pursue(mf_game *g,int index)
         }
     }
     e->state=MF_ENEMY_WALK;++e->walk;
-    e->x=clamp(e->x,MF_ENEMY_WORLD_LEFT*256,MF_ENEMY_WORLD_RIGHT*256);e->y=clamp(e->y,168*256,229*256);
+    e->x=clamp(e->x,MF_ENEMY_WORLD_LEFT*256,MF_ENEMY_WORLD_RIGHT*256);e->y=mf_world_clamp_y(e->x,e->y);
 }
 #if MF_RICKY_ENEMY
 /* Independent Ricky controller. Shared burn/hurt/death processing runs first.
@@ -738,6 +743,9 @@ static void ricky_step(mf_game *g,int index)
             } else jump->dy=0;
             destination=clamp(destination,MF_WORLD_LEFT*256,MF_WORLD_RIGHT*256);
             jump->dx=(destination-e->x)*e->facing>0?destination-e->x:0;
+#if MF_LEVEL1_PROGRESSION
+            jump->dy=mf_world_clamp_y(e->x+jump->dx,e->y+jump->dy)-e->y;
+#endif
             e->timer=MF_RICKY_JUMP_AIR;
         }
         g->events|=MF_SWOOSH;
@@ -749,6 +757,9 @@ static void ricky_step(mf_game *g,int index)
             /* Captured endpoints; no target reads or homing in flight. */
             e->x=jump->start_x+jump->dx*(t+1)/MF_RICKY_JUMP_AIR;
             e->y=jump->start_y+jump->dy*(t+1)/MF_RICKY_JUMP_AIR;
+#if MF_LEVEL1_PROGRESSION
+            e->y=mf_world_clamp_y(e->x,e->y);
+#endif
             jump->height=4*MF_RICKY_JUMP_LIFT*(t+1)*(MF_RICKY_JUMP_AIR-t-1)/(MF_RICKY_JUMP_AIR*MF_RICKY_JUMP_AIR);
             striking=t>=MF_RICKY_JUMP_ACTIVE_FIRST && t<MF_RICKY_JUMP_ACTIVE_FIRST+MF_RICKY_JUMP_ACTIVE_TICKS;
             damage=MF_RICKY_JUMP_DAMAGE;
@@ -792,7 +803,7 @@ static void ricky_step(mf_game *g,int index)
         int divisor=abs_i(dx)>abs_i(dy)?abs_i(dx):abs_i(dy);
         e->y+=clamp(dy*240/divisor,-170,170);
     }
-    e->x=clamp(e->x,MF_ENEMY_WORLD_LEFT*256,MF_ENEMY_WORLD_RIGHT*256);e->y=clamp(e->y,168*256,229*256);
+    e->x=clamp(e->x,MF_ENEMY_WORLD_LEFT*256,MF_ENEMY_WORLD_RIGHT*256);e->y=mf_world_clamp_y(e->x,e->y);
 }
 #endif
 static void enemy_step(mf_game *g,int index)
@@ -921,7 +932,7 @@ static void enemy_step(mf_game *g,int index)
         e->state=MF_ENEMY_WALK;++e->walk;
         if(abs_i(dx)>40*256)e->x+=sign(dx)*220;
         if(abs_i(dy)>4*256)e->y+=sign(dy)*150;
-        e->x=clamp(e->x,MF_ENEMY_WORLD_LEFT*256,MF_ENEMY_WORLD_RIGHT*256);e->y=clamp(e->y,168*256,229*256);
+        e->x=clamp(e->x,MF_ENEMY_WORLD_LEFT*256,MF_ENEMY_WORLD_RIGHT*256);e->y=mf_world_clamp_y(e->x,e->y);
     }
 }
 static void clear_gesture(mf_player *p){p->combo_dir=p->tap_window=p->bat_window=0;}
@@ -1097,6 +1108,10 @@ void mf_section_init(mf_game *g, mf_section section)
                 g->players[i].x=clamp(g->players[i].x,(g->camera+26)*256,right*256);
     }
 #endif
+#if MF_LEVEL1_PROGRESSION
+    for(int i=0;i<MF_PLAYERS;i++)
+        if(g->players[i].active)g->players[i].y=mf_world_clamp_y(g->players[i].x,g->players[i].y);
+#endif
     if (section >= MF_SECTION_BRUCE) g->street_spawns_suspended = 1;
     if (section == MF_SECTION_APRON) {
         g->bruce.active = 1;
@@ -1121,6 +1136,8 @@ int mf_encounter_restart(mf_game *g)
     g->players[0].x=e->restart_x*256;
     if(g->players[1].active)
         g->players[1].x=clamp(e->restart_x+(index?-36:40),g->camera+26,e->player_limit)*256;
+    for(int i=0;i<MF_PLAYERS;i++)
+        if(g->players[i].active)g->players[i].y=mf_world_clamp_y(g->players[i].x,g->players[i].y);
     if(e->activation_x>MF_VEHICLE_TRIGGER_X)g->vehicle_tick=VEHICLE_END+1;
     return 1;
 }
@@ -1220,6 +1237,9 @@ static void player_step(mf_game *g,int index,unsigned held,unsigned pressed)
         if(encounter_locked(g))hi=encounter(g)->player_limit;
 #endif
         --p->hurt;p->x=clamp(p->x+p->knockback,MF_WORLD_LEFT*256,hi*256);p->knockback=p->knockback*3/4;
+#if MF_LEVEL1_PROGRESSION
+        p->y=mf_world_clamp_y(p->x,p->y);
+#endif
     }
     else{
         if(!p->torch){
@@ -1320,7 +1340,7 @@ static void player_step(mf_game *g,int index,unsigned held,unsigned pressed)
 #else
     p->x=clamp(p->x+dx*horizontal_speed,MF_WORLD_LEFT*256,MF_WORLD_RIGHT*256);
 #endif
-    p->y=clamp(p->y+dy*speed*3/4,MF_ROAD_BACK*256,MF_ROAD_FRONT*256);
+    p->y=mf_world_clamp_y(p->x,p->y+dy*speed*3/4);
     p->moving=dx||dy;if(p->moving)++p->walk;else p->walk=0;
 #if MF_DASH_ENABLED
     if(g->dash[index].dir)g->dash[index].anim=(g->dash[index].anim+MF_DASH_ANIM_NUM)%
@@ -1582,7 +1602,13 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
 #if !MF_LEVEL1_WORLD_FLOW
     if(living(&g->players[0]) && living(&g->players[1])){
         int mid=(g->players[0].x+g->players[1].x)/2;
-        for(i=0;i<MF_PLAYERS;i++)g->players[i].x=clamp(g->players[i].x,mid-130*256,mid+130*256);
+        for(i=0;i<MF_PLAYERS;i++) {
+            mf_player *p=&g->players[i];
+            p->x=clamp(p->x,mid-130*256,mid+130*256);
+#if MF_LEVEL1_PROGRESSION
+            p->y=mf_world_clamp_y(p->x,p->y);
+#endif
+        }
     }
 #endif
     for(i=0;i<MF_DRUMS;i++){
@@ -1598,6 +1624,8 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
         if(encounter_locked(g) && g->enemies[i].hp>0)
             g->enemies[i].x=clamp(g->enemies[i].x,(g->camera_floor+MF_WORLD_LEFT)*256,
                                   encounter(g)->player_limit*256);
+        if(g->enemies[i].state!=MF_ENEMY_ABSENT)
+            g->enemies[i].y=mf_world_clamp_y(g->enemies[i].x,g->enemies[i].y);
 #endif
     }
 #if MF_BRUCE_RUNTIME

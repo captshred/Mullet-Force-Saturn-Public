@@ -8,7 +8,7 @@
 enum {
     ARENA_REAR = MF_BRUCE_ARENA_REAR,
     ARCADE_DOORS = MF_BRUCE_ARCADE_DOORS, BRUCE_SPAWN = ARCADE_DOORS - 80, BRUCE_RIGHT = MF_BRUCE_ARENA_FRONT,
-    LANE_BACK = 168, LANE_FRONT = 229, BRUCE_SPAWN_LANE = 203,
+    BRUCE_SPAWN_LANE = 203,
     Q = 256
 };
 
@@ -126,7 +126,7 @@ static void counter_takeoff(mf_bruce *bruce, const mf_game *game)
     bruce->start_x = bruce->x;
     bruce->slam_start_y = bruce->y;
     bruce->land_x = clamp_to_floor(x, ARENA_REAR*Q, BRUCE_RIGHT*Q);
-    bruce->slam_land_y = clamp_to_floor(y, LANE_BACK*Q, LANE_FRONT*Q);
+    bruce->slam_land_y = mf_world_clamp_y(bruce->land_x,y);
     if (bruce->land_x != bruce->x) bruce->facing = bruce->land_x > bruce->x ? 1 : -1;
 }
 
@@ -319,7 +319,7 @@ static int commit_slam(mf_bruce *bruce, const mf_game *game)
     int index = nearest_player(bruce, game), x, y, dx, dy;
     if (index < 0) return 0;
     x = clamp_to_floor(game->players[index].x, ARENA_REAR * Q, BRUCE_RIGHT * Q);
-    y = clamp_to_floor(game->players[index].y, LANE_BACK * Q, LANE_FRONT * Q);
+    y = mf_world_clamp_y(x,game->players[index].y);
     dx = (x - bruce->x) / Q;
     dy = (y - bruce->y) / Q;
     if ((dx > -72 && dx < 72) || dx < -140 || dx > 140 || dy < -42 || dy > 42)
@@ -380,7 +380,13 @@ void mf_bruce_step(mf_bruce *bruce, const mf_game *game)
             return;
         }
     }
-    if (action_tick(bruce, game)) return;
+    if (action_tick(bruce, game)) {
+#if MF_LEVEL1_PROGRESSION
+        if (bruce->state != MF_BRUCE_ENTRANCE)
+            bruce->y = mf_world_clamp_y(bruce->x, bruce->y);
+#endif
+        return;
+    }
     if (bruce->cooldown) --bruce->cooldown;
     if (bruce->target < 0 || !living(&game->players[bruce->target]) || --bruce->retarget <= 0) {
         bruce->target = nearest_player(bruce, game);
@@ -394,8 +400,11 @@ void mf_bruce_step(mf_bruce *bruce, const mf_game *game)
             bruce->facing = target->x > x ? 1 : -1;
         if (!bruce->cooldown && choose_attack(bruce, target, game)) return;
         x = advance(x, clamp_to_floor(target->x, ARENA_REAR*Q, BRUCE_RIGHT*Q), 30*Q, 208);
-        y = advance(y, clamp_to_floor(target->y, LANE_BACK*Q, LANE_FRONT*Q), 3*Q, 176);
+        y = advance(y, mf_world_clamp_y(target->x,target->y), 3*Q, 176);
     }
+#if MF_LEVEL1_PROGRESSION
+    y = mf_world_clamp_y(x,y);
+#endif
     moving = x != bruce->x || y != bruce->y;
     bruce->animation = moving == bruce->moving ? bruce->animation + 1 : 0;
     /* Approved hold times rounded to NTSC ticks: walk 12/10/13, idle 22/22. */

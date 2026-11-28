@@ -1,5 +1,43 @@
 #ifndef MF_WORLD_CONFIG_H
 #define MF_WORLD_CONFIG_H
+#ifndef MF_LEVEL1_PROGRESSION
+#define MF_LEVEL1_PROGRESSION 0
+#endif
+enum { MF_ROAD_BACK=168, MF_ROAD_FRONT=229 };
+
+/* Lane depth is 24.8 fixed point, relative to the local curb. The first
+   point keeps the vehicle approach unchanged. Tune the points in X order;
+   the first and last depths extend outside the table. */
+static inline int mf_world_rear_y(int x_fixed)
+{
+#if MF_LEVEL1_PROGRESSION
+    static const struct { int x, y; } points[] = {
+        {2400, MF_ROAD_BACK},
+        {2480, 174},
+        {2560, 183},
+    };
+    if (x_fixed <= points[0].x * 256) return points[0].y * 256;
+    for (unsigned i = 1; i < sizeof(points) / sizeof(points[0]); ++i) {
+        if (x_fixed < points[i].x * 256) {
+            int dx = x_fixed - points[i-1].x * 256;
+            return points[i-1].y * 256 +
+                dx * (points[i].y - points[i-1].y) / (points[i].x - points[i-1].x);
+        }
+    }
+    return points[sizeof(points) / sizeof(points[0]) - 1].y * 256;
+#else
+    (void)x_fixed;
+    return MF_ROAD_BACK * 256;
+#endif
+}
+
+static inline int mf_world_clamp_y(int x_fixed, int y_fixed)
+{
+    int rear = mf_world_rear_y(x_fixed);
+    if (y_fixed < rear) return rear;
+    return y_fixed > MF_ROAD_FRONT * 256 ? MF_ROAD_FRONT * 256 : y_fixed;
+}
+
 #ifndef MF_LEVEL1_WORLD_FLOW
 #define MF_LEVEL1_WORLD_FLOW (MF_RICKY_ENEMY && MF_LEVEL1_STAGE_CLEAR)
 #endif

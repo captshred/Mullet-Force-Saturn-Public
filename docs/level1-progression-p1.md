@@ -74,3 +74,24 @@ packer regenerates IXPACK, IXOFF and IXMAP. The disc validator pins the
 updated payloads and retains the original filename, directory and boot
 checks. The packed background gains one sector. VDP1, VDP2 and SCSP
 allocations are unchanged.
+
+
+## Walkable depth
+
+The rear boundary is configured by the ordered control points in
+`mf_world_rear_y()` in `src/world_config.h`. X is a world pixel and Y is
+the simulation lane depth. The game interpolates in fixed point between
+points and extends the end values outside the table.
+
+| World X | Rear lane Y |
+| ---: | ---: |
+| 2400 and earlier | 168 |
+| 2480 | 174 |
+| 2560 and later | 183 |
+
+The foreground lane stays at Y229. The parking lot and Bruce arena have
+46 pixels of walkable depth, down from 61 (24.6%). With the road's 128-pixel
+drop at the lot, the rear limit projects to panorama Y311.
+The [annotated panorama](level1-variable-walkable-depth.png) shows the
+change. The boundary constrains ground contacts; sprite tops, altitude and
+the entrance arc use their existing rules.
