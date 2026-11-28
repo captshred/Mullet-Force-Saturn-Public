@@ -90,6 +90,22 @@ static void complete_street(int coop)
     assert(g.bruce.active && g.bruce.health==MF_BRUCE_MAX_HP && !mf_encounter_go(&g));
     assert(g.events&MF_BRUCE_ENTRANCE_JUMP);
     for(int i=0;i<=coop;i++)assert(g.players[i].x>=MF_BRUCE_ARENA_REAR*256);
+    int reveal_camera=g.camera;
+    assert(reveal_camera>=MF_BRUCE_REVEAL_CAMERA);
+    assert(g.bruce.start_x==3244*256 && g.bruce.land_x==3040*256);
+    for(int t=1;t<=48;t++) {
+        tick(&g,MF_LEFT,coop?MF_LEFT:0,coop?3:1);
+        assert(g.bruce.x==3244*256+(3040-3244)*256*t/48);
+        assert(g.bruce.height==4*78*t*(48-t)/(48*48));
+        assert(!(g.events&MF_BRUCE_ENTRANCE_JUMP));
+        if(t<48)assert(g.camera==reveal_camera && g.bruce.state==MF_BRUCE_ENTRANCE);
+        else assert(g.bruce.state==MF_BRUCE_ENTRANCE_IMPACT && (g.events&MF_BRUCE_SFX_LAND));
+    }
+    for(int t=0;t<360;t++) {
+        tick(&g,MF_LEFT,coop?MF_LEFT:0,coop?3:1);
+        assert(g.camera>=2840);
+    }
+    assert(g.camera==2840);
     g.bruce.state=MF_BRUCE_READY;
     mf_bruce_receive(&g.bruce,MF_BRUCE_MAX_HP,0,1);
     for(int t=0;t<120;t++)tick(&g,0,0,coop?3:1);
@@ -104,7 +120,8 @@ static void check_menu_and_population(void)
     mf_game_init(&g);
     for(int section=0;section<MF_SECTION_COUNT;section++) {
         mf_section_init(&g,(mf_section)section);
-        assert(g.encounter_index==rows[section] && !g.encounter_kos);
+        assert(g.encounter_index==rows[section]);
+        assert(g.encounter_kos==(section>=MF_SECTION_BRUCE?9:0));
         assert((section>=MF_SECTION_BRUCE)==g.encounter_cleared);
         if(section<MF_SECTION_BRUCE) {
             assert(g.camera<=encounter(&g)->camera_limit);
@@ -194,6 +211,87 @@ static void check_empty_gate_spawn(void)
     }
 }
 
+static void check_reveal_interlock(void)
+{
+    mf_game g;
+    mf_game_init(&g);
+    mf_section_init(&g,MF_SECTION_GARAGE);
+    assert(encounter(&g)->camera_limit==2710 && encounter(&g)->player_limit==2910 &&
+           encounter(&g)->restart_x==2640 && encounter(&g)->quota==9);
+    mf_section_init(&g,MF_SECTION_BRUCE);
+    assert(g.camera==2860 && g.players[0].x==3002*256 && g.encounter_kos==9);
+    assert(mf_bruce_approach(&g.bruce,&g));
+    --g.camera;
+    assert(!mf_bruce_approach(&g.bruce,&g));
+    ++g.camera;
+    g.players[0].x-=256;
+    assert(!mf_bruce_approach(&g.bruce,&g));
+    g.players[0].x+=256;
+    g.encounter_cleared=0;
+    assert(!mf_bruce_approach(&g.bruce,&g));
+    g.bruce.ready=1;
+    mf_bruce_step(&g.bruce,&g);
+    assert(!g.bruce.active);
+    g.encounter_cleared=1;
+    g.encounter_kos=8;
+    assert(!mf_bruce_approach(&g.bruce,&g));
+    g.encounter_kos=9;
+    --g.encounter_index;
+    assert(!mf_bruce_approach(&g.bruce,&g));
+    ++g.encounter_index;
+    g.enemies[0].state=MF_ENEMY_DYING;
+    assert(!mf_bruce_approach(&g.bruce,&g));
+    g.enemies[0].state=MF_ENEMY_ABSENT;
+    recover_player(&g,1,1);
+    g.players[1].x=(MF_BRUCE_ARENA_REAR-1)*256;
+    assert(!mf_bruce_approach(&g.bruce,&g));
+    ++g.players[1].x;
+    assert(!mf_bruce_approach(&g.bruce,&g));
+    g.players[1].x=MF_BRUCE_ARENA_REAR*256;
+    assert(mf_bruce_approach(&g.bruce,&g));
+}
+
+static void check_arena_combat(void)
+{
+    mf_game g;
+    mf_game_init(&g);
+    mf_section_init(&g,MF_SECTION_BRUCE);
+    recover_player(&g,1,1);
+    g.bruce.ready=1;
+    mf_bruce_step(&g.bruce,&g);
+    assert(g.bruce.active);
+    for(int dir=-1;dir<=1;dir+=2) {
+        g.bruce.state=MF_BRUCE_CHARGE;
+        g.bruce.timer=27;
+        g.bruce.facing=dir;
+        g.bruce.x=(dir<0?MF_BRUCE_ARENA_REAR+40:MF_BRUCE_ARENA_FRONT-40)*256;
+        int start=g.bruce.x;
+        for(int t=0;t<80 && g.bruce.state!=MF_BRUCE_READY;t++) {
+            mf_bruce_step(&g.bruce,&g);
+            assert(g.bruce.x>=MF_BRUCE_ARENA_REAR*256 && g.bruce.x<=MF_BRUCE_ARENA_FRONT*256);
+        }
+        assert(g.bruce.state==MF_BRUCE_READY && (g.bruce.x-start)*dir>0);
+    }
+    g.bruce.x=2940*256;g.bruce.y=203*256;
+    g.bruce.cooldown=0;g.bruce.attack_cycle=2;
+    g.players[0].x=3025*256;g.players[0].y=203*256;
+    g.players[1].x=3065*256;g.players[1].y=203*256;
+    mf_bruce_step(&g.bruce,&g);
+    assert(g.bruce.state==MF_BRUCE_SLAM && g.bruce.land_x==g.players[0].x);
+    int peaked=0;
+    for(int t=0;t<75;t++) {
+        mf_bruce_step(&g.bruce,&g);
+        assert(g.bruce.x>=MF_BRUCE_ARENA_REAR*256 && g.bruce.x<=MF_BRUCE_ARENA_FRONT*256);
+        if(g.bruce.height==55)peaked=1;
+    }
+    assert(peaked && !g.bruce.height && g.bruce.state==MF_BRUCE_READY);
+    g.bruce.x=2940*256;g.bruce.target=-1;g.bruce.cooldown=60;
+    g.players[0].x=3110*256;
+    g.players[1].x=2880*256;
+    mf_bruce_step(&g.bruce,&g);
+    assert(g.bruce.target==1 && g.bruce.x<2940*256 && g.bruce.facing==-1);
+}
+
 int main(void)
 {
     assert(mf_encounter_config_valid());
@@ -202,5 +300,7 @@ int main(void)
     complete_street(1);
     check_menu_and_population();
     check_empty_gate_spawn();
+    check_reveal_interlock();
+    check_arena_combat();
     puts("PASS P1: four encounter quotas, gates, exact credit, spawn cutoff, solo/co-op, checkpoints, vehicle, Bruce and pause handoff");
 }

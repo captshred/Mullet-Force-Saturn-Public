@@ -4,10 +4,9 @@
 #include "bruce.h"
 
 #if MF_BRUCE_RUNTIME
-/* Phase 4A.2 open lot starts at 2758, and the doors are centered at 3095.
-   Keep Bruce's center on the apron and leave the doorway itself free. */
+/* Keep Bruce's combat center on the apron and the doorway free. */
 enum {
-    LOT_FIRST = MF_BRUCE_LOT_FIRST, LOT_RETURN = MF_BRUCE_LOT_RETURN,
+    ARENA_REAR = MF_BRUCE_ARENA_REAR,
     ARCADE_DOORS = MF_BRUCE_ARCADE_DOORS, BRUCE_SPAWN = ARCADE_DOORS - 80, BRUCE_RIGHT = MF_BRUCE_ARENA_FRONT,
     LANE_BACK = 168, LANE_FRONT = 229, BRUCE_SPAWN_LANE = 203,
     Q = 256
@@ -29,8 +28,14 @@ int mf_bruce_approach(mf_bruce *bruce, const mf_game *game)
         if (player->x / Q < first) first = player->x / Q;
         if (player->x / Q > last) last = player->x / Q;
     }
-    if (first < LOT_RETURN) bruce->approach = 0;
-    else if (last >= LOT_FIRST) bruce->approach = 1;
+#if MF_LEVEL1_PROGRESSION
+    bruce->approach = mf_encounter_garage_cleared(game) && !mf_enemy_count(game) &&
+        last >= MF_BRUCE_LOT_FIRST && first >= ARENA_REAR &&
+        last <= BRUCE_RIGHT && game->camera >= MF_BRUCE_REVEAL_CAMERA;
+#else
+    if (first < MF_BRUCE_LOT_RETURN) bruce->approach = 0;
+    else if (last >= MF_BRUCE_LOT_FIRST) bruce->approach = 1;
+#endif
     return bruce->approach;
 }
 
@@ -80,13 +85,19 @@ static void effect(mf_bruce *bruce)
 
 static void entrance(mf_bruce *bruce, const mf_game *game)
 {
+#if MF_LEVEL1_PROGRESSION
+    (void)game;
+    bruce->land_x = MF_BRUCE_LAND_X * Q;
+    bruce->start_x = MF_BRUCE_LAUNCH_X * Q;
+#else
     int land = game->camera + 248;
-    if (land < LOT_FIRST + 80) land = LOT_FIRST + 80;
+    if (land < ARENA_REAR + 80) land = ARENA_REAR + 80;
     if (land > BRUCE_SPAWN) land = BRUCE_SPAWN;
     bruce->land_x = land * Q;
     bruce->start_x = (game->camera + 384) * Q;
     if (bruce->start_x < bruce->land_x + 104 * Q)
         bruce->start_x = bruce->land_x + 104 * Q;
+#endif
     bruce->x = bruce->start_x;
     bruce->y = BRUCE_SPAWN_LANE * Q;
     bruce->facing = -1;
@@ -114,7 +125,7 @@ static void counter_takeoff(mf_bruce *bruce, const mf_game *game)
     y = clamp_to_floor(y, bruce->y - 44*Q, bruce->y + 44*Q);
     bruce->start_x = bruce->x;
     bruce->slam_start_y = bruce->y;
-    bruce->land_x = clamp_to_floor(x, LOT_FIRST*Q, BRUCE_RIGHT*Q);
+    bruce->land_x = clamp_to_floor(x, ARENA_REAR*Q, BRUCE_RIGHT*Q);
     bruce->slam_land_y = clamp_to_floor(y, LANE_BACK*Q, LANE_FRONT*Q);
     if (bruce->land_x != bruce->x) bruce->facing = bruce->land_x > bruce->x ? 1 : -1;
 }
@@ -147,7 +158,7 @@ static int action_tick(mf_bruce *bruce, const mf_game *game)
         if (t >= CHARGE_END) settle(bruce, aggressive(bruce) ? 25 : 32);
         else if (t >= CHARGE_WINDUP && t < CHARGE_WINDUP + CHARGE_ACTIVE) {
             int next = bruce->x + bruce->facing * 896;
-            if (next < LOT_FIRST * Q || next > BRUCE_RIGHT * Q)
+            if (next < ARENA_REAR * Q || next > BRUCE_RIGHT * Q)
                 bruce->timer = CHARGE_WINDUP + CHARGE_ACTIVE;
             else
                 bruce->x = next;
@@ -189,7 +200,7 @@ static int action_tick(mf_bruce *bruce, const mf_game *game)
         break;
     case MF_BRUCE_FALL: {
         int x = bruce->x + bruce->fall_direction * (14-t) * 24;
-        if (x < LOT_FIRST * Q) x = LOT_FIRST * Q;
+        if (x < ARENA_REAR * Q) x = ARENA_REAR * Q;
         if (x > BRUCE_RIGHT * Q) x = BRUCE_RIGHT * Q;
         bruce->x = x;
         bruce->height = t >= 6 ? 9 : 0;
@@ -307,7 +318,7 @@ static int commit_slam(mf_bruce *bruce, const mf_game *game)
 {
     int index = nearest_player(bruce, game), x, y, dx, dy;
     if (index < 0) return 0;
-    x = clamp_to_floor(game->players[index].x, LOT_FIRST * Q, BRUCE_RIGHT * Q);
+    x = clamp_to_floor(game->players[index].x, ARENA_REAR * Q, BRUCE_RIGHT * Q);
     y = clamp_to_floor(game->players[index].y, LANE_BACK * Q, LANE_FRONT * Q);
     dx = (x - bruce->x) / Q;
     dy = (y - bruce->y) / Q;
@@ -327,7 +338,7 @@ static int choose_attack(mf_bruce *bruce, const mf_player *player, const mf_game
 {
     int i, dx = (player->x - bruce->x) / Q, dy = (player->y - bruce->y) / Q;
     int near = dx >= -76 && dx <= 76 && dy >= -12 && dy <= 12;
-    int runway = dx < 0 ? bruce->x - LOT_FIRST*Q : BRUCE_RIGHT*Q - bruce->x;
+    int runway = dx < 0 ? bruce->x - ARENA_REAR*Q : BRUCE_RIGHT*Q - bruce->x;
     int aligned = dx >= -152 && dx <= 152 && dy >= -12 && dy <= 12 && runway >= 36*Q;
     for (i = 0; i < 3; ++i) {
         int pick = (bruce->attack_cycle + i) % 3;
@@ -347,6 +358,9 @@ void mf_bruce_step(mf_bruce *bruce, const mf_game *game)
     const mf_player *target;
     if (!bruce->ready) return;
     if (!bruce->active) {
+#if MF_LEVEL1_PROGRESSION
+        if (!mf_bruce_approach(bruce, game)) return;
+#endif
         entrance(bruce, game);
         return;
     }
@@ -379,7 +393,7 @@ void mf_bruce_step(mf_bruce *bruce, const mf_game *game)
         if (target->x - x > 4*Q || x - target->x > 4*Q)
             bruce->facing = target->x > x ? 1 : -1;
         if (!bruce->cooldown && choose_attack(bruce, target, game)) return;
-        x = advance(x, clamp_to_floor(target->x, LOT_FIRST*Q, BRUCE_RIGHT*Q), 30*Q, 208);
+        x = advance(x, clamp_to_floor(target->x, ARENA_REAR*Q, BRUCE_RIGHT*Q), 30*Q, 208);
         y = advance(y, clamp_to_floor(target->y, LANE_BACK*Q, LANE_FRONT*Q), 3*Q, 176);
     }
     moving = x != bruce->x || y != bruce->y;

@@ -147,6 +147,7 @@ typedef struct {
 #if MF_LEVEL1_PROGRESSION
 int mf_encounter_quota(const mf_game *g);
 int mf_encounter_go(const mf_game *g);
+int mf_encounter_garage_cleared(const mf_game *g);
 int mf_encounter_config_valid(void);
 #endif
 #if MF_VEHICLE_AMBUSH

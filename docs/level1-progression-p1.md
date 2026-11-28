@@ -16,7 +16,7 @@ the player limit is the maximum **fighter center**.
 | Opening street | 26 | 1100 | 1279 | 100 | 6 | 90–150 | 25% |
 | Intersection | 1280 | 1740 | 1919 | 1570 | 8 | 66–120 | 40% |
 | Downhill street | 1920 | 2380 | 2559 | 1950 | 7 | 45–90 | 50% |
-| Garage approach | 2560 | 2570 | 2757 | 2640 | 9 | 30–66 | 65% |
+| Garage approach | 2560 | 2710 | 2910 | 2640 | 9 | 30–66 | 65% |
 
 Each row defines its name, activation, camera and fighter limits, restart,
 quota, spawn delay and jitter, staggered-pair chance, enemy mask, and event
@@ -40,10 +40,13 @@ boundaries, update the expected rows and quotas in
 The vehicle trigger stays at X2240. The row covering it must use
 `MF_ENCOUNTER_WAIT_VEHICLE` and restart at or before the trigger. Reaching
 the downhill quota before the ambush leaves the gate locked until the car
-passes are complete. Bruce's approach, lot return, arena lock, music and
-bank handoff retain their existing coordinates and rules, including the
-existing catch-up to the rear edge when Bruce enters. The last ordinary
-gate ends before the arena entrance at X2758.
+passes are complete. The garage gate opens after nine credited KOs and
+retirement of all street enemies. After GO, the Bruce bank handoff waits for
+a lead fighter at X3002, the shared camera at X2860 or farther right, and
+all living fighters inside X2866–3130. The existing bank drain and audio
+handoff then run before the entrance. Bruce launches from X3244 and lands
+at X3040 over 48 ticks, with the unchanged 78-pixel apex. The camera holds
+the reveal through the jump, then uses X2840 as its arena floor.
 
 ## Checkpoints and developer controls
 
@@ -57,13 +60,17 @@ next advancing gameplay tick. Already dying enemies finish normally.
 Section Select retains its existing landmarks. Opening and ION select the
 opening encounter. Intersection selects the intersection. Downhill and
 Vehicle select the downhill encounter. Garage selects the garage approach.
-Bruce and the apron use their existing fixtures with the ordinary street
-encounters already cleared.
+Bruce selects fighter X3002 and camera X2860 with the garage marked
+complete. The apron remains a defeated-Bruce fixture.
 
 Restart during an ordinary encounter uses the row's restart X and resets
 that local fight, including the downhill ambush when replaying the downhill
 checkpoint. Boss and apron Restart still use the developer section fixtures.
 The pause-only Level 2 skip is unchanged. There is no persistent save state.
 
-GO uses the existing text layer. P1 adds no assets or texture uploads and
-does not change disc staging, the ISO guard, or VDP2 and SCSP allocations.
+GO uses the existing text layer. The approved indexed parking crop replaces
+the corresponding pixels in the production panorama. The existing tile
+packer regenerates IXPACK, IXOFF and IXMAP. The disc validator pins the
+updated payloads and retains the original filename, directory and boot
+checks. The packed background gains one sector. VDP1, VDP2 and SCSP
+allocations are unchanged.

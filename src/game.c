@@ -177,6 +177,12 @@ int mf_encounter_go(const mf_game *g)
            !g->bruce.active && !g->bruce.approach && g->encounter_cleared;
 }
 
+int mf_encounter_garage_cleared(const mf_game *g)
+{
+    return g->encounter_index+1==MF_ENCOUNTER_COUNT && g->encounter_cleared &&
+           g->encounter_kos==encounter(g)->quota;
+}
+
 int mf_encounter_config_valid(void)
 {
     unsigned vehicle_rows=0;
@@ -1017,7 +1023,7 @@ static const mf_section_definition sections[MF_SECTION_COUNT] = {
     {"DOWNHILL STREET", MF_WORLD_BEND_X, 1950, 1808},
     {"VEHICLE AMBUSH", MF_VEHICLE_TRIGGER_X, MF_VEHICLE_TRIGGER_X, 2098},
     {"PARKING GARAGE", MF_WORLD_SLOPE_END, MF_BRUCE_LOT_RETURN, 2498},
-    {"BRUCE MINI-BOSS", MF_BRUCE_LOT_FIRST, MF_BRUCE_LOT_FIRST, 2616},
+    {"BRUCE MINI-BOSS", MF_BRUCE_LOT_FIRST, MF_BRUCE_LOT_FIRST, MF_BRUCE_REVEAL_CAMERA},
     {"MEGA ARCADE APRON", MF_BRUCE_ARCADE_DOORS, MF_BRUCE_ARCADE_DOORS, MF_WORLD_CAMERA_MAX}
 };
 
@@ -1076,7 +1082,10 @@ void mf_section_init(mf_game *g, mf_section section)
         ++g->encounter_index;
     const mf_encounter_definition *e=encounter(g);
     g->spawn_wait=e->spawn_delay;
-    if(section>=MF_SECTION_BRUCE)g->encounter_cleared=1;
+    if(section>=MF_SECTION_BRUCE) {
+        g->encounter_kos=e->quota;
+        g->encounter_cleared=1;
+    }
     else {
         /* A tuned gate can move behind a fixed developer landmark. A
            section reset must still start inside its selected encounter. */
@@ -1613,8 +1622,8 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
         if(!was_active && bruce->active) {
             g->events|=MF_BRUCE_ENTRANCE_JUMP;
             g->street_spawns_suspended=1;
-            /* A trailing co-op fighter can still be at the lot approach.
-               Bring them to the rear edge once, using the shared arena. */
+            /* The reveal requires living fighters to be inside the arena.
+               Legacy profiles can still need the original containment. */
             for(i=0;i<MF_PLAYERS;i++)
                 if(g->players[i].active)contain_arena_player(&g->players[i]);
             g->camera=clamp(g->camera,MF_BRUCE_CAMERA_MIN,MF_WORLD_CAMERA_MAX);
@@ -1660,6 +1669,10 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
     if(g->vehicle_tick>0 && g->vehicle_tick<=VEHICLE_END)return;
 #endif
 #if MF_LEVEL1_WORLD_FLOW
+#if MF_LEVEL1_PROGRESSION
+    /* Hold the readable reveal view until the entrance touches down. */
+    if(bruce_arena_active(g) && g->bruce.state==MF_BRUCE_ENTRANCE)return;
+#endif
     {
         int i,minx=MF_WORLD_RIGHT,maxx=MF_WORLD_LEFT,count=0,target,delta;
         int camera_min=g->camera_floor;

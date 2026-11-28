@@ -93,6 +93,22 @@ HQ_DELTA.update({
     "src/level1_progression_config.h", "src/dev_sections.h",
     "tests/level1_progression_test.c", "docs/level1-progression-p1.md",
 })
+REVEAL_DOCS = "docs/garage-bruce-realignment-preview/"
+HQ_DELTA.update(REVEAL_DOCS + name for name in (
+    "01-native-panorama.png",
+    "02-asphalt-before-after.png",
+    "03-annotated-gates.png",
+    "04-entrance-viewport.png",
+    "05-parking-native-panorama.png",
+    "06-parking-before-after-4x.png",
+    "07-vehicle-refinement-native.png",
+    "08-vehicle-refinement-4x.png",
+    "09-corrected-yellow-native.png",
+    "10-gameplay-scale-viewport.png",
+    "11-downhill-transition-native.png",
+    "12-downhill-transition-before-after-4x.png",
+    "README.md",
+))
 PHASE_DELTA |= HQ_DELTA
 
 
@@ -145,6 +161,36 @@ def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT)
 
 
+def validate_reveal_art(baseline=None):
+    from PIL import Image
+
+    if baseline is None:
+        baseline = git("show", "6a3bacb055089028b90aa987ec5e8e4f947eb60e:" + ART + "IXPIX.BIN")
+    assert len(baseline) == 3200 * 368
+    preview = ROOT / REVEAL_DOCS / "11-downhill-transition-native.png"
+    assert hashlib.sha256(preview.read_bytes()).hexdigest() == "458ec39e5d791cab6626b2312ae73a8f26903bd4d8e182642b6ffdcdb1e7810c"
+    palette = (ROOT / "assets/level1-neon-strip/NSPAL.BIN").read_bytes()
+    words = [0] + [int.from_bytes(palette[i:i+2], "big") for i in range(0, len(palette), 2)]
+    expected = bytearray(baseline)
+    with Image.open(preview) as image:
+        assert image.mode == "P" and image.size == (800, 240)
+        assert image.getpalette() == [(word >> shift & 31) * 255 // 31
+                                      for word in words for shift in (0, 5, 10)]
+        pixels = image.tobytes()
+    for y in range(240):
+        start = (y + 128) * 3200 + 2400
+        expected[start:start+800] = pixels[y*800:(y+1)*800]
+    assert (ROOT / ART / "IXPIX.BIN").read_bytes() == expected, "atlas differs from the approved preview"
+    assert all((old == 0) == (new == 0) for old, new in zip(baseline, expected))
+    manifest = json.loads((ROOT / ART / "manifest.json").read_bytes())
+    for name in ("IXPACK.BIN", "IXMAP.BIN", "IXOFF.BIN"):
+        data = (ROOT / ART / name).read_bytes()
+        assert hashlib.sha256(data).hexdigest() == manifest["sha256"][name]
+        assert (ROOT / "build/cd" / name).read_bytes() == data
+    assert (ROOT / "build/cd/NSPAL.BIN").read_bytes() == palette
+    print("PASS approved parking panorama, indexed palette and staged production tiles")
+
+
 def validate(medium_guitar=False, mix_pass1=False):
     assert not mix_pass1 or medium_guitar
     extra_scope = set()
@@ -187,7 +233,9 @@ def validate(medium_guitar=False, mix_pass1=False):
     if subprocess.run(["git", "cat-file", "-e", geometry_pass.BASE], cwd=ROOT, capture_output=True).returncode:
         git("fetch", "--no-tags", "--depth=1", "origin", geometry_pass.BASE)
     previous = geometry_pass.baseline()
-    assert panorama == geometry_pass.paint(previous)
+    former_geometry = geometry_pass.paint(previous)
+    validate_reveal_art(former_geometry)
+    panorama = former_geometry  # Retain the earlier artwork locks on their approved baseline.
     assert len(panorama) == len(previous) and width == geometry_pass.WIDTH
     for i, (before, after) in enumerate(zip(previous, panorama)):
         if before != after:
@@ -272,5 +320,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--medium-guitar", action="store_true")
     parser.add_argument("--mix-pass1", action="store_true")
+    parser.add_argument("--reveal-art", action="store_true", help="validate the approved preview and staged assets without an ISO")
     args = parser.parse_args()
-    validate(args.medium_guitar, args.mix_pass1)
+    if args.reveal_art:
+        validate_reveal_art()
+    else:
+        validate(args.medium_guitar, args.mix_pass1)

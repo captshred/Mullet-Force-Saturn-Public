@@ -10,11 +10,11 @@ LEGACY_RUN = frozenset(f"RN{index:02}.TGA" for index in range(24))
 LEGACY_STREET = frozenset(f"ST{index}.TGA" for index in range(1, 5))
 LEGACY_STREET_VDP2 = {"STCELLS.BIN", "STMAP.BIN", "STPAL.BIN"}
 EXCLUDED = LEGACY_RUN | LEGACY_STREET | LEGACY_STREET_VDP2
-# Payloads come from the Phase D (26ca8b5) staging inventory. Record order
-# comes from the approved e0c65d3f disc with the same asset inventory.
+# Payloads pin the F2 disc inventory with the approved P1 parking panorama.
+# Record order comes from the approved e0c65d3f disc.
 # Both fingerprints omit EXCLUDED.
 # The executable payload varies per build.
-APPROVED_PAYLOADS = "8bd0fe8a59f0a343ab19756e1c301ebe61f76226030965a99f3978d20832c6ae"
+APPROVED_PAYLOADS = "3c696f9e8fca934698fd5a0803b926a4136c7a088e597ff66623ee4a8538514c"
 APPROVED_RECORDS = "9139d774ca9dc94a7ca38652ad137a7a4fe4212d9e511f9d8ac5f1888b6c6ce4"
 ROOT_LOOKUPS = {
     "0.BIN": 2, "ALEVEL2": 42, "CARPASS.TON": 65,
@@ -120,7 +120,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.stage:
         validate_stage(args.stage)
-        print("PASS Noah F2 staging: exactly the approved legacy RUN and street exclusions")
+        print("PASS Noah production staging: exactly the approved legacy RUN and street exclusions")
     else:
         validate_disc(args.disc.read_bytes())
-        print("PASS Noah F2 disc: exact assets and directory records, required lookups within GFS window")
+        print("PASS Noah production disc: exact assets and directory records, required lookups within GFS window")
