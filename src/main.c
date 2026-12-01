@@ -505,6 +505,9 @@ static void load_assets(void)
 #endif
 }
 static int depth_key(int ground,int tag) {return 650-2*ground+tag;}
+#if MF_LEVEL1_PROGRESSION
+#include "mullet_juice_draw.h"
+#endif
 static void draw_shadow(int x,int ground,int height)
 {
     int scale=65536-height*180;
@@ -600,20 +603,7 @@ static void draw_game(void)
     }
 #endif
 #if MF_LEVEL1_PROGRESSION
-    if(mf_mullet_juice_available(&game)) {
-        x=MF_MULLET_JUICE_X-camera;
-        if(x>-MF_MULLET_JUICE_ANCHOR_X && x<320+MF_MULLET_JUICE_ANCHOR_X) {
-            unsigned phase=(unsigned)game.ticks/5%6;
-            int bob=phase<=3?phase:6-phase;
-            y=mf_world_screen_y(MF_MULLET_JUICE_X,MF_MULLET_JUICE_LANE,camera);
-            depth=depth_key(y,0);
-            jo_sprite_draw3D2(MF_MULLET_JUICE_ID,x-MF_MULLET_JUICE_ANCHOR_X,
-                            y-MF_MULLET_JUICE_ANCHOR_Y-bob,depth);
-            if((unsigned)game.ticks%64<8)
-                jo_sprite_draw3D2(spark,x+4-jo_sprite_get_width(spark)/2,
-                                 y-28-bob-jo_sprite_get_height(spark)/2,depth-1);
-        }
-    }
+    draw_mullet_juice(&game,camera,drum[0],MF_MULLET_JUICE_ID,spark);
 #endif
     for(i=0;i<3;i++) {
         mf_drum *d=&game.drums[i];x=d->x/256-camera;y=mf_world_screen_y(d->x/256,d->y/256,camera);depth=depth_key(y,0);

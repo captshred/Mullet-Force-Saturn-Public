@@ -155,11 +155,10 @@ typedef struct {
     unsigned short victory_tick;
     unsigned char victory_state, victory_right_player;
     mf_flame_fuel fuel[MF_PLAYERS];
-    unsigned char mullet_juice_consumed;
+    mf_juice_can juice_cans[MF_JUICE_CANS];
 #endif
 } mf_game;
 #if MF_LEVEL1_PROGRESSION
-int mf_mullet_juice_available(const mf_game *g);
 int mf_encounter_quota(const mf_game *g);
 int mf_encounter_go(const mf_game *g);
 int mf_encounter_garage_cleared(const mf_game *g);

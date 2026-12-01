@@ -385,6 +385,10 @@ static void recover_player(mf_game *g,int index,int joining)
         p->y=mf_world_clamp_y(p->x,p->y);
     }
 #endif
+#if MF_LEVEL1_PROGRESSION
+    if(index==1 && joining && g->juice_cans[1].state==MF_JUICE_CAN_EMPTY)
+        g->juice_cans[1].state=MF_JUICE_CAN_STOCKED;
+#endif
     /* Recovery never resets another player, an enemy, barrels or the score. */
 }
 void mf_game_init(mf_game *g)
@@ -393,6 +397,7 @@ void mf_game_init(mf_game *g)
     for(i=0;i<MF_DRUMS;i++)drum_reset(&g->drums[i],i);
 #if MF_LEVEL1_PROGRESSION
     for(i=0;i<MF_PLAYERS;i++)g->fuel[i].amount=MF_FUEL_CAPACITY;
+    g->juice_cans[0].state=MF_JUICE_CAN_STOCKED;
 #endif
 #if MF_LEVEL1_STAGE_CLEAR
     g->spawn_rng=0x4d554c4cu;g->spawn_wait=60;
@@ -566,10 +571,39 @@ static void encounter_solo_limit(mf_game *g)
 #endif
 
 #if MF_LEVEL1_PROGRESSION
-int mf_mullet_juice_available(const mf_game *g)
+/* Garage and later presets begin beyond the pickup checkpoint. */
+static void retire_juice_cans(mf_game *g)
 {
-    return g->stage==MF_STAGE_LEVEL1 && g->vehicle_tick>VEHICLE_END &&
-           !g->mullet_juice_consumed;
+    for(int i=0;i<MF_JUICE_CANS;i++)g->juice_cans[i].state=MF_JUICE_COLLECTED;
+}
+
+static mf_hitbox juice_can_hurtbox(int i)
+{
+    return hurtbox(mf_juice_can_x(i),MF_JUICE_CAN_LANE,0,12,5,46);
+}
+
+static void break_juice_can(mf_game *g,int i)
+{
+    mf_juice_can *can=&g->juice_cans[i];
+    can->pop_ticks=can->state==MF_JUICE_CAN_STOCKED?MF_JUICE_POP_TICKS:0;
+    can->state=can->pop_ticks?MF_JUICE_REVEALED:MF_JUICE_CAN_BROKEN;
+    can->flame_ticks=0;
+    impact(g,mf_juice_can_x(i),MF_JUICE_CAN_LANE,30);
+    g->events|=MF_WORLD_IMPACT;
+}
+
+static void flame_juice_cans(mf_game *g)
+{
+    for(int i=0;i<MF_JUICE_CANS;i++) {
+        mf_juice_can *can=&g->juice_cans[i];
+        if(!mf_juice_can_closed(can))continue;
+        mf_hitbox box=juice_can_hurtbox(i);
+        if(!mf_torch_hits(&g->players[0],box) && !mf_torch_hits(&g->players[1],box)) {
+            can->flame_ticks=0;
+            continue;
+        }
+        if(++can->flame_ticks>=2*MF_TORCH_DAMAGE_TICKS)break_juice_can(g,i);
+    }
 }
 
 /* Ground coordinates are independent of the sprite's visual bob. */
@@ -588,6 +622,20 @@ static int collect_health_pickup(mf_game *g,int x,int lane,int heal)
     recipient->health=clamp(recipient->health+heal,0,MF_PLAYER_MAX_HEALTH);
     g->events|=MF_WORLD_IMPACT;
     return 1;
+}
+
+static void update_juice_drops(mf_game *g)
+{
+    for(int i=0;i<MF_JUICE_CANS;i++) {
+        mf_juice_can *can=&g->juice_cans[i];
+        if(can->state!=MF_JUICE_REVEALED)continue;
+        if(can->pop_ticks) {
+            --can->pop_ticks;
+            continue;
+        }
+        if(collect_health_pickup(g,mf_juice_can_x(i),MF_JUICE_DROP_LANE,50))
+            can->state=MF_JUICE_COLLECTED;
+    }
 }
 #endif
 
@@ -1153,7 +1201,7 @@ void mf_section_init(mf_game *g, mf_section section)
         ++g->encounter_index;
     const mf_encounter_definition *e=encounter(g);
     g->spawn_wait=e->spawn_delay;
-    g->mullet_juice_consumed=e->activation_x>MF_MULLET_JUICE_X;
+    if(e->activation_x>=MF_WORLD_SLOPE_END)retire_juice_cans(g);
     if(section>=MF_SECTION_BRUCE) {
         g->encounter_kos=mf_encounter_quota(g);
         g->encounter_cleared=1;
@@ -1200,7 +1248,7 @@ int mf_encounter_restart(mf_game *g)
     for(int i=0;i<MF_PLAYERS;i++)
         if(g->players[i].active)g->players[i].y=mf_world_clamp_y(g->players[i].x,g->players[i].y);
     if(e->activation_x>MF_VEHICLE_TRIGGER_X)g->vehicle_tick=VEHICLE_END+1;
-    g->mullet_juice_consumed=e->activation_x>MF_MULLET_JUICE_X;
+    if(e->activation_x>=MF_WORLD_SLOPE_END)retire_juice_cans(g);
     return 1;
 }
 #endif
@@ -1528,6 +1576,19 @@ static void player_hits(mf_game *g,mf_player *p)
             }
         }
     }
+#if MF_LEVEL1_PROGRESSION
+    if(p->bat || !p->attack_air) {
+        for(i=0;i<MF_JUICE_CANS;i++) {
+            int bit=1<<(MF_DRUMS+MF_ENEMIES+1+i); /* After Bruce's bit. */
+            if(mf_juice_can_closed(&g->juice_cans[i]) && !(p->hit_mask&bit) &&
+               (mf_juice_can_x(i)*MF_SCALE-p->x)*p->facing>0 &&
+               mf_boxes_overlap(mf_player_attackbox(p),juice_can_hurtbox(i))) {
+                p->hit_mask|=bit;
+                break_juice_can(g,i);
+            }
+        }
+    }
+#endif
 }
 #if MF_LEVEL1_STAGE_CLEAR
 static void stage_transition_step(mf_game *g)
@@ -1722,6 +1783,10 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
 #endif
         g->players[1].active=0;g->players[1].attack=0;g->players[1].buffered=0;
         torch_cancel(&g->players[1]);
+#if MF_LEVEL1_PROGRESSION
+        if(g->juice_cans[1].state==MF_JUICE_CAN_STOCKED)
+            g->juice_cans[1].state=MF_JUICE_CAN_EMPTY;
+#endif
     }
     if(pressed[0]&MF_C)g->debug^=1;
     if(pressed[0]&MF_START){if(!g->started)g->started=1;else g->paused^=1;}
@@ -1848,6 +1913,9 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
 #endif
         torch_hits(g,&g->players[i]);
     }
+#if MF_LEVEL1_PROGRESSION
+    flame_juice_cans(g);
+#endif
     MF_PERF_BEGIN(ai_start);
     for(i=0;i<MF_ENEMIES;i++) {
         enemy_step(g,i);
@@ -1928,9 +1996,7 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
     vehicle_step(g);
 #if MF_LEVEL1_PROGRESSION
     encounter_clear(g);
-    if(mf_mullet_juice_available(g) &&
-       collect_health_pickup(g,MF_MULLET_JUICE_X,MF_MULLET_JUICE_LANE,MF_PLAYER_MAX_HEALTH/4))
-        g->mullet_juice_consumed=1;
+    update_juice_drops(g);
     torch_events(g);
 #endif
     if(g->vehicle_tick>0 && g->vehicle_tick<=VEHICLE_END)return;
