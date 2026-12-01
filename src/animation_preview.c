@@ -278,9 +278,26 @@ unsigned mf_animation_texture_bytes(void){return texture_bytes
 #if MF_LEVEL1_PROGRESSION
     +(jo_get_last_sprite_id()>=MF_MULLET_JUICE_ID?MF_PICKUP_BYTES:0)
     +(jo_get_last_sprite_id()>=MF_HEAVY_FIRST_ID+MF_HEAVY_TEXTURES-1?MF_HEAVY_BYTES:0)
+#if MF_RAT_BIRDS
+    +(jo_get_last_sprite_id()>=MF_RAT_FIRST_ID+MF_RAT_DEFS-1?MF_RAT_BYTES:0)
+#endif
 #endif
 #endif
     ;}
+#if MF_RAT_BIRDS
+void mf_rat_bird_draw(const mf_rat_bird *bird,int x,int ground,int depth)
+{
+    int pose=mf_rat_pose(bird);
+    int height=pose==MF_RAT_SPLAT_FRAME?MF_RAT_SPLAT_HEIGHT:MF_RAT_HEIGHT;
+    jo_sprite_restore_sprite_scale();
+    jo_sprite_set_palette(palette_id);
+    jo_sprite_disable_horizontal_flip();
+    if(bird->vx<0)jo_sprite_enable_horizontal_flip();
+    jo_sprite_draw3D2(MF_RAT_FIRST_ID+pose,x-MF_RAT_WIDTH/2,
+                     ground-bird->height-height,depth);
+    jo_sprite_disable_horizontal_flip();
+}
+#endif
 int mf_animation_active(void){return active;}
 int mf_animation_toggle(void)
 {

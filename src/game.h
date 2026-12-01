@@ -13,6 +13,9 @@
 #if MF_LEVEL1_PROGRESSION
 #include "flame_fuel.h"
 #include "heavy_knockback.h"
+#if MF_RAT_BIRDS
+#include "rat_bird.h"
+#endif
 #include "mullet_juice.h"
 #endif
 /* 24.8 ground coordinates, fixed 60 Hz NTSC simulation. */
@@ -158,6 +161,9 @@ typedef struct {
     mf_flame_fuel fuel[MF_PLAYERS];
     mf_juice_can juice_cans[MF_JUICE_CANS];
     mf_heavy_knockback heavy[MF_PLAYERS];
+#if MF_RAT_BIRDS
+    mf_rat_flock flock;
+#endif
 #endif
 } mf_game;
 #if MF_LEVEL1_PROGRESSION

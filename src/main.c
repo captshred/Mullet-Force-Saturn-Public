@@ -267,6 +267,27 @@ static int load_heavy_textures(void)
     jo_free(file);
     return ok;
 }
+#if MF_RAT_BIRDS
+static int load_rat_textures(void)
+{
+    int size=0,offset=0;
+    char *file=jo_fs_read_file_in_dir("RATBIRD.BIN","COMBAT",&size);
+    if(!file)return 0;
+    if(size==MF_RAT_BYTES) {
+        for(int i=0;i<MF_RAT_DEFS;i++) {
+            jo_img_8bits image={.width=MF_RAT_WIDTH,
+                .height=i==MF_RAT_SPLAT_FRAME?MF_RAT_SPLAT_HEIGHT:MF_RAT_HEIGHT,
+                .data=(unsigned char *)file+offset};
+            if(jo_sprite_add_8bits_image(&image)!=MF_RAT_FIRST_ID+i)break;
+            offset+=image.width*image.height;
+        }
+        slDMAWait();
+    }
+    jo_free(file);
+    return offset==MF_RAT_BYTES;
+}
+#endif
+
 #endif
 
 static void load_assets(void)
@@ -505,6 +526,9 @@ static void load_assets(void)
         if(id!=MF_MULLET_JUICE_ID)asset_failure(737,"MULLET JUICE",id);
     }
     if(!asset_error && !load_heavy_textures())asset_failure(738,"HEAVY KNOCKBACK",0);
+#if MF_RAT_BIRDS
+    if(!asset_error && !load_rat_textures())asset_failure(739,"RAT-BIRDS",0);
+#endif
 #endif
 #if MF_ENEMY_SPRITE_BANKS
 #if MF_RICKY_ENEMY
@@ -524,7 +548,7 @@ static void load_assets(void)
         if(g>31)g=31;
         burn_palette.data[i]=0x8000|r|(g<<5)|(b<<10);
     }
-        if(jo_get_last_sprite_id()+1!=MF_FX_DEFINITIONS+MF_VEHICLE_AMBUSH+MF_PICKUP_DEFS+MF_HEAVY_PREFIX_DEFS || mf_animation_texture_bytes()!=MF_FX_TEXTURE_BYTES+MF_PICKUP_BYTES+MF_HEAVY_PREFIX_BYTES)
+        if(jo_get_last_sprite_id()+1!=MF_FX_DEFINITIONS+MF_VEHICLE_AMBUSH+MF_PICKUP_DEFS+MF_HEAVY_PREFIX_DEFS+MF_RAT_PREFIX_DEFS || mf_animation_texture_bytes()!=MF_FX_TEXTURE_BYTES+MF_PICKUP_BYTES+MF_HEAVY_PREFIX_BYTES+MF_RAT_PREFIX_BYTES)
             asset_failure(733,"BANK BUDGET",0);
     }
 #endif
@@ -633,6 +657,16 @@ static void draw_game(void)
 #endif
 #if MF_LEVEL1_PROGRESSION
     draw_mullet_juice(&game,camera,drum[0],MF_MULLET_JUICE_ID,spark);
+#if MF_RAT_BIRDS
+    for(int i=0;i<MF_RAT_CAPACITY;i++) {
+        const mf_rat_bird *bird=&game.flock.birds[i];
+        if(bird->state==MF_RAT_ABSENT)continue;
+        int wx=bird->x/MF_SCALE,x=wx-camera;
+        if(x<=-16 || x>=336)continue;
+        int ground=mf_world_screen_y(wx,bird->lane,camera);
+        mf_rat_bird_draw(bird,x,ground,depth_key(ground,0));
+    }
+#endif
 #endif
     for(i=0;i<3;i++) {
         mf_drum *d=&game.drums[i];x=d->x/256-camera;y=mf_world_screen_y(d->x/256,d->y/256,camera);depth=depth_key(y,0);

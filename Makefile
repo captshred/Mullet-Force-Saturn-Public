@@ -19,7 +19,7 @@ test-heavy-knockback:
 test-street-boot:
 	$(CC) -std=c99 -Wall -Wextra -Werror -Itests/street_mock -Isrc tests/street_test.c -o /tmp/mullet-force-street-test
 	/tmp/mullet-force-street-test
-test: test-torch-fuel test-mullet-juice test-heavy-knockback test-street-boot
+test: test-rat-birds test-torch-fuel test-mullet-juice test-heavy-knockback test-street-boot
 	python3 tools/validate_level1_diagonal.py --reveal-art
 	$(CC) -std=c99 -Wall -Wextra -Werror -DMF_LEVEL1_PROGRESSION=1 -DMF_DEV_MODE=1 -DMF_LEVEL2_WINGSUIT=1 -DMF_DEV_STAGE_SKIP=1 -DMF_DASH_ENABLED=1 -DMF_LEVEL1_STAGE_CLEAR=1 -DMF_BRUCE_RUNTIME=1 -DMF_VEHICLE_AMBUSH=1 -DMF_RICKY_ENEMY=1 -Isrc tests/level1_progression_test.c src/bruce.c -o /tmp/mf-level1-progression
 	/tmp/mf-level1-progression
@@ -219,3 +219,8 @@ test-stage-clear:
 legacy-test: test-wingsuit
 test-wingsuit:
 	python3 tools/test-wingsuit.py
+
+.PHONY: test-rat-birds
+test-rat-birds:
+	$(CC) -std=c99 -Wall -Wextra -Werror -DMF_RAT_BIRDS=1 -DMF_LEVEL1_PROGRESSION=1 -DMF_DEV_MODE=1 -DMF_DASH_ENABLED=1 -DMF_LEVEL1_STAGE_CLEAR=1 -DMF_BRUCE_RUNTIME=1 -DMF_VEHICLE_AMBUSH=1 -DMF_RICKY_ENEMY=1 -Isrc tests/rat_bird_test.c src/bruce.c -o /tmp/mf-rat-birds
+	/tmp/mf-rat-birds

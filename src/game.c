@@ -244,6 +244,15 @@ int mf_enemy_count(const mf_game *g)
     int i,n=0;for(i=0;i<MF_ENEMIES;i++)if(g->enemies[i].state!=MF_ENEMY_ABSENT)++n;
     return n;
 }
+static int occupied_enemy_slots(const mf_game *g)
+{
+    int count=mf_enemy_count(g);
+#if MF_RAT_BIRDS
+    for(int i=0;i<MF_RAT_CAPACITY;i++)
+        if(g->flock.birds[i].state!=MF_RAT_ABSENT)++count;
+#endif
+    return count;
+}
 int mf_enemy_limit(const mf_game *g)
 {return g->players[0].active && g->players[1].active?3:2;}
 static int enemy_engaged(const mf_game *g,int index,int target)
@@ -255,7 +264,7 @@ static int enemy_engaged(const mf_game *g,int index,int target)
 static void enemy_spawn(mf_game *g,int index,int initial)
 {
     mf_enemy *e=&g->enemies[index];int i,left=10000,right=10000,y=178;
-    if(mf_enemy_count(g)>=mf_enemy_limit(g)){e->timer=1;return;}
+    if(occupied_enemy_slots(g)>=mf_enemy_limit(g)){e->timer=1;return;}
     for(i=0;i<MF_PLAYERS;i++) if(living(&g->players[i])) {
         int x=g->players[i].x/256;
         if(x-26<left)left=x-26;
@@ -450,7 +459,7 @@ static void stage_spawns(mf_game *g)
     if(!encounter_locked(g) || live_enemies(g)>=mf_encounter_quota(g)-g->encounter_kos)return;
 #endif
     if(g->spawn_wait>0 && --g->spawn_wait>0)return;
-    free_slots=mf_enemy_limit(g)-mf_enemy_count(g);
+    free_slots=mf_enemy_limit(g)-occupied_enemy_slots(g);
     if(free_slots<=0)return;
     for(i=0;i<MF_ENEMIES;i++)if(g->enemies[i].state==MF_ENEMY_ABSENT)break;
     enemy_spawn(g,i,0);
@@ -575,6 +584,99 @@ static void heavy_knockback_step(mf_game *g,int i,unsigned held)
     if(++heavy->age>=MF_HEAVY_TOTAL) {
         *heavy=(mf_heavy_knockback){0};
         p->a_blocked=(held&MF_A)!=0;
+    }
+}
+#endif
+
+#if MF_RAT_BIRDS
+static mf_hitbox rat_hurtbox(const mf_rat_bird *bird)
+{
+    return hurtbox(bird->x/MF_SCALE,bird->lane,bird->height,11,7,15);
+}
+
+static void rat_defeat(mf_game *g,mf_rat_bird *bird,int actor)
+{
+    bird->state=MF_RAT_FALL;
+    bird->age=0;
+    ++g->flock.kos;
+    g->score+=MF_ENEMY_DEFEAT_SCORE;
+    hit_sound(g,actor,0,0);
+}
+
+static void rat_enter(mf_rat_bird *bird,const mf_game *g,const mf_player *target,int direction)
+{
+    int x=g->camera+(direction<0?336:-16);
+    int distance=target->x/MF_SCALE-x;
+    int aim_tick=clamp(abs_i(distance)/6,16,54);
+    *bird=(mf_rat_bird){.state=MF_RAT_SWOOP,.x=x*MF_SCALE,
+        .lane=target->y/MF_SCALE,.height=200,.aim_tick=aim_tick,
+        .vx=direction*abs_i(distance*MF_SCALE/aim_tick)};
+}
+
+static void rat_step(mf_game *g,mf_rat_bird *bird)
+{
+    if(bird->state==MF_RAT_ABSENT)return;
+    ++bird->age;
+    if(bird->state==MF_RAT_FALL) {
+        bird->x+=bird->vx/3;
+        bird->height=clamp(bird->height-3-bird->age,0,200);
+        if(!bird->height && bird->age>=6) {
+            bird->state=MF_RAT_SPLAT;
+            bird->age=0;
+        }
+        return;
+    }
+    if(bird->state==MF_RAT_SPLAT) {
+        if(bird->age>=24)bird->state=MF_RAT_ABSENT;
+        return;
+    }
+    bird->x+=bird->vx;
+    if(bird->age>=8) {
+        int rise=bird->age-bird->aim_tick;
+        int span=rise<0?bird->aim_tick-8:21;
+        bird->height=clamp(34+166*rise*rise/(span*span),34,200);
+    }
+    if(!bird->hit && bird->height<=80) {
+        for(int i=0;i<MF_PLAYERS;i++) {
+            mf_player *p=&g->players[i];
+            if(!living(p) || p->invulnerable ||
+               !mf_boxes_overlap(rat_hurtbox(bird),mf_player_hurtbox(p)))continue;
+            bird->hit=1;
+            player_take_hit(g,i,5,bird->vx<0?-1:1);
+            break;
+        }
+    }
+    int x=bird->x/MF_SCALE-g->camera;
+    if(bird->age>bird->aim_tick &&
+       ((bird->vx<0 && x<=-16) || (bird->vx>0 && x>=336) || bird->age>=145))
+        bird->state=MF_RAT_ABSENT;
+}
+
+static void rat_flock_step(mf_game *g)
+{
+    mf_rat_flock *flock=&g->flock;
+    if(g->bruce.active || g->street_spawns_suspended) {
+        for(int i=0;i<MF_RAT_CAPACITY;i++)flock->birds[i].state=MF_RAT_ABSENT;
+        return;
+    }
+
+    const mf_player *first=&g->players[0],*second=&g->players[1];
+    const mf_player *lead=living(first)?first:second;
+    if(living(second) && second->x>lead->x)lead=second;
+    if(!flock->triggered && living(lead) && lead->x>=MF_LAST_CALL_LEFT*MF_SCALE &&
+       lead->x<MF_LAST_CALL_RIGHT*MF_SCALE)flock->triggered=1;
+
+    for(int i=0;i<MF_RAT_CAPACITY;i++)rat_step(g,&flock->birds[i]);
+    if(!flock->triggered || flock->sent==MF_RAT_FLOCK || !living(lead))return;
+    if(flock->delay && --flock->delay)return;
+    if(occupied_enemy_slots(g)>=mf_enemy_limit(g))return;
+    for(int i=0;i<MF_RAT_CAPACITY;i++) {
+        if(flock->birds[i].state!=MF_RAT_ABSENT)continue;
+        const mf_player *target=flock->sent&1?second:first;
+        rat_enter(&flock->birds[i],g,living(target)?target:lead,-1);
+        ++flock->sent;
+        flock->delay=MF_RAT_STAGGER;
+        break;
     }
 }
 #endif
@@ -1267,6 +1369,9 @@ void mf_section_init(mf_game *g, mf_section section)
     g->camera = def->camera;
     g->camera_floor = mf_world_checkpoint(g->camera);
     g->players[0].x = def->entry * 256;
+#if MF_RAT_BIRDS
+    if(def->entry>=MF_LAST_CALL_RIGHT)g->flock.sent=MF_RAT_FLOCK;
+#endif
     if (coop) {
         recover_player(g, 1, 1);
         g->players[1].x = (def->entry + (section == MF_SECTION_OPENING ? 40 : -36)) * 256;
@@ -1321,6 +1426,9 @@ int mf_encounter_restart(mf_game *g)
     g->camera=clamp(e->restart_x-142,0,mf_encounter_camera_cap(e));
     g->camera_floor=mf_world_checkpoint(g->camera);
     g->players[0].x=e->restart_x*256;
+#if MF_RAT_BIRDS
+    if(e->restart_x>=MF_LAST_CALL_RIGHT)g->flock.sent=MF_RAT_FLOCK;
+#endif
     if(g->players[1].active)
         g->players[1].x=clamp(e->restart_x+(index?-36:40),g->camera+26,e->player_limit)*256;
     for(int i=0;i<MF_PLAYERS;i++)
@@ -1371,6 +1479,13 @@ static void torch_hits(mf_game *g,mf_player *p)
         bruce_damage_sound(g,before,0);
 #endif
         g->events|=MF_IMPACT;
+    }
+#endif
+#if MF_RAT_BIRDS
+    for(i=0;i<MF_RAT_CAPACITY;i++) {
+        mf_rat_bird *bird=&g->flock.birds[i];
+        if(bird->state==MF_RAT_SWOOP && mf_torch_hits(p,rat_hurtbox(bird)))
+            rat_defeat(g,bird,(int)(p-g->players));
     }
 #endif
     for(i=0;i<MF_ENEMIES;i++)if(mf_torch_hits(p,mf_enemy_hurtbox(&g->enemies[i])))fire_damage(g,&g->enemies[i],1,(int)(p-g->players));
@@ -1645,6 +1760,18 @@ static void player_hits(mf_game *g,mf_player *p)
             }
         }
     }
+#if MF_RAT_BIRDS
+    for(i=0;i<MF_RAT_CAPACITY;i++) {
+        mf_rat_bird *bird=&g->flock.birds[i];
+        int bit=1<<(MF_DRUMS+MF_ENEMIES+1+MF_JUICE_CANS+i);
+        if(bird->state==MF_RAT_SWOOP && !(p->hit_mask&bit) &&
+           (bird->x-p->x)*p->facing>0 &&
+           mf_boxes_overlap(mf_player_attackbox(p),rat_hurtbox(bird))) {
+            p->hit_mask|=bit;
+            rat_defeat(g,bird,(int)(p-g->players));
+        }
+    }
+#endif
 #if MF_LEVEL1_PROGRESSION
     if(p->bat || !p->attack_air) {
         for(i=0;i<MF_JUICE_CANS;i++) {
@@ -2044,6 +2171,9 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
             }
         }
     }
+#endif
+#if MF_RAT_BIRDS
+    rat_flock_step(g);
 #endif
     MF_PERF_END(MF_PERF_AI,ai_start);
 #if MF_LEVEL1_STAGE_CLEAR

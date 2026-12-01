@@ -12,6 +12,8 @@ LEGACY_STREET_VDP2 = {"STCELLS.BIN", "STMAP.BIN", "STPAL.BIN"}
 EXCLUDED = LEGACY_RUN | LEGACY_STREET | LEGACY_STREET_VDP2
 PICKUP = "COMBAT/MJUICE.BIN"
 HEAVY = "COMBAT/HEAVY.BIN"
+RAT = "COMBAT/RATBIRD.BIN"
+RAT_SHA256 = "ed993693194d95f8a65b4f5fbd913381f9845e77c97f570ba6cdbf5c1cd4588c"
 HEAVY_SHA256 = "8283707513f05b2b31f8df7c2b10f603510f9b9bd3dc491df714c1ec25f5cd57"
 PICKUP_SHA256 = "94000aa6e1e75bb974ced10faa2a82c618415a14c5c2c23ba29075489b7c42af"
 # Payloads pin the F2 disc inventory with the approved P1 parking panorama.
@@ -50,12 +52,14 @@ def validate_payloads(files):
     assert "ST0.TGA" in files, "Startup requires ST0.TGA"
     remaining = EXCLUDED.intersection(files)
     assert not remaining, f"Excluded assets still present: {sorted(remaining)}"
-    assert len(files) == 414, f"Expected 414 assets, found {len(files)}"
+    assert len(files) == 415, f"Expected 415 assets, found {len(files)}"
     payload = files[PICKUP]
     assert len(payload) == 1536 and sha256(payload).hexdigest() == PICKUP_SHA256, PICKUP
     payload = files[HEAVY]
     assert len(payload) == 48640 and sha256(payload).hexdigest() == HEAVY_SHA256, HEAVY
-    previous = {name: data for name, data in files.items() if name not in (PICKUP, HEAVY)}
+    payload = files[RAT]
+    assert len(payload) == 3072 and sha256(payload).hexdigest() == RAT_SHA256, RAT
+    previous = {name: data for name, data in files.items() if name not in (PICKUP, HEAVY, RAT)}
     assert payload_digest(previous) == APPROVED_PAYLOADS, "Approved disc payload inventory differs"
 
 
@@ -121,7 +125,9 @@ def validate_disc(image):
     assert pickup_records == [f"{PICKUP}\t46\t0\t{b'MJUICE.BIN;1'.hex()}\n"], pickup_records
     heavy_records = [row for row in metadata if row.startswith(HEAVY + "\t")]
     assert heavy_records == [f"{HEAVY}\t44\t0\t{b'HEAVY.BIN;1'.hex()}\n"], heavy_records
-    previous = [row for row in metadata if not row.startswith((PICKUP + "\t", HEAVY + "\t"))]
+    rat_records = [row for row in metadata if row.startswith(RAT + "\t")]
+    assert rat_records == [f"{RAT}\t46\t0\t{b'RATBIRD.BIN;1'.hex()}\n"], rat_records
+    previous = [row for row in metadata if not row.startswith((PICKUP + "\t", HEAVY + "\t", RAT + "\t"))]
     assert sha256("".join(previous).encode()).hexdigest() == APPROVED_RECORDS, "ISO directory records or order changed"
     validate_payloads(files)
 

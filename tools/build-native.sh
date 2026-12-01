@@ -368,7 +368,7 @@ if [[ $combat == 1 ]]; then
     mkdir -p build/cd/COMBAT
     cp "$combat_dir"/*.TGA build/cd/COMBAT/
     if [[ ${MF_NOAH_RUN:-0} == 1 ]]; then
-        cp assets/noah-run/*.BIN assets/mullet-juice/MJUICE.BIN assets/heavy-knockback/HEAVY.BIN build/cd/COMBAT/
+        cp assets/noah-run/*.BIN assets/mullet-juice/MJUICE.BIN assets/heavy-knockback/HEAVY.BIN assets/rat-birds/RATBIRD.BIN build/cd/COMBAT/
     fi
     cp docs/combat-animation-prototype.md build/COMBAT-ANIMATION-README.md
 fi

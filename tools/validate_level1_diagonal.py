@@ -103,6 +103,10 @@ HQ_DELTA.update({
     "tools/pack-heavy-knockback.py",
     "tests/heavy_knockback_test.c", "tests/player_death_test.c", "docs/heavy-knockback-native.png",
     "docs/heavy-knockback-sheet-4x.png",
+    "src/rat_bird.h", "tests/rat_bird_test.c", "tools/pack-rat-birds.py",
+    "docs/rat-birds-native.png", "docs/rat-birds-4x.png", "docs/rat-birds-storefront.png",
+    "assets/rat-birds/RATBIRD.BIN",
+    *(f"assets/rat-birds/{pose}.png" for pose in ("flap-a", "flap-b", "dive", "hit", "splat")),
     "assets/heavy-knockback/HEAVY.BIN",
     *(f"assets/heavy-knockback/{actor}-{pose}.png"
       for actor in ("buck", "chuck") for pose in ("recoil", "plank", "land")),

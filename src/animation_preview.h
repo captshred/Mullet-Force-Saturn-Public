@@ -18,6 +18,10 @@ int mf_player_heavy_draw(const mf_game *,int,int,int,int);
 #endif
 #endif
 /* PLAYERDEATH END */
+#if MF_RAT_BIRDS
+#include "rat_bird.h"
+void mf_rat_bird_draw(const mf_rat_bird *,int,int,int);
+#endif
 /* Shared resident textures. Gallery clock and gameplay clocks are independent. */
 int mf_animation_draw_actor(int actor,int frame,int x,int ground,int facing,int depth);
 int mf_animation_load(jo_palette *palette,const int idle_ids[2][3]);
