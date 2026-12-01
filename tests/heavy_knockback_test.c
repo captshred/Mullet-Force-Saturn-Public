@@ -20,19 +20,20 @@ static void setup(mf_game *g,int pass,int coop)
     }
 }
 
-static void sequence(int pass)
+static void sequence(int pass,int hp)
 {
     mf_game g;
     setup(&g,pass,1);
     mf_player *p=&g.players[0],*q=&g.players[1];
     int direction=vehicle_passes[pass].direction;
+    p->health=q->health=hp;
     p->torch=MF_TORCH_FIRE;
     p->attack=p->bat=p->charge=p->vz=1;
     g.dash[0].dir=1;
     int x=p->x,peak=0,landings=0,counts[4]={0};
 
     vehicle_step(&g);
-    assert(p->health==50 && q->health==50 && g.vehicle_hits==3);
+    assert(p->health==hp-50 && q->health==hp-50 && g.vehicle_hits==3);
     assert(p->invulnerable==MF_BUCK_INVULNERABLE_TICKS && p->facing==-direction);
     assert(!p->attack && !p->bat && !p->charge && !p->torch && !p->vz && !g.dash[0].dir);
     assert(g.heavy[0].direction==direction && g.heavy[1].direction==direction);
@@ -53,7 +54,7 @@ static void sequence(int pass)
             assert(!p->height && mf_heavy_pose(&g.heavy[0])==MF_HEAVY_LAND);
             assert(g.events&MF_COMBAT_HEAVY_HIT(1));
         }
-        assert(p->health==50 && q->health==50 && g.vehicle_hits==3);
+        assert(p->health==hp-50 && q->health==hp-50 && g.vehicle_hits==3);
         assert(!p->torch && !p->attack && !p->moving);
         assert((p->x-before)*direction>=0);
         assert(p->x>=encounter_left(&g)*MF_SCALE && p->x<=encounter_right(&g)*MF_SCALE);
@@ -78,7 +79,9 @@ static void bounds_and_resets(void)
     for(int i=0;i<12;i++)heavy_knockback_step(&g,0,0);
     assert(p->x==q->x+MF_WORLD_PAIR_SPAN*MF_SCALE);
     assert(mf_encounter_restart(&g) && !g.heavy[0].direction && !g.heavy[1].direction);
+    g.players[1].health=10;
     player_take_heavy_hit(&g,1,50,-1);
+    assert(!g.players[1].health && g.heavy[1].direction);
     mf_section_init(&g,MF_SECTION_GARAGE);
     assert(!g.heavy[0].direction && !g.heavy[1].direction);
 
@@ -92,23 +95,54 @@ static void bounds_and_resets(void)
     assert(!g.heavy[0].direction && p->hurt==12 && p->knockback>0);
 }
 
-static void lethal_impact(void)
+static void lethal_impact(int pass,int actor,int hp,int coop)
 {
     mf_game g;
-    setup(&g,0,0);
-    mf_player *p=&g.players[0];
-    p->health=50;
+    setup(&g,pass,coop);
+    mf_player *p=&g.players[actor],*other=&g.players[1-actor];
+    p->health=hp;
+    if(coop)other->health=73;
+    int direction=vehicle_passes[pass].direction;
+    int x=p->x,counts[4]={0},landings=0;
     vehicle_step(&g);
-    assert(!p->health && !g.heavy[0].direction && p->defeated==MF_BUCK_RECOVERY_TICKS);
-    for(int i=0;i<MF_BUCK_RECOVERY_TICKS+10;i++)mf_game_step(&g,0,0);
-    assert(p->health==100 && !p->defeated && !g.heavy[0].direction);
+    assert(!living(p) && p->defeated==MF_BUCK_RECOVERY_TICKS);
+    assert(g.heavy[actor].direction==direction && (g.vehicle_hits&(1<<actor)));
+    assert(!coop || (other->health==23 && g.heavy[1-actor].direction==direction));
+    if(!coop)assert(!collect_health_pickup(&g,p->x/MF_SCALE,p->y/MF_SCALE,50));
+
+    mf_game_step(&g,0,MF_START);
+    for(int i=0;i<4;i++)mf_game_step(&g,MF_A|MF_B|MF_RIGHT,MF_A|MF_B);
+    assert(g.paused && p->defeated==MF_BUCK_RECOVERY_TICKS && !g.heavy[actor].age);
+    mf_game_step(&g,0,MF_START);
+    assert(!g.paused);
+    counts[MF_HEAVY_RECOIL]=g.heavy[actor].age;
+    while(g.heavy[actor].direction) {
+        int age=g.heavy[actor].age,phase=mf_heavy_pose(&g.heavy[actor]);
+        unsigned held[]={MF_A|MF_B|MF_RIGHT,MF_A|MF_B|MF_RIGHT};
+        mf_game_step_inputs(&g,held,held,coop?3:1);
+        if(!g.heavy[actor].direction || age!=g.heavy[actor].age)++counts[phase];
+        assert(!p->health && !p->attack && !p->torch && !p->moving);
+        if(coop)assert(other->health==23);
+        assert(p->defeated>=MF_BUCK_RECOVERY_TICKS-MF_HEAVY_TOTAL);
+        if(g.events&MF_COMBAT_HEAVY_HIT(actor))++landings;
+    }
+    assert(counts[0]==5 && counts[1]==24 && counts[2]==20 && counts[3]==12);
+    assert(landings==1 && (p->x-x)*direction>0 && !p->height);
+    assert(p->defeated==MF_BUCK_RECOVERY_TICKS-MF_HEAVY_TOTAL);
+    while(p->defeated>1)mf_game_step(&g,0,0);
+    assert(!p->health && p->defeated==1);
+    mf_game_step(&g,0,0);
+    assert(p->health==100 && !p->defeated && !g.heavy[actor].direction);
 }
 
 int main(void)
 {
-    sequence(0);
-    sequence(1);
+    sequence(0,100);
+    sequence(1,73);
     bounds_and_resets();
-    lethal_impact();
+    lethal_impact(0,0,50,0);
+    lethal_impact(1,1,10,1);
+    lethal_impact(0,1,50,1);
+    lethal_impact(1,0,10,0);
     puts("PASS heavy knockback: real car contact, per-pass latch, 5/24/20/12 ticks, both directions and players, landing, pause, bounds, reset and lethal recovery");
 }

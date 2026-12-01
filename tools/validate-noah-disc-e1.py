@@ -12,7 +12,7 @@ LEGACY_STREET_VDP2 = {"STCELLS.BIN", "STMAP.BIN", "STPAL.BIN"}
 EXCLUDED = LEGACY_RUN | LEGACY_STREET | LEGACY_STREET_VDP2
 PICKUP = "COMBAT/MJUICE.BIN"
 HEAVY = "COMBAT/HEAVY.BIN"
-HEAVY_SHA256 = "d9bf0caa86817072a1f6e6217c0650b3e0a3607ebea2ff75833011e059882a19"
+HEAVY_SHA256 = "8283707513f05b2b31f8df7c2b10f603510f9b9bd3dc491df714c1ec25f5cd57"
 PICKUP_SHA256 = "94000aa6e1e75bb974ced10faa2a82c618415a14c5c2c23ba29075489b7c42af"
 # Payloads pin the F2 disc inventory with the approved P1 parking panorama.
 # Record order comes from the approved e0c65d3f disc.
@@ -54,7 +54,7 @@ def validate_payloads(files):
     payload = files[PICKUP]
     assert len(payload) == 1536 and sha256(payload).hexdigest() == PICKUP_SHA256, PICKUP
     payload = files[HEAVY]
-    assert len(payload) == 33792 and sha256(payload).hexdigest() == HEAVY_SHA256, HEAVY
+    assert len(payload) == 48640 and sha256(payload).hexdigest() == HEAVY_SHA256, HEAVY
     previous = {name: data for name, data in files.items() if name not in (PICKUP, HEAVY)}
     assert payload_digest(previous) == APPROVED_PAYLOADS, "Approved disc payload inventory differs"
 

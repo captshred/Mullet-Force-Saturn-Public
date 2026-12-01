@@ -533,12 +533,14 @@ static void move_player_world(mf_game *g,int index,int delta)
 #endif
 
 #if MF_LEVEL1_PROGRESSION
-/* Shared heavy-impact entry. Damage and lethal recovery use the normal path. */
+/* Keep the normal defeat clock running through the heavy animation. The
+   remaining defeat time is already in the kneeling phase at handoff. */
+typedef char mf_heavy_fits_defeat_clock[
+    MF_HEAVY_TOTAL < MF_BUCK_RECOVERY_TICKS ? 1 : -1];
 static void player_take_heavy_hit(mf_game *g,int i,int damage,int direction)
 {
     mf_player *p=&g->players[i];
     player_take_hit(g,i,damage,direction);
-    if(!p->health)return;
     g->heavy[i]=(mf_heavy_knockback){.direction=direction};
     p->facing=-direction;
     p->hurt=p->knockback=p->height=p->vz=p->landing=0;
@@ -555,6 +557,7 @@ static void heavy_knockback_step(mf_game *g,int i,unsigned held)
     mf_player *p=&g->players[i];
     mf_heavy_knockback *heavy=&g->heavy[i];
     if(p->invulnerable)--p->invulnerable;
+    if(!p->health && p->defeated>0)--p->defeated;
     p->buffered=0;
     if(mf_heavy_pose(heavy)==MF_HEAVY_AIR) {
         int flight=heavy->age-MF_HEAVY_RECOIL_TICKS+1;

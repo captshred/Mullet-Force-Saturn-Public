@@ -102,6 +102,7 @@ HQ_DELTA.update({
     "src/heavy_knockback.h", "src/animation_preview.h",
     "tools/pack-heavy-knockback.py",
     "tests/heavy_knockback_test.c", "tests/player_death_test.c", "docs/heavy-knockback-native.png",
+    "docs/heavy-knockback-sheet-4x.png",
     "assets/heavy-knockback/HEAVY.BIN",
     *(f"assets/heavy-knockback/{actor}-{pose}.png"
       for actor in ("buck", "chuck") for pose in ("recoil", "plank", "land")),

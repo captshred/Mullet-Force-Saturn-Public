@@ -32,9 +32,11 @@ void jo_sprite_draw3D2(int id,int x,int y,int z){assert(id>=0 && id<254 && x>0 &
 static void heavy_render(mf_game *g)
 {
     const int ages[]={0,MF_HEAVY_RECOIL_TICKS,MF_HEAVY_LAND_START,MF_HEAVY_KNEEL_START};
-    for(int actor=0;actor<MF_PLAYERS;actor++)for(int direction=-1;direction<=1;direction+=2) {
+    for(int actor=0;actor<MF_PLAYERS;actor++)for(int direction=-1;direction<=1;direction+=2)
+    for(int lethal=0;lethal<=1;lethal++) {
         mf_player *p=&g->players[actor];
-        p->health=50;
+        p->health=lethal?0:50;
+        p->defeated=lethal?MF_BUCK_RECOVERY_TICKS:0;
         p->facing=-direction;
         g->heavy[actor].direction=direction;
         for(int pose=0;pose<4;pose++) {
@@ -48,10 +50,10 @@ static void heavy_render(mf_game *g)
                 assert(draws==2 && last_id==ph_ids[ph_upper[actor][2].resource]);
                 assert(last_y==210-92+14+ph_upper[actor][2].y);
             }else {
-                int width=pose==MF_HEAVY_RECOIL?48:96,anchor=pose==MF_HEAVY_RECOIL?24:43;
+                int width=pose==MF_HEAVY_RECOIL?64:112,anchor=pose==MF_HEAVY_RECOIL?32:50;
                 assert(draws==1 && last_id==140+3*actor+pose);
                 assert(last_x==160-(direction<0?anchor:width-anchor));
-                assert(last_y==210-(pose==MF_HEAVY_RECOIL?48:32)-p->height/MF_SCALE);
+                assert(last_y==210-(pose==MF_HEAVY_RECOIL?64:36)-p->height/MF_SCALE);
             }
         }
         g->heavy[actor].direction=0;

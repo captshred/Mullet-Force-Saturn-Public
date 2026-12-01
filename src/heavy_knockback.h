@@ -10,7 +10,10 @@ enum {
     MF_HEAVY_KNEEL_START=MF_HEAVY_LAND_START+MF_HEAVY_LAND_TICKS,
     MF_HEAVY_TOTAL=MF_HEAVY_KNEEL_START+MF_HEAVY_KNEEL_TICKS,
     MF_HEAVY_TEXTURES=6,
-    MF_HEAVY_BYTES=2*(48*48+2*96*32)*2
+    MF_HEAVY_RECOIL_WIDTH=64, MF_HEAVY_RECOIL_HEIGHT=64,
+    MF_HEAVY_PLANK_WIDTH=112, MF_HEAVY_PLANK_HEIGHT=36,
+    MF_HEAVY_BYTES=4*(MF_HEAVY_RECOIL_WIDTH*MF_HEAVY_RECOIL_HEIGHT+
+                      2*MF_HEAVY_PLANK_WIDTH*MF_HEAVY_PLANK_HEIGHT)
 };
 
 enum { MF_HEAVY_RECOIL, MF_HEAVY_AIR, MF_HEAVY_LAND, MF_HEAVY_KNEEL };
@@ -28,13 +31,13 @@ static inline int mf_heavy_pose(const mf_heavy_knockback *heavy)
     return MF_HEAVY_KNEEL;
 }
 
-static inline int mf_heavy_width(int pose) {return pose==MF_HEAVY_RECOIL?48:96;}
-static inline int mf_heavy_height(int pose) {return pose==MF_HEAVY_RECOIL?48:32;}
+static inline int mf_heavy_width(int pose) {return pose==MF_HEAVY_RECOIL?MF_HEAVY_RECOIL_WIDTH:MF_HEAVY_PLANK_WIDTH;}
+static inline int mf_heavy_height(int pose) {return pose==MF_HEAVY_RECOIL?MF_HEAVY_RECOIL_HEIGHT:MF_HEAVY_PLANK_HEIGHT;}
 
 /* Source art faces right, with the airborne head leading toward the left. */
 static inline int mf_heavy_left(int center,int pose,int direction)
 {
-    int anchor=pose==MF_HEAVY_RECOIL?24:43;
+    int anchor=pose==MF_HEAVY_RECOIL?32:50;
     return center-(direction<0?anchor:mf_heavy_width(pose)-anchor);
 }
 
