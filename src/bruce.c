@@ -520,7 +520,7 @@ static int install(jo_palette *shared)
 {
     int i;
     if (shared || !colors || colors->id != 2 || !colors->data || palette_owned ||
-        MF_ENEMY_PREFIX_BYTES + BRUCE_BYTES + 49152u > 458488u) return 0;
+        MF_ENEMY_PREFIX_BYTES + BRUCE_BYTES + MF_REMAINING_HERO_RESERVE + MF_RAT_BIRD_RESERVE > 458488u) return 0;
     jo_set_tga_default_palette(JO_NULL);
     if (!load_textures()) return 0;
     /* Jo appends after the previous definition. Keep the placeholder at the
@@ -555,7 +555,7 @@ static int validate(int first)
         end += (frame->width * frame->height + 31u) & ~31u;
     }
     return end == 0x10000u + MF_ENEMY_PREFIX_BYTES + BRUCE_BYTES &&
-           end + 49152u <= 0x10000u + 458488u;
+           end + MF_REMAINING_HERO_RESERVE + MF_RAT_BIRD_RESERVE <= 0x10000u + 458488u;
 }
 
 const mf_enemy_bank_spec mf_bruce_bank_spec = {

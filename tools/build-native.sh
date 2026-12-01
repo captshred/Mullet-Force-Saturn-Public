@@ -325,7 +325,7 @@ fi
 if [[ ${MF_NOAH_RUN:-0} == 1 ]]; then
     [[ $enemy_banks == 1 && $run_bat == 1 && $combat == 1 ]]
     printf '#define MF_NOAH_RUN 1\n' >> build/build-info.h
-    sha256sum assets/noah-run/* assets/mullet-juice/* >> build/SOURCE-SHA256SUMS.txt
+    sha256sum assets/noah-run/* assets/mullet-juice/* assets/heavy-knockback/* >> build/SOURCE-SHA256SUMS.txt
 fi
 source_hash=$(sha256sum build/SOURCE-SHA256SUMS.txt | cut -d' ' -f1)
 printf '#define MF_BUILD_SOURCE "%s"\n' "$source_hash" >> build/build-info.h
@@ -368,7 +368,7 @@ if [[ $combat == 1 ]]; then
     mkdir -p build/cd/COMBAT
     cp "$combat_dir"/*.TGA build/cd/COMBAT/
     if [[ ${MF_NOAH_RUN:-0} == 1 ]]; then
-        cp assets/noah-run/*.BIN assets/mullet-juice/MJUICE.BIN build/cd/COMBAT/
+        cp assets/noah-run/*.BIN assets/mullet-juice/MJUICE.BIN assets/heavy-knockback/HEAVY.BIN build/cd/COMBAT/
     fi
     cp docs/combat-animation-prototype.md build/COMBAT-ANIMATION-README.md
 fi

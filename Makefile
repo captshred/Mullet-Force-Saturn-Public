@@ -1,5 +1,5 @@
 # Recovered source is checked against the complete v3 delta/golden-resource lock.
-.PHONY: check test test-torch-fuel test-mullet-juice
+.PHONY: check test test-torch-fuel test-mullet-juice test-heavy-knockback
 check:
 	python3 tools/level1-sfx-pcm8-pass1.py --pass2 --reset-wingsuit --diagonal --medium-guitar --mix-pass1 --disc
 	python3 tools/validate_level1_diagonal.py --medium-guitar --mix-pass1
@@ -10,7 +10,12 @@ test-torch-fuel:
 test-mullet-juice:
 	$(CC) -std=c99 -Wall -Wextra -Werror -DMF_LEVEL1_PROGRESSION=1 -DMF_DEV_MODE=1 -DMF_LEVEL2_WINGSUIT=1 -DMF_DEV_STAGE_SKIP=1 -DMF_DASH_ENABLED=1 -DMF_LEVEL1_STAGE_CLEAR=1 -DMF_BRUCE_RUNTIME=1 -DMF_VEHICLE_AMBUSH=1 -DMF_RICKY_ENEMY=1 -Isrc tests/mullet_juice_test.c src/bruce.c -o /tmp/mf-mullet-juice
 	/tmp/mf-mullet-juice
-test: test-torch-fuel test-mullet-juice
+test-heavy-knockback:
+	$(CC) -std=c99 -Wall -Wextra -Werror -DMF_LEVEL1_PROGRESSION=1 -DMF_DEV_MODE=1 -DMF_LEVEL2_WINGSUIT=1 -DMF_DEV_STAGE_SKIP=1 -DMF_DASH_ENABLED=1 -DMF_LEVEL1_STAGE_CLEAR=1 -DMF_BRUCE_RUNTIME=1 -DMF_VEHICLE_AMBUSH=1 -DMF_RICKY_ENEMY=1 -Isrc tests/heavy_knockback_test.c src/bruce.c -o /tmp/mf-heavy-knockback
+	/tmp/mf-heavy-knockback
+	$(CC) -DMF_LEVEL1_PROGRESSION=1 -DMF_LEVEL1_STAGE_CLEAR=1 -DMF_BRUCE_RUNTIME=1 -DMF_VEHICLE_AMBUSH=1 -DMF_RICKY_ENEMY=1 -std=c99 -Wall -Wextra -Werror -DMF_PLAYER_DEATH=1 -DMF_PLAYER_HURT=1 -DMF_HQ_JUMP=1 -DMF_HQ_TORCH=1 -DMF_JAB_COHESION=1 -DMF_ATTACK_SEQUENCE=1 -DMF_BAT_MOMENTUM=1 -DMF_COMBAT_ANIMATION=1 -DMF_PLAYABLE_ANIMATION=1 -DMF_RUNNING_BAT_VISUALS=1 -DMF_RUN_BAT=1 -DMF_DASH_ENABLED=1 -DMF_ORIGINAL_THREE_WALK=1 -Itests/animation_mock -Isrc tests/player_death_test.c -ffunction-sections -fdata-sections -Wl,--gc-sections -o /tmp/mf-heavy-render
+	/tmp/mf-heavy-render
+test: test-torch-fuel test-mullet-juice test-heavy-knockback
 	python3 tools/validate_level1_diagonal.py --reveal-art
 	$(CC) -std=c99 -Wall -Wextra -Werror -DMF_LEVEL1_PROGRESSION=1 -DMF_DEV_MODE=1 -DMF_LEVEL2_WINGSUIT=1 -DMF_DEV_STAGE_SKIP=1 -DMF_DASH_ENABLED=1 -DMF_LEVEL1_STAGE_CLEAR=1 -DMF_BRUCE_RUNTIME=1 -DMF_VEHICLE_AMBUSH=1 -DMF_RICKY_ENEMY=1 -Isrc tests/level1_progression_test.c src/bruce.c -o /tmp/mf-level1-progression
 	/tmp/mf-level1-progression

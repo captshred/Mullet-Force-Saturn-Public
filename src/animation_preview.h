@@ -13,6 +13,9 @@ int mf_player_hurt_draw(const mf_game *,int,int,int,int);
 int mf_player_death_load(void);
 int mf_player_death_phase(const mf_game *,int);
 int mf_player_death_draw(const mf_game *,int,int,int,int);
+#if MF_LEVEL1_PROGRESSION
+int mf_player_heavy_draw(const mf_game *,int,int,int,int);
+#endif
 #endif
 /* PLAYERDEATH END */
 /* Shared resident textures. Gallery clock and gameplay clocks are independent. */

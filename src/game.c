@@ -373,6 +373,9 @@ static void recover_player(mf_game *g,int index,int joining)
     g->running_jump[index]=0;
 #endif
     g->running_bat[index]=(mf_running_bat){0};
+#if MF_LEVEL1_PROGRESSION
+    g->heavy[index]=(mf_heavy_knockback){0};
+#endif
     *p=(mf_player){0};p->active=1;p->health=MF_PLAYER_MAX_HEALTH;p->x=x*256;p->y=mf_world_clamp_y(p->x,y*256);
     p->facing=1;p->invulnerable=120;p->a_blocked=1;
 #if MF_BRUCE_RUNTIME
@@ -503,7 +506,75 @@ static void player_take_hit(mf_game *g,int i,int damage,int direction)
     p->invulnerable=MF_BUCK_INVULNERABLE_TICKS;p->hurt=12;p->knockback=direction*650;
     p->attack=p->bat=0;p->buffered=0;torch_interrupt(p);impact(g,p->x/256,p->y/256,48+p->height/256);hit_sound(g,i,p->health,0);g->events|=MF_COMBAT_HURT(i);
     if(!p->health)p->defeated=MF_BUCK_RECOVERY_TICKS;
+#if MF_LEVEL1_PROGRESSION
+    g->heavy[i]=(mf_heavy_knockback){0};
+#endif
 }
+
+#if MF_LEVEL1_WORLD_FLOW
+static void move_player_world(mf_game *g,int index,int delta)
+{
+    mf_player *p=&g->players[index];
+    int lo=(g->camera+26)*256,hi=(g->camera+294)*256;
+    const mf_player *other=&g->players[1-index];
+    if(hi>MF_WORLD_RIGHT*256)hi=MF_WORLD_RIGHT*256;
+#if MF_LEVEL1_PROGRESSION
+    if(encounter_locked(g)) {
+        lo=encounter_left(g)*256;
+        hi=encounter_right(g)*256;
+    }
+#endif
+    if(living(other)) {
+        if(p->x>=other->x && delta>0 && other->x+MF_WORLD_PAIR_SPAN*256<hi)hi=other->x+MF_WORLD_PAIR_SPAN*256<p->x?p->x:other->x+MF_WORLD_PAIR_SPAN*256;
+        if(p->x<other->x && delta<0 && other->x-MF_WORLD_PAIR_SPAN*256>lo)lo=other->x-MF_WORLD_PAIR_SPAN*256>p->x?p->x:other->x-MF_WORLD_PAIR_SPAN*256;
+    }
+    p->x=clamp(p->x+delta,lo,hi);
+}
+#endif
+
+#if MF_LEVEL1_PROGRESSION
+/* Shared heavy-impact entry. Damage and lethal recovery use the normal path. */
+static void player_take_heavy_hit(mf_game *g,int i,int damage,int direction)
+{
+    mf_player *p=&g->players[i];
+    player_take_hit(g,i,damage,direction);
+    if(!p->health)return;
+    g->heavy[i]=(mf_heavy_knockback){.direction=direction};
+    p->facing=-direction;
+    p->hurt=p->knockback=p->height=p->vz=p->landing=0;
+    p->moving=p->walk=p->attack_air=p->air_bat_used=p->hit_mask=0;
+    p->combo_dir=p->tap_window=p->bat_window=0;
+    torch_cancel(p);
+#if MF_PUNCH_COMBO
+    mf_combo_reset(g,i);
+#endif
+}
+
+static void heavy_knockback_step(mf_game *g,int i,unsigned held)
+{
+    mf_player *p=&g->players[i];
+    mf_heavy_knockback *heavy=&g->heavy[i];
+    if(p->invulnerable)--p->invulnerable;
+    p->buffered=0;
+    if(mf_heavy_pose(heavy)==MF_HEAVY_AIR) {
+        int flight=heavy->age-MF_HEAVY_RECOIL_TICKS+1;
+        int speed=6*MF_SCALE-(flight-1)*40;
+        move_player_world(g,i,heavy->direction*speed);
+        p->y=mf_world_clamp_y(p->x,p->y);
+        p->height=200*MF_SCALE*flight*(MF_HEAVY_AIR_TICKS-flight)/
+                  (MF_HEAVY_AIR_TICKS*MF_HEAVY_AIR_TICKS);
+        if(flight==MF_HEAVY_AIR_TICKS) {
+            impact(g,p->x/MF_SCALE,p->y/MF_SCALE,6);
+            /* Use the fighter port so the ground hit can play over the car. */
+            g->events|=MF_COMBAT_NONKILL(i)|MF_COMBAT_HEAVY_HIT(i);
+        }
+    }
+    if(++heavy->age>=MF_HEAVY_TOTAL) {
+        *heavy=(mf_heavy_knockback){0};
+        p->a_blocked=(held&MF_A)!=0;
+    }
+}
+#endif
 
 #if MF_VEHICLE_AMBUSH
 enum { VEHICLE_WARN=90, VEHICLE_FIRST=109, VEHICLE_GAP=120, VEHICLE_RETURN=126,
@@ -692,7 +763,11 @@ static void vehicle_step(mf_game *g)
         if(!living(p) || p->invulnerable || (g->vehicle_hits&(1u<<i)))continue;
         if(!vehicle_contact(p->x,p->y,p->height,pass,left,right))continue;
         g->vehicle_hits|=1u<<i;
+#if MF_LEVEL1_PROGRESSION
+        player_take_heavy_hit(g,i,50,g->vehicle_dir);
+#else
         player_take_hit(g,i,50,g->vehicle_dir);
+#endif
     }
     for(i=0;i<MF_ENEMIES;i++){
         mf_enemy *e=&g->enemies[i];
@@ -1308,6 +1383,12 @@ static void player_step(mf_game *g,int index,unsigned held,unsigned pressed)
 {
     mf_player *p=&g->players[index];int dx=0,dy=0,speed,horizontal_speed;
     if(!p->active)return;
+#if MF_LEVEL1_PROGRESSION
+    if(g->heavy[index].direction) {
+        heavy_knockback_step(g,index,held);
+        return;
+    }
+#endif
     pressed|=p->buffered;p->buffered=0;
 #if MF_FAST_RUNNING_BAT
     if(g->running_bat[index].pending){
@@ -1437,22 +1518,7 @@ static void player_step(mf_game *g,int index,unsigned held,unsigned pressed)
     if(dx && dy){speed=speed*181/256;horizontal_speed=horizontal_speed*181/256;}
     if(dx && (!p->attack || p->charge) && !p->torch)p->facing=dx;
 #if MF_LEVEL1_WORLD_FLOW
-    {
-        int lo=(g->camera+26)*256,hi=(g->camera+294)*256;
-        const mf_player *other=&g->players[1-index];
-        if(hi>MF_WORLD_RIGHT*256)hi=MF_WORLD_RIGHT*256;
-#if MF_LEVEL1_PROGRESSION
-        if(encounter_locked(g)) {
-            lo=encounter_left(g)*256;
-            hi=encounter_right(g)*256;
-        }
-#endif
-        if(living(other)) {
-            if(p->x>=other->x && dx>0 && other->x+MF_WORLD_PAIR_SPAN*256<hi)hi=other->x+MF_WORLD_PAIR_SPAN*256<p->x?p->x:other->x+MF_WORLD_PAIR_SPAN*256;
-            if(p->x<other->x && dx<0 && other->x-MF_WORLD_PAIR_SPAN*256>lo)lo=other->x-MF_WORLD_PAIR_SPAN*256>p->x?p->x:other->x-MF_WORLD_PAIR_SPAN*256;
-        }
-        p->x=clamp(p->x+dx*horizontal_speed,lo,hi);
-    }
+    move_player_world(g,index,dx*horizontal_speed);
 #else
     p->x=clamp(p->x+dx*horizontal_speed,MF_WORLD_LEFT*256,MF_WORLD_RIGHT*256);
 #endif
@@ -1669,6 +1735,7 @@ static void victory_begin(mf_game *g)
     for(int i=0;i<MF_PLAYERS;i++) {
         mf_player *p=&g->players[i];
         if(!p->active)continue;
+        g->heavy[i]=(mf_heavy_knockback){0};
         p->attack=p->attack_air=p->bat=p->hurt=p->knockback=p->landing=0;
         p->moving=p->walk=p->buffered=0;
         p->facing=1;
@@ -1784,6 +1851,7 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
         g->players[1].active=0;g->players[1].attack=0;g->players[1].buffered=0;
         torch_cancel(&g->players[1]);
 #if MF_LEVEL1_PROGRESSION
+        g->heavy[1]=(mf_heavy_knockback){0};
         if(g->juice_cans[1].state==MF_JUICE_CAN_STOCKED)
             g->juice_cans[1].state=MF_JUICE_CAN_EMPTY;
 #endif
@@ -1818,6 +1886,15 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
     }
 #endif
     for(i=0;i<MF_PLAYERS;i++){
+#if MF_LEVEL1_PROGRESSION
+        if(g->heavy[i].direction) {
+            g->players[i].previous_directions=held[i]&(MF_LEFT|MF_RIGHT);
+#if MF_DASH_ENABLED
+            g->dash[i].previous=g->players[i].previous_directions;
+#endif
+            continue;
+        }
+#endif
         gesture_step(&g->players[i],held[i],pressed[i]);
 /* JAB BEGIN */
 #if MF_JAB_COHESION

@@ -11,6 +11,8 @@ LEGACY_STREET = frozenset(f"ST{index}.TGA" for index in range(1, 5))
 LEGACY_STREET_VDP2 = {"STCELLS.BIN", "STMAP.BIN", "STPAL.BIN"}
 EXCLUDED = LEGACY_RUN | LEGACY_STREET | LEGACY_STREET_VDP2
 PICKUP = "COMBAT/MJUICE.BIN"
+HEAVY = "COMBAT/HEAVY.BIN"
+HEAVY_SHA256 = "d9bf0caa86817072a1f6e6217c0650b3e0a3607ebea2ff75833011e059882a19"
 PICKUP_SHA256 = "94000aa6e1e75bb974ced10faa2a82c618415a14c5c2c23ba29075489b7c42af"
 # Payloads pin the F2 disc inventory with the approved P1 parking panorama.
 # Record order comes from the approved e0c65d3f disc.
@@ -48,10 +50,12 @@ def validate_payloads(files):
     assert "ST0.TGA" in files, "Startup requires ST0.TGA"
     remaining = EXCLUDED.intersection(files)
     assert not remaining, f"Excluded assets still present: {sorted(remaining)}"
-    assert len(files) == 413, f"Expected 413 assets, found {len(files)}"
+    assert len(files) == 414, f"Expected 414 assets, found {len(files)}"
     payload = files[PICKUP]
     assert len(payload) == 1536 and sha256(payload).hexdigest() == PICKUP_SHA256, PICKUP
-    previous = {name: data for name, data in files.items() if name != PICKUP}
+    payload = files[HEAVY]
+    assert len(payload) == 33792 and sha256(payload).hexdigest() == HEAVY_SHA256, HEAVY
+    previous = {name: data for name, data in files.items() if name not in (PICKUP, HEAVY)}
     assert payload_digest(previous) == APPROVED_PAYLOADS, "Approved disc payload inventory differs"
 
 
@@ -115,7 +119,9 @@ def validate_disc(image):
         assert index < GFS_LIMIT and names[index] == name, (name, index)
     pickup_records = [row for row in metadata if row.startswith(PICKUP + "\t")]
     assert pickup_records == [f"{PICKUP}\t46\t0\t{b'MJUICE.BIN;1'.hex()}\n"], pickup_records
-    previous = [row for row in metadata if not row.startswith(PICKUP + "\t")]
+    heavy_records = [row for row in metadata if row.startswith(HEAVY + "\t")]
+    assert heavy_records == [f"{HEAVY}\t44\t0\t{b'HEAVY.BIN;1'.hex()}\n"], heavy_records
+    previous = [row for row in metadata if not row.startswith((PICKUP + "\t", HEAVY + "\t"))]
     assert sha256("".join(previous).encode()).hexdigest() == APPROVED_RECORDS, "ISO directory records or order changed"
     validate_payloads(files)
 

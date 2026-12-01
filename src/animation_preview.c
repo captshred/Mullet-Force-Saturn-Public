@@ -277,6 +277,7 @@ unsigned mf_animation_texture_bytes(void){return texture_bytes
     +mf_enemy_bank_bytes()
 #if MF_LEVEL1_PROGRESSION
     +(jo_get_last_sprite_id()>=MF_MULLET_JUICE_ID?MF_PICKUP_BYTES:0)
+    +(jo_get_last_sprite_id()>=MF_HEAVY_FIRST_ID+MF_HEAVY_TEXTURES-1?MF_HEAVY_BYTES:0)
 #endif
 #endif
     ;}
@@ -829,16 +830,12 @@ int mf_player_death_phase(const mf_game *g,int actor)
     elapsed=MF_BUCK_RECOVERY_TICKS-p->defeated;
     return elapsed<8?0:elapsed<24?1:2;
 }
-int mf_player_death_draw(const mf_game *g,int actor,int center,int ground,int depth)
+static void draw_death_pose(const mf_player *p,int actor,int f,int air,
+                            int center,int ground,int depth)
 {
-    int f=mf_player_death_phase(g,actor),part,elapsed,air;
-    const mf_player *p=&g->players[actor];if(f<0 || !pd_loaded)return 0;
-    elapsed=MF_BUCK_RECOVERY_TICKS-p->defeated;
-    /* A lethal airborne hit freezes simulation height. Only the visual falls to ground. */
-    air=elapsed<24?(p->height/256)*(24-elapsed)/24:0;
     jo_sprite_restore_sprite_scale();jo_sprite_disable_horizontal_flip();jo_sprite_set_palette(palette_id);
     if(p->facing<0)jo_sprite_enable_horizontal_flip();
-    for(part=0;part<2;part++){
+    for(int part=0;part<2;part++){
         const mf_polish_piece *q;
         int id,x,y;
         if(f==2 && !part){q=&pd_lower[actor];id=pd_ids[q->resource];}
@@ -847,7 +844,40 @@ int mf_player_death_draw(const mf_game *g,int actor,int center,int ground,int de
         y=ground-92-air+q->y+(f==2 && part?14:0);
         jo_sprite_draw3D2(id,x,y,depth);
     }
-    jo_sprite_disable_horizontal_flip();return 1;
+    jo_sprite_disable_horizontal_flip();
 }
+
+int mf_player_death_draw(const mf_game *g,int actor,int center,int ground,int depth)
+{
+    int f=mf_player_death_phase(g,actor),elapsed,air;
+    const mf_player *p=&g->players[actor];if(f<0 || !pd_loaded)return 0;
+    elapsed=MF_BUCK_RECOVERY_TICKS-p->defeated;
+    /* A lethal airborne hit freezes simulation height. Only the visual falls to ground. */
+    air=elapsed<24?(p->height/256)*(24-elapsed)/24:0;
+    draw_death_pose(p,actor,f,air,center,ground,depth);
+    return 1;
+}
+
+#if MF_LEVEL1_PROGRESSION
+int mf_player_heavy_draw(const mf_game *g,int actor,int center,int ground,int depth)
+{
+    const mf_heavy_knockback *heavy=&g->heavy[actor];
+    const mf_player *p=&g->players[actor];
+    if(!heavy->direction)return 0;
+    int pose=mf_heavy_pose(heavy);
+    if(pose==MF_HEAVY_KNEEL) {
+        draw_death_pose(p,actor,2,0,center,ground,depth);
+        return 1;
+    }
+    jo_sprite_restore_sprite_scale();
+    jo_sprite_disable_horizontal_flip();
+    if(heavy->direction>0)jo_sprite_enable_horizontal_flip();
+    jo_sprite_draw3D2(MF_HEAVY_FIRST_ID+actor*3+pose,
+                     mf_heavy_left(center,pose,heavy->direction),
+                     ground-p->height/MF_SCALE-mf_heavy_height(pose),depth);
+    jo_sprite_disable_horizontal_flip();
+    return 1;
+}
+#endif
 #endif
 /* PLAYERDEATH END */

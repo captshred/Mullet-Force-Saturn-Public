@@ -12,6 +12,7 @@
 #endif
 #if MF_LEVEL1_PROGRESSION
 #include "flame_fuel.h"
+#include "heavy_knockback.h"
 #include "mullet_juice.h"
 #endif
 /* 24.8 ground coordinates, fixed 60 Hz NTSC simulation. */
@@ -156,6 +157,7 @@ typedef struct {
     unsigned char victory_state, victory_right_player;
     mf_flame_fuel fuel[MF_PLAYERS];
     mf_juice_can juice_cans[MF_JUICE_CANS];
+    mf_heavy_knockback heavy[MF_PLAYERS];
 #endif
 } mf_game;
 #if MF_LEVEL1_PROGRESSION

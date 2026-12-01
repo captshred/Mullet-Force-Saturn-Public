@@ -98,6 +98,12 @@ HQ_DELTA.update({
     "tests/ricky/balance.c", "tests/ricky/polish-charge.c",
     "src/mullet_juice.h", "src/mullet_juice_draw.h", "src/animation_preview.c",
     "tests/mullet_juice_test.c", "tools/render-mullet-juice-proof.py",
+    "src/heavy_knockback.h", "src/animation_preview.h",
+    "tools/pack-heavy-knockback.py",
+    "tests/heavy_knockback_test.c", "tests/player_death_test.c", "docs/heavy-knockback-native.png",
+    "assets/heavy-knockback/HEAVY.BIN",
+    *(f"assets/heavy-knockback/{actor}-{pose}.png"
+      for actor in ("buck", "chuck") for pose in ("recoil", "plank", "land")),
     "assets/mullet-juice/MJUICE.BIN", "assets/mullet-juice/mullet-juice-24x32.png",
 })
 REVEAL_DOCS = "docs/garage-bruce-realignment-preview/"

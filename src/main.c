@@ -241,6 +241,33 @@ static int load(const char *name)
     if(id<0)asset_failure(asset_stage,name,0);
     return id;
 }
+#if MF_LEVEL1_PROGRESSION
+static int load_heavy_textures(void)
+{
+    int size=0,ok=0;
+    char *file=jo_fs_read_file_in_dir("HEAVY.BIN","COMBAT",&size);
+    if(!file)return 0;
+    if(size==MF_HEAVY_BYTES) {
+        int offset=0;
+        ok=1;
+        for(int i=0;i<MF_HEAVY_TEXTURES;i++) {
+            jo_img image;
+            image.width=mf_heavy_width(i%3);
+            image.height=mf_heavy_height(i%3);
+            image.data=(jo_color *)(file+offset);
+            if(jo_sprite_add(&image)!=MF_HEAVY_FIRST_ID+i) {
+                ok=0;
+                break;
+            }
+            offset+=image.width*image.height*2;
+        }
+        slDMAWait();
+    }
+    jo_free(file);
+    return ok;
+}
+#endif
+
 static void load_assets(void)
 {
     int i;
@@ -476,6 +503,7 @@ static void load_assets(void)
         if(pixels)jo_free(pixels);
         if(id!=MF_MULLET_JUICE_ID)asset_failure(737,"MULLET JUICE",id);
     }
+    if(!asset_error && !load_heavy_textures())asset_failure(738,"HEAVY KNOCKBACK",0);
 #endif
 #if MF_ENEMY_SPRITE_BANKS
 #if MF_RICKY_ENEMY
@@ -495,7 +523,7 @@ static void load_assets(void)
         if(g>31)g=31;
         burn_palette.data[i]=0x8000|r|(g<<5)|(b<<10);
     }
-        if(jo_get_last_sprite_id()+1!=MF_FX_DEFINITIONS+MF_VEHICLE_AMBUSH+MF_PICKUP_DEFS || mf_animation_texture_bytes()!=MF_FX_TEXTURE_BYTES+MF_PICKUP_BYTES)
+        if(jo_get_last_sprite_id()+1!=MF_FX_DEFINITIONS+MF_VEHICLE_AMBUSH+MF_PICKUP_DEFS+MF_HEAVY_PREFIX_DEFS || mf_animation_texture_bytes()!=MF_FX_TEXTURE_BYTES+MF_PICKUP_BYTES+MF_HEAVY_PREFIX_BYTES)
             asset_failure(733,"BANK BUDGET",0);
     }
 #endif
@@ -671,6 +699,9 @@ static void draw_game(void)
 #if MF_BRUCE_RUNTIME
            game.street_spawns_suspended || p->x/256>=MF_BRUCE_LOT_RETURN ||
 #endif
+#if MF_LEVEL1_PROGRESSION
+           game.heavy[j].direction ||
+#endif
            hurt_visible || !p->health || !p->invulnerable || p->invulnerable>=112 || (game.ticks&4)) {
             if(p->facing<0)jo_sprite_enable_horizontal_flip();
 #if MF_PLAYABLE_ANIMATION
@@ -678,6 +709,11 @@ static void draw_game(void)
 #if MF_PLAYER_HURT
 /* PLAYERDEATH BEGIN */
 #if MF_PLAYER_DEATH
+#if MF_LEVEL1_PROGRESSION
+            if(mf_player_heavy_draw(&game,j,x,y,depth_key(y,0))) {
+                /* The same root drives the air arc and recovery pose. */
+            }else
+#endif
             if(mf_player_death_draw(&game,j,x,y,depth_key(y,0))) {
                 /* Reuse the unmodified simulation defeat clock. */
             }else
