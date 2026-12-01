@@ -94,6 +94,7 @@ HQ_DELTA.update({
     "tests/level1_progression_test.c", "docs/level1-progression-p1.md",
     "docs/level1-variable-walkable-depth.png", "src/bruce_victory_config.h",
     "tests/bruce_music_test.c",
+    "src/flame_fuel.h", "tests/torch_fuel_test.c",
 })
 REVEAL_DOCS = "docs/garage-bruce-realignment-preview/"
 HQ_DELTA.update(REVEAL_DOCS + name for name in (

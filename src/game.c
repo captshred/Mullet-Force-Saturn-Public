@@ -391,6 +391,9 @@ void mf_game_init(mf_game *g)
 {
     int i;*g=(mf_game){0};recover_player(g,0,0);g->players[0].invulnerable=0;
     for(i=0;i<MF_DRUMS;i++)drum_reset(&g->drums[i],i);
+#if MF_LEVEL1_PROGRESSION
+    for(i=0;i<MF_PLAYERS;i++)g->fuel[i].amount=MF_FUEL_CAPACITY;
+#endif
 #if MF_LEVEL1_STAGE_CLEAR
     g->spawn_rng=0x4d554c4cu;g->spawn_wait=60;
 #if MF_LEVEL1_PROGRESSION
@@ -976,8 +979,9 @@ static void gesture_step(mf_player *p,unsigned held,unsigned pressed)
         p->tap_window=0;p->bat_window=MF_BAT_ATTACK_TICKS+1;
     }else{p->combo_dir=dir;p->tap_window=MF_BAT_TAP_TICKS+1;p->bat_window=0;}
 }
-static void torch_input(mf_player *p,unsigned held,unsigned pressed,int connected)
+static void torch_input(mf_game *g,int index,unsigned held,unsigned pressed,int connected)
 {
+    mf_player *p=&g->players[index];
     p->torch_sound=0;
     if(!connected || !p->active || !p->health || p->height || p->vz){
         torch_cancel(p);
@@ -1003,6 +1007,9 @@ static void torch_input(mf_player *p,unsigned held,unsigned pressed,int connecte
         p->charge=0;p->a_blocked=1;return;
     }
     if(p->a_blocked || !(held&MF_A))return;
+#if MF_LEVEL1_PROGRESSION
+    if(!mf_fuel_can_start(&g->fuel[index]))return;
+#endif
     if((pressed&MF_A) && !p->charge)p->charge=1;
     else if(p->charge>0)++p->charge;
     if(p->charge>=MF_TORCH_CHARGE_TICKS){
@@ -1013,6 +1020,16 @@ static void torch_input(mf_player *p,unsigned held,unsigned pressed,int connecte
         p->charge=0;p->a_blocked=1;p->torch_sound=1;p->attack=p->bat=p->attack_air=0;clear_gesture(p);
     }
 }
+#if MF_LEVEL1_PROGRESSION
+static void torch_fuel_step(mf_game *g,unsigned emitting)
+{
+    for(int i=0;i<MF_PLAYERS;i++) {
+        mf_player *p=&g->players[i];
+        if(p->active && mf_fuel_step(&g->fuel[i],emitting&(1u<<i)))
+            torch_cancel(p);
+    }
+}
+#endif
 static void torch_events(mf_game *g)
 {
     int i;for(i=0;i<MF_PLAYERS;i++){
@@ -1579,6 +1596,7 @@ static void victory_begin(mf_game *g)
 static void victory_step(mf_game *g)
 {
     if(g->victory_state==MF_VICTORY_INTERIOR)return;
+    torch_fuel_step(g,0);
     ++g->ticks;
     for(int i=0;i<MF_PLAYERS;i++) {
         mf_player *p=&g->players[i];
@@ -1655,6 +1673,10 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
 #endif
     g->events=0;
 #if MF_LEVEL1_PROGRESSION
+    unsigned emitting=0;
+    for(i=0;i<MF_PLAYERS;i++)
+        if((connected&(1u<<i)) && g->players[i].active && !(held[i]&MF_A))
+            mf_fuel_release(&g->fuel[i]);
     if(g->stage==MF_STAGE_LEVEL1 && g->started) {
         if(!g->victory_state && g->bruce.active && !g->bruce.health &&
            g->bruce.state!=MF_BRUCE_DEFEATED)victory_begin(g);
@@ -1738,16 +1760,26 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
 #if MF_FAST_RUNNING_BAT
             if(rb->pending)dash_clear(&g->dash[i]);
 #endif
-            if(!rb->pending)torch_input(p,held[i],pressed[i],(connected&(1u<<i))!=0);
+            if(!rb->pending)torch_input(g,i,held[i],pressed[i],(connected&(1u<<i))!=0);
         }
 #else
-        torch_input(&g->players[i],held[i],pressed[i],(connected&(1u<<i))!=0);
+        torch_input(g,i,held[i],pressed[i],(connected&(1u<<i))!=0);
 #endif
 #if MF_DASH_ENABLED && !MF_FAST_RUNNING_BAT
         dash_input(g,i,held[i],pressed[i],was_live,(connected&(1u<<i))!=0);
 #endif
     }
-    if(g->hitstop){--g->hitstop;for(i=0;i<MF_PLAYERS;i++)if(g->players[i].active)g->players[i].buffered|=pressed[i]&(MF_A|MF_B);torch_events(g);return;}
+    if(g->hitstop){
+        --g->hitstop;
+        for(i=0;i<MF_PLAYERS;i++)if(g->players[i].active)g->players[i].buffered|=pressed[i]&(MF_A|MF_B);
+#if MF_LEVEL1_PROGRESSION
+        /* Hit-stop freezes damage, while the deployed flame still renders. */
+        for(i=0;i<MF_PLAYERS;i++)if(mf_torch_active(&g->players[i]))emitting|=1u<<i;
+        torch_fuel_step(g,emitting);
+#endif
+        torch_events(g);
+        return;
+    }
     ++g->ticks;if(g->spark)--g->spark;
 #if MF_LEVEL1_PROGRESSION
     encounter_solo_limit(g);
@@ -1781,7 +1813,13 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
         if(!d->hp){if(++d->respawn>=240)drum_reset(d,i);continue;}
         d->x=clamp(d->x+d->vx,24*256,616*256);d->vx=d->vx*7/8;if(abs_i(d->vx)<8)d->vx=0;
     }
-    for(i=0;i<MF_PLAYERS;i++){player_hits(g,&g->players[i]);torch_hits(g,&g->players[i]);}
+    for(i=0;i<MF_PLAYERS;i++){
+        player_hits(g,&g->players[i]);
+#if MF_LEVEL1_PROGRESSION
+        if(mf_torch_active(&g->players[i]))emitting|=1u<<i;
+#endif
+        torch_hits(g,&g->players[i]);
+    }
     MF_PERF_BEGIN(ai_start);
     for(i=0;i<MF_ENEMIES;i++) {
         enemy_step(g,i);
@@ -1852,11 +1890,17 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
 #endif
         if(!p->attack && !g->running_bat[i].pending)g->running_bat[i]=(mf_running_bat){0};
     }
+#if MF_LEVEL1_PROGRESSION
+    /* Let the last fuel unit reach damage and contact stun before cancelling. */
+    torch_fuel_step(g,emitting);
+#else
     torch_events(g);
+#endif
 #if MF_VEHICLE_AMBUSH
     vehicle_step(g);
 #if MF_LEVEL1_PROGRESSION
     encounter_clear(g);
+    torch_events(g);
 #endif
     if(g->vehicle_tick>0 && g->vehicle_tick<=VEHICLE_END)return;
 #endif

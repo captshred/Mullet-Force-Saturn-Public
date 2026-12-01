@@ -507,6 +507,26 @@ static void health_bar(int x,int y,int width,int value,int maximum)
     }
     jo_sprite_restore_sprite_scale();
 }
+#if MF_LEVEL1_PROGRESSION
+static void fuel_gauge(int x,const mf_flame_fuel *fuel)
+{
+    enum { segments=6, width=11, stride=13, top=35, bottom=40 };
+    int filled=(fuel->amount*segments+MF_FUEL_CAPACITY-1)/MF_FUEL_CAPACITY;
+    int low=fuel->amount<=MF_FUEL_RESTART || !mf_fuel_can_start(fuel);
+    jo_color lit=low?JO_COLOR_RGB(255,120,16):JO_COLOR_RGB(255,207,48);
+    jo_color empty=low?JO_COLOR_RGB(88,37,24):JO_COLOR_RGB(40,37,44);
+    SPR_ATTR attr=SPR_ATTRIBUTE(No_Texture,No_Palet,No_Gouraud,CL32KRGB,sprPolygon);
+    for(int i=0;i<segments;i++,x+=stride) {
+        FIXED left=jo_int2fixed(x-JO_TV_WIDTH_2);
+        FIXED right=jo_int2fixed(x+width-1-JO_TV_WIDTH_2);
+        FIXED y0=jo_int2fixed(top-JO_TV_HEIGHT_2);
+        FIXED y1=jo_int2fixed(bottom-JO_TV_HEIGHT_2);
+        FIXED corners[4][2]={{left,y0},{right,y0},{right,y1},{left,y1}};
+        attr.colno=i<filled?lit:empty;
+        slDispSprite4P(&corners[0][0],jo_int2fixed(180),&attr);
+    }
+}
+#endif
 static void draw_anchored(int sprite,int x,int y,const short *anchor,int facing,int depth)
 {
     jo_sprite_draw3D2(sprite,x-(facing>0?anchor[0]:jo_sprite_get_width(sprite)-anchor[0]),y-anchor[1],depth);
@@ -724,11 +744,17 @@ static void draw_game(void)
     }
 #endif
     health_bar(16,25,80,game.players[0].health,100);
+#if MF_LEVEL1_PROGRESSION
+    fuel_gauge(16,&game.fuel[0]);
+#endif
     jo_print(2,1,"BUCK");jo_printf(14,1,"%06d",game.score);
     jo_printf(2,2,"HP %03d",game.players[0].health);
     if(game.players[1].active) {
         jo_print(27,1,"CHUCK       ");jo_printf(27,2,"HP %03d",game.players[1].health);
         health_bar(216,25,88,game.players[1].health,100);
+#if MF_LEVEL1_PROGRESSION
+        fuel_gauge(216,&game.fuel[1]);
+#endif
     }else{jo_print(24,1,"P2 PRESS START");jo_print(27,2,"        ");}
     jo_clear_screen_line(5);
     for(j=0;j<MF_ENEMIES;j++) {

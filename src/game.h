@@ -10,6 +10,9 @@
 #if MF_LEVEL1_PROGRESSION && (!MF_LEVEL1_WORLD_FLOW || !MF_LEVEL1_STAGE_CLEAR || !MF_BRUCE_RUNTIME || !MF_VEHICLE_AMBUSH || !MF_RICKY_ENEMY)
 #error Encounter progression requires the complete Level 1 world, vehicle and Bruce profile
 #endif
+#if MF_LEVEL1_PROGRESSION
+#include "flame_fuel.h"
+#endif
 /* 24.8 ground coordinates, fixed 60 Hz NTSC simulation. */
 #define MF_SCALE 256
 #define MF_DRUMS 3
@@ -149,6 +152,7 @@ typedef struct {
     unsigned char encounter_coop; /* Latched until the next encounter or restart. */
     unsigned short victory_tick;
     unsigned char victory_state, victory_right_player;
+    mf_flame_fuel fuel[MF_PLAYERS];
 #endif
 } mf_game;
 #if MF_LEVEL1_PROGRESSION

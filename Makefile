@@ -1,10 +1,13 @@
 # Recovered source is checked against the complete v3 delta/golden-resource lock.
-.PHONY: check test
+.PHONY: check test test-torch-fuel
 check:
 	python3 tools/level1-sfx-pcm8-pass1.py --pass2 --reset-wingsuit --diagonal --medium-guitar --mix-pass1 --disc
 	python3 tools/validate_level1_diagonal.py --medium-guitar --mix-pass1
 	@if grep -qx "#define MF_NOAH_RUN 1" build/build-info.h; then python3 tools/validate-noah-disc-e1.py --disc build/mullet-force.bin; fi
-test:
+test-torch-fuel:
+	$(CC) -std=c99 -Wall -Wextra -Werror -DMF_LEVEL1_PROGRESSION=1 -DMF_DEV_MODE=1 -DMF_LEVEL2_WINGSUIT=1 -DMF_DEV_STAGE_SKIP=1 -DMF_DASH_ENABLED=1 -DMF_LEVEL1_STAGE_CLEAR=1 -DMF_BRUCE_RUNTIME=1 -DMF_VEHICLE_AMBUSH=1 -DMF_RICKY_ENEMY=1 -Isrc tests/torch_fuel_test.c src/bruce.c -o /tmp/mf-torch-fuel
+	/tmp/mf-torch-fuel
+test: test-torch-fuel
 	python3 tools/validate_level1_diagonal.py --reveal-art
 	$(CC) -std=c99 -Wall -Wextra -Werror -DMF_LEVEL1_PROGRESSION=1 -DMF_DEV_MODE=1 -DMF_LEVEL2_WINGSUIT=1 -DMF_DEV_STAGE_SKIP=1 -DMF_DASH_ENABLED=1 -DMF_LEVEL1_STAGE_CLEAR=1 -DMF_BRUCE_RUNTIME=1 -DMF_VEHICLE_AMBUSH=1 -DMF_RICKY_ENEMY=1 -Isrc tests/level1_progression_test.c src/bruce.c -o /tmp/mf-level1-progression
 	/tmp/mf-level1-progression
