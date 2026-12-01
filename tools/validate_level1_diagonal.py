@@ -96,6 +96,8 @@ HQ_DELTA.update({
     "tests/bruce_music_test.c",
     "src/flame_fuel.h", "tests/torch_fuel_test.c",
     "tests/ricky/balance.c", "tests/ricky/polish-charge.c",
+    "src/mullet_juice.h", "src/animation_preview.c", "tests/mullet_juice_test.c",
+    "assets/mullet-juice/MJUICE.BIN", "assets/mullet-juice/mullet-juice-24x32.png",
 })
 REVEAL_DOCS = "docs/garage-bruce-realignment-preview/"
 HQ_DELTA.update(REVEAL_DOCS + name for name in (

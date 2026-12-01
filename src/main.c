@@ -461,6 +461,22 @@ static void load_assets(void)
         vehicle_sprite=load_indexed("MF88.TGA",0);
     }
 #endif
+#if MF_LEVEL1_PROGRESSION
+    if(!asset_error) {
+        int size=0;
+        char *pixels=jo_fs_read_file_in_dir("MJUICE.BIN","COMBAT",&size);
+        int id=-1;
+        if(pixels && size==MF_MULLET_JUICE_BYTES) {
+            jo_img image;
+            image.width=MF_MULLET_JUICE_WIDTH;
+            image.height=MF_MULLET_JUICE_HEIGHT;
+            image.data=(jo_color *)pixels;
+            id=jo_sprite_add(&image);
+        }
+        if(pixels)jo_free(pixels);
+        if(id!=MF_MULLET_JUICE_ID)asset_failure(737,"MULLET JUICE",id);
+    }
+#endif
 #if MF_ENEMY_SPRITE_BANKS
 #if MF_RICKY_ENEMY
     if(!asset_error && !mf_ricky_palette(&buck_palette,&chuck_palette))asset_failure(734,"RICKY PALETTE",0);
@@ -479,7 +495,7 @@ static void load_assets(void)
         if(g>31)g=31;
         burn_palette.data[i]=0x8000|r|(g<<5)|(b<<10);
     }
-        if(jo_get_last_sprite_id()+1!=MF_FX_DEFINITIONS+MF_VEHICLE_AMBUSH || mf_animation_texture_bytes()!=MF_FX_TEXTURE_BYTES)
+        if(jo_get_last_sprite_id()+1!=MF_FX_DEFINITIONS+MF_VEHICLE_AMBUSH+MF_PICKUP_DEFS || mf_animation_texture_bytes()!=MF_FX_TEXTURE_BYTES+MF_PICKUP_BYTES)
             asset_failure(733,"BANK BUDGET",0);
     }
 #endif
@@ -581,6 +597,22 @@ static void draw_game(void)
         if(game.vehicle_dir<0)jo_sprite_enable_horizontal_flip();
         jo_sprite_draw3D2(vehicle_sprite,game.vehicle_x-camera-96,ground-68,depth_key(ground,0));
         jo_sprite_disable_horizontal_flip();
+    }
+#endif
+#if MF_LEVEL1_PROGRESSION
+    if(mf_mullet_juice_available(&game)) {
+        x=MF_MULLET_JUICE_X-camera;
+        if(x>-MF_MULLET_JUICE_ANCHOR_X && x<320+MF_MULLET_JUICE_ANCHOR_X) {
+            unsigned phase=(unsigned)game.ticks/5%6;
+            int bob=phase<=3?phase:6-phase;
+            y=mf_world_screen_y(MF_MULLET_JUICE_X,MF_MULLET_JUICE_LANE,camera);
+            depth=depth_key(y,0);
+            jo_sprite_draw3D2(MF_MULLET_JUICE_ID,x-MF_MULLET_JUICE_ANCHOR_X,
+                            y-MF_MULLET_JUICE_ANCHOR_Y-bob,depth);
+            if((unsigned)game.ticks%64<8)
+                jo_sprite_draw3D2(spark,x+4-jo_sprite_get_width(spark)/2,
+                                 y-28-bob-jo_sprite_get_height(spark)/2,depth-1);
+        }
     }
 #endif
     for(i=0;i<3;i++) {
@@ -743,7 +775,7 @@ static void draw_game(void)
         return;
     }
 #endif
-    health_bar(16,25,80,game.players[0].health,100);
+    health_bar(16,25,80,game.players[0].health,MF_PLAYER_MAX_HEALTH);
 #if MF_LEVEL1_PROGRESSION
     fuel_gauge(16,&game.fuel[0]);
 #endif
@@ -751,7 +783,7 @@ static void draw_game(void)
     jo_printf(2,2,"HP %03d",game.players[0].health);
     if(game.players[1].active) {
         jo_print(27,1,"CHUCK       ");jo_printf(27,2,"HP %03d",game.players[1].health);
-        health_bar(216,25,88,game.players[1].health,100);
+        health_bar(216,25,88,game.players[1].health,MF_PLAYER_MAX_HEALTH);
 #if MF_LEVEL1_PROGRESSION
         fuel_gauge(216,&game.fuel[1]);
 #endif

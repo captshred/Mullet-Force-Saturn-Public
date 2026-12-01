@@ -12,11 +12,13 @@
 #endif
 #if MF_LEVEL1_PROGRESSION
 #include "flame_fuel.h"
+#include "mullet_juice.h"
 #endif
 /* 24.8 ground coordinates, fixed 60 Hz NTSC simulation. */
 #define MF_SCALE 256
 #define MF_DRUMS 3
 #define MF_PLAYERS 2
+#define MF_PLAYER_MAX_HEALTH 100
 #define MF_ENEMIES 3 /* Actor capacity; population is 2 solo / 3 co-op. */
 #define MF_BUCK_FRAMES 15
 #define MF_BUCK_ANCHOR_Y 92
@@ -153,9 +155,11 @@ typedef struct {
     unsigned short victory_tick;
     unsigned char victory_state, victory_right_player;
     mf_flame_fuel fuel[MF_PLAYERS];
+    unsigned char mullet_juice_consumed;
 #endif
 } mf_game;
 #if MF_LEVEL1_PROGRESSION
+int mf_mullet_juice_available(const mf_game *g);
 int mf_encounter_quota(const mf_game *g);
 int mf_encounter_go(const mf_game *g);
 int mf_encounter_garage_cleared(const mf_game *g);

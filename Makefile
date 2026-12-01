@@ -1,5 +1,5 @@
 # Recovered source is checked against the complete v3 delta/golden-resource lock.
-.PHONY: check test test-torch-fuel
+.PHONY: check test test-torch-fuel test-mullet-juice
 check:
 	python3 tools/level1-sfx-pcm8-pass1.py --pass2 --reset-wingsuit --diagonal --medium-guitar --mix-pass1 --disc
 	python3 tools/validate_level1_diagonal.py --medium-guitar --mix-pass1
@@ -7,7 +7,10 @@ check:
 test-torch-fuel:
 	$(CC) -std=c99 -Wall -Wextra -Werror -DMF_LEVEL1_PROGRESSION=1 -DMF_DEV_MODE=1 -DMF_LEVEL2_WINGSUIT=1 -DMF_DEV_STAGE_SKIP=1 -DMF_DASH_ENABLED=1 -DMF_LEVEL1_STAGE_CLEAR=1 -DMF_BRUCE_RUNTIME=1 -DMF_VEHICLE_AMBUSH=1 -DMF_RICKY_ENEMY=1 -Isrc tests/torch_fuel_test.c src/bruce.c -o /tmp/mf-torch-fuel
 	/tmp/mf-torch-fuel
-test: test-torch-fuel
+test-mullet-juice:
+	$(CC) -std=c99 -Wall -Wextra -Werror -DMF_LEVEL1_PROGRESSION=1 -DMF_DEV_MODE=1 -DMF_LEVEL2_WINGSUIT=1 -DMF_DEV_STAGE_SKIP=1 -DMF_DASH_ENABLED=1 -DMF_LEVEL1_STAGE_CLEAR=1 -DMF_BRUCE_RUNTIME=1 -DMF_VEHICLE_AMBUSH=1 -DMF_RICKY_ENEMY=1 -Isrc tests/mullet_juice_test.c src/bruce.c -o /tmp/mf-mullet-juice
+	/tmp/mf-mullet-juice
+test: test-torch-fuel test-mullet-juice
 	python3 tools/validate_level1_diagonal.py --reveal-art
 	$(CC) -std=c99 -Wall -Wextra -Werror -DMF_LEVEL1_PROGRESSION=1 -DMF_DEV_MODE=1 -DMF_LEVEL2_WINGSUIT=1 -DMF_DEV_STAGE_SKIP=1 -DMF_DASH_ENABLED=1 -DMF_LEVEL1_STAGE_CLEAR=1 -DMF_BRUCE_RUNTIME=1 -DMF_VEHICLE_AMBUSH=1 -DMF_RICKY_ENEMY=1 -Isrc tests/level1_progression_test.c src/bruce.c -o /tmp/mf-level1-progression
 	/tmp/mf-level1-progression

@@ -10,6 +10,8 @@ LEGACY_RUN = frozenset(f"RN{index:02}.TGA" for index in range(24))
 LEGACY_STREET = frozenset(f"ST{index}.TGA" for index in range(1, 5))
 LEGACY_STREET_VDP2 = {"STCELLS.BIN", "STMAP.BIN", "STPAL.BIN"}
 EXCLUDED = LEGACY_RUN | LEGACY_STREET | LEGACY_STREET_VDP2
+PICKUP = "COMBAT/MJUICE.BIN"
+PICKUP_SHA256 = "94000aa6e1e75bb974ced10faa2a82c618415a14c5c2c23ba29075489b7c42af"
 # Payloads pin the F2 disc inventory with the approved P1 parking panorama.
 # Record order comes from the approved e0c65d3f disc.
 # Both fingerprints omit EXCLUDED.
@@ -46,8 +48,11 @@ def validate_payloads(files):
     assert "ST0.TGA" in files, "Startup requires ST0.TGA"
     remaining = EXCLUDED.intersection(files)
     assert not remaining, f"Excluded assets still present: {sorted(remaining)}"
-    assert len(files) == 412, f"Expected 412 assets, found {len(files)}"
-    assert payload_digest(files) == APPROVED_PAYLOADS, "Approved disc payload inventory differs"
+    assert len(files) == 413, f"Expected 413 assets, found {len(files)}"
+    payload = files[PICKUP]
+    assert len(payload) == 1536 and sha256(payload).hexdigest() == PICKUP_SHA256, PICKUP
+    previous = {name: data for name, data in files.items() if name != PICKUP}
+    assert payload_digest(previous) == APPROVED_PAYLOADS, "Approved disc payload inventory differs"
 
 
 def validate_stage(stage):
@@ -108,7 +113,10 @@ def validate_disc(image):
     assert len(names) == 234 and root_bytes == ROOT_BYTES, "Root directory geometry changed"
     for name, index in ROOT_LOOKUPS.items():
         assert index < GFS_LIMIT and names[index] == name, (name, index)
-    assert sha256("".join(metadata).encode()).hexdigest() == APPROVED_RECORDS, "ISO directory records or order changed"
+    pickup_records = [row for row in metadata if row.startswith(PICKUP + "\t")]
+    assert pickup_records == [f"{PICKUP}\t46\t0\t{b'MJUICE.BIN;1'.hex()}\n"], pickup_records
+    previous = [row for row in metadata if not row.startswith(PICKUP + "\t")]
+    assert sha256("".join(previous).encode()).hexdigest() == APPROVED_RECORDS, "ISO directory records or order changed"
     validate_payloads(files)
 
 

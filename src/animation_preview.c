@@ -275,6 +275,9 @@ int mf_animation_load(jo_palette *palette,const int idle_ids[2][3])
 unsigned mf_animation_texture_bytes(void){return texture_bytes
 #if MF_ENEMY_SPRITE_BANKS
     +mf_enemy_bank_bytes()
+#if MF_LEVEL1_PROGRESSION
+    +(jo_get_last_sprite_id()>=MF_MULLET_JUICE_ID?MF_PICKUP_BYTES:0)
+#endif
 #endif
     ;}
 int mf_animation_active(void){return active;}

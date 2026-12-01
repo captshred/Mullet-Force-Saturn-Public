@@ -373,7 +373,7 @@ static void recover_player(mf_game *g,int index,int joining)
     g->running_jump[index]=0;
 #endif
     g->running_bat[index]=(mf_running_bat){0};
-    *p=(mf_player){0};p->active=1;p->health=100;p->x=x*256;p->y=mf_world_clamp_y(p->x,y*256);
+    *p=(mf_player){0};p->active=1;p->health=MF_PLAYER_MAX_HEALTH;p->x=x*256;p->y=mf_world_clamp_y(p->x,y*256);
     p->facing=1;p->invulnerable=120;p->a_blocked=1;
 #if MF_BRUCE_RUNTIME
     if(bruce_arena_active(g))contain_arena_player(p);
@@ -484,7 +484,7 @@ static void player_take_hit(mf_game *g,int i,int damage,int direction)
 #if MF_DEV_MODE
     if (!g->god_mode)
 #endif
-        p->health=clamp(p->health-damage,0,100);
+        p->health=clamp(p->health-damage,0,MF_PLAYER_MAX_HEALTH);
 #if MF_DASH_ENABLED
     dash_clear(&g->dash[i]);
     g->running_jump[i]=0;
@@ -562,6 +562,32 @@ static void encounter_solo_limit(mf_game *g)
         if(distance>farthest){retired=i;farthest=distance;}
     }
     if(retired>=0)g->enemies[retired]=(mf_enemy){0};
+}
+#endif
+
+#if MF_LEVEL1_PROGRESSION
+int mf_mullet_juice_available(const mf_game *g)
+{
+    return g->stage==MF_STAGE_LEVEL1 && g->vehicle_tick>VEHICLE_END &&
+           !g->mullet_juice_consumed;
+}
+
+/* Ground coordinates are independent of the sprite's visual bob. */
+static int collect_health_pickup(mf_game *g,int x,int lane,int heal)
+{
+    mf_player *recipient=0;
+    for(int i=0;i<MF_PLAYERS;i++) {
+        mf_player *p=&g->players[i];
+        if(!living(p) || p->health>=MF_PLAYER_MAX_HEALTH ||
+           abs_i(p->x-x*MF_SCALE)>17*MF_SCALE ||
+           abs_i(p->y-lane*MF_SCALE)>9*MF_SCALE ||
+           p->height>8*MF_SCALE)continue;
+        if(!recipient || p->health<recipient->health)recipient=p;
+    }
+    if(!recipient)return 0;
+    recipient->health=clamp(recipient->health+heal,0,MF_PLAYER_MAX_HEALTH);
+    g->events|=MF_WORLD_IMPACT;
+    return 1;
 }
 #endif
 
@@ -1101,7 +1127,7 @@ void mf_dev_refill_health(mf_game *g)
 {
     int i;
     for (i = 0; i < MF_PLAYERS; ++i)
-        if (living(&g->players[i])) g->players[i].health = 100;
+        if (living(&g->players[i])) g->players[i].health = MF_PLAYER_MAX_HEALTH;
 }
 
 void mf_section_init(mf_game *g, mf_section section)
@@ -1127,6 +1153,7 @@ void mf_section_init(mf_game *g, mf_section section)
         ++g->encounter_index;
     const mf_encounter_definition *e=encounter(g);
     g->spawn_wait=e->spawn_delay;
+    g->mullet_juice_consumed=e->activation_x>MF_MULLET_JUICE_X;
     if(section>=MF_SECTION_BRUCE) {
         g->encounter_kos=mf_encounter_quota(g);
         g->encounter_cleared=1;
@@ -1173,6 +1200,7 @@ int mf_encounter_restart(mf_game *g)
     for(int i=0;i<MF_PLAYERS;i++)
         if(g->players[i].active)g->players[i].y=mf_world_clamp_y(g->players[i].x,g->players[i].y);
     if(e->activation_x>MF_VEHICLE_TRIGGER_X)g->vehicle_tick=VEHICLE_END+1;
+    g->mullet_juice_consumed=e->activation_x>MF_MULLET_JUICE_X;
     return 1;
 }
 #endif
@@ -1900,6 +1928,9 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
     vehicle_step(g);
 #if MF_LEVEL1_PROGRESSION
     encounter_clear(g);
+    if(mf_mullet_juice_available(g) &&
+       collect_health_pickup(g,MF_MULLET_JUICE_X,MF_MULLET_JUICE_LANE,MF_PLAYER_MAX_HEALTH/4))
+        g->mullet_juice_consumed=1;
     torch_events(g);
 #endif
     if(g->vehicle_tick>0 && g->vehicle_tick<=VEHICLE_END)return;
