@@ -78,8 +78,8 @@ int main(void) {
   for(i=0;i<2;i++){enemy_step(&g,i);assert(g.enemies[i].state==MF_ENEMY_WINDUP);}
   /* An exact charge threshold starts fire; no new windup or stun at charge. */
   setup(&g,cls,p);g.players[p].a_blocked=0;g.players[p].charge=MF_TORCH_CHARGE_TICKS-2;
-  torch_input(&g.players[p],MF_A,0,1);assert(!g.players[p].torch);
-  torch_input(&g.players[p],MF_A,0,1);assert(g.players[p].torch==MF_TORCH_FIRE);
+  torch_input(&g,p,MF_A,0,1);assert(!g.players[p].torch);
+  torch_input(&g,p,MF_A,0,1);assert(g.players[p].torch==MF_TORCH_FIRE);
   /* Actual damage cadence is unchanged; continuous contact can still kill. */
   setup(&g,cls,p);g.players[p].torch=MF_TORCH_FIRE;
   torch_hits(&g,&g.players[p]);hp=g.enemies[0].hp;assert(hp==6-MF_TORCH_DAMAGE);

@@ -24,7 +24,7 @@ int main(void) {
   assert(a->knockback==650 && a->invulnerable==MF_BUCK_INVULNERABLE_TICKS);
   ignitions=0;
   for(i=when[k];i<65;i++) {
-   torch_input(a,MF_A,0,1);ignitions+=a->torch_sound!=0;
+   torch_input(&g,p,MF_A,0,1);ignitions+=a->torch_sound!=0;
    if(i+1<60)assert(a->charge==i+1 && !a->torch);
    else assert(mf_torch_active(a) && !a->charge && a->hurt==12);
   }
@@ -35,16 +35,16 @@ int main(void) {
   torch_hits(&g,a);assert(g.enemies[0].hp==6-MF_TORCH_DAMAGE);
   /* A later hit still interrupts deployed fire, including in a prior hurt. */
   hit(&g,p);assert(!a->torch && !a->charge && a->a_blocked);
-  for(i=0;i<70;i++)torch_input(a,MF_A,0,1);
+  for(i=0;i<70;i++)torch_input(&g,p,MF_A,0,1);
   assert(!a->torch && !a->charge && !a->torch_sound);
   setup(&g,p,cls);a=&g.players[p];a->charge=when[k];hit(&g,p);
-  torch_input(a,0,0,1);assert(!a->torch && !a->charge && !a->torch_sound);
-  for(i=0;i<70;i++)torch_input(a,0,0,1);
+  torch_input(&g,p,0,0,1);assert(!a->torch && !a->charge && !a->torch_sound);
+  for(i=0;i<70;i++)torch_input(&g,p,0,0,1);
   assert(!a->torch && !a->charge && !a->attack);
  }
  for(p=0;p<2;p++) {
   setup(&g,p,MF_ENEMY_RICKY);mf_player *a=&g.players[p];a->charge=20;
-  for(i=0;i<3;i++){hit(&g,p);assert(a->charge==20+i*10);for(k=0;k<10;k++)torch_input(a,MF_A,0,1);}
+  for(i=0;i<3;i++){hit(&g,p);assert(a->charge==20+i*10);for(k=0;k<10;k++)torch_input(&g,p,MF_A,0,1);}
   assert(a->charge==50 && a->health==100-3*MF_ENEMY_DAMAGE);
   /* Full tick ordering: hit at 20, keep physical A down, no new punch/ignition. */
   setup(&g,p,MF_ENEMY_CORPORATE_PUNK);a=&g.players[p];a->charge=20;hit(&g,p);
@@ -58,11 +58,11 @@ int main(void) {
   for(k=0;k<5;k++) {
    setup(&g,p,MF_ENEMY_RICKY);a=&g.players[p];a->charge=59;hit(&g,p);
    unsigned held[2]={0},pressed[2]={0};held[p]=MF_A;
-   if(k==0){a->health=0;torch_input(a,MF_A,0,1);}
-   if(k==1)torch_input(a,MF_A,0,0);
+   if(k==0){a->health=0;torch_input(&g,p,MF_A,0,1);}
+   if(k==1)torch_input(&g,p,MF_A,0,0);
    if(k==2){g.paused=1;mf_game_step_inputs(&g,held,pressed,3);}
    if(k==3){g.stage=MF_STAGE_SETTLING;g.stage_timer=1;g.hitstop=0;mf_game_step_inputs(&g,held,pressed,3);}
-   if(k==4){a->height=256;torch_input(a,MF_A,0,1);}
+   if(k==4){a->height=256;torch_input(&g,p,MF_A,0,1);}
    assert(!a->charge && !a->torch && !a->torch_sound);
   }
  }
