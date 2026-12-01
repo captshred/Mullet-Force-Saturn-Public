@@ -18,7 +18,14 @@ extern unsigned char street_a0[131072],street_b0[131072];
 #define win0_IN 3
 typedef unsigned short jo_color;
 typedef signed char Sint8;
+#define JO_FS_MAX_FILES 256
+typedef struct {int fad;} GfsDirId;
+typedef struct {int code;} GfsErrStat;
+#define GFS_DIR_FAD(record) ((record)->fad)
+#define GFS_ERR_CODE(error) ((error)->code)
 int GFS_NameToId(Sint8 *);
+int GFS_GetDirInfo(int,GfsDirId *);
+void GFS_GetErrStat(GfsErrStat *);
 void jo_printf(int,int,const char *,...);
 typedef struct {int id;jo_color *data;} jo_palette;
 char *jo_fs_read_file(const char *,int *);

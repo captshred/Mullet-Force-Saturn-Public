@@ -15,7 +15,11 @@ test-heavy-knockback:
 	/tmp/mf-heavy-knockback
 	$(CC) -DMF_LEVEL1_PROGRESSION=1 -DMF_LEVEL1_STAGE_CLEAR=1 -DMF_BRUCE_RUNTIME=1 -DMF_VEHICLE_AMBUSH=1 -DMF_RICKY_ENEMY=1 -std=c99 -Wall -Wextra -Werror -DMF_PLAYER_DEATH=1 -DMF_PLAYER_HURT=1 -DMF_HQ_JUMP=1 -DMF_HQ_TORCH=1 -DMF_JAB_COHESION=1 -DMF_ATTACK_SEQUENCE=1 -DMF_BAT_MOMENTUM=1 -DMF_COMBAT_ANIMATION=1 -DMF_PLAYABLE_ANIMATION=1 -DMF_RUNNING_BAT_VISUALS=1 -DMF_RUN_BAT=1 -DMF_DASH_ENABLED=1 -DMF_ORIGINAL_THREE_WALK=1 -Itests/animation_mock -Isrc tests/player_death_test.c -ffunction-sections -fdata-sections -Wl,--gc-sections -o /tmp/mf-heavy-render
 	/tmp/mf-heavy-render
-test: test-torch-fuel test-mullet-juice test-heavy-knockback
+.PHONY: test-street-boot
+test-street-boot:
+	$(CC) -std=c99 -Wall -Wextra -Werror -Itests/street_mock -Isrc tests/street_test.c -o /tmp/mullet-force-street-test
+	/tmp/mullet-force-street-test
+test: test-torch-fuel test-mullet-juice test-heavy-knockback test-street-boot
 	python3 tools/validate_level1_diagonal.py --reveal-art
 	$(CC) -std=c99 -Wall -Wextra -Werror -DMF_LEVEL1_PROGRESSION=1 -DMF_DEV_MODE=1 -DMF_LEVEL2_WINGSUIT=1 -DMF_DEV_STAGE_SKIP=1 -DMF_DASH_ENABLED=1 -DMF_LEVEL1_STAGE_CLEAR=1 -DMF_BRUCE_RUNTIME=1 -DMF_VEHICLE_AMBUSH=1 -DMF_RICKY_ENEMY=1 -Isrc tests/level1_progression_test.c src/bruce.c -o /tmp/mf-level1-progression
 	/tmp/mf-level1-progression
@@ -53,7 +57,7 @@ legacy-check:
 	python3 tools/check-city-neon.py --disc
 	python3 tools/check-gameplay-parallax.py --disc
 	python3 tools/check-city-cleanup.py --disc
-legacy-test: test-live-parallax test-fast-bat test-punch-combo test-city-neon test-city-cleanup
+legacy-test: test-live-parallax test-fast-bat test-punch-combo test-city-neon test-city-cleanup test-street-boot
 	$(CC) -std=c99 -Wall -Wextra -Werror -DMF_PLAYER_DEATH=1 -DMF_PLAYER_HURT=1 -DMF_HQ_JUMP=1 -DMF_HQ_TORCH=1 -DMF_JAB_COHESION=1 -DMF_ATTACK_SEQUENCE=1 -DMF_BAT_MOMENTUM=1 -DMF_COMBAT_ANIMATION=1 -DMF_PLAYABLE_ANIMATION=1 -DMF_RUNNING_BAT_VISUALS=1 -DMF_RUN_BAT=1 -DMF_DASH_ENABLED=1 -DMF_ORIGINAL_THREE_WALK=1 -Itests/animation_mock -Isrc tests/player_death_test.c -ffunction-sections -fdata-sections -Wl,--gc-sections -o /tmp/mf-player-death
 	/tmp/mf-player-death
 	$(CC) -std=c99 -Wall -Wextra -Werror -DMF_HQ_JUMP=1 -DMF_HQ_TORCH=1 -DMF_JAB_COHESION=1 -DMF_ATTACK_SEQUENCE=1 -DMF_BAT_MOMENTUM=1 -DMF_COMBAT_ANIMATION=1 -DMF_PLAYABLE_ANIMATION=1 -DMF_RUNNING_BAT_VISUALS=1 -DMF_RUN_BAT=1 -DMF_DASH_ENABLED=1 -DMF_ORIGINAL_THREE_WALK=1 -Itests/animation_mock -Isrc tests/player_hurt_test.c -ffunction-sections -fdata-sections -Wl,--gc-sections -DMF_PLAYER_HURT=1 -o /tmp/mf-player-hurt
@@ -118,8 +122,6 @@ legacy-test: test-live-parallax test-fast-bat test-punch-combo test-city-neon te
 	/tmp/mullet-force-animation-test
 	$(CC) -std=c99 -Wall -Wextra -Werror -Itests/parallax_mock -Isrc tests/parallax_test.c -o /tmp/mullet-force-parallax-test
 	/tmp/mullet-force-parallax-test
-	$(CC) -std=c99 -Wall -Wextra -Werror -Itests/street_mock -Isrc tests/street_test.c -o /tmp/mullet-force-street-test
-	/tmp/mullet-force-street-test
 	$(CC) -std=c99 -Wall -Wextra -Werror -DMF_STREET_LEGACY_CHECK=1 -Itests/street_mock -Isrc tests/street_test.c -o /tmp/mullet-force-street-repro-test
 	/tmp/mullet-force-street-repro-test
 	$(CC) -std=c99 -Wall -Wextra -Werror -DMF_VDP2_STREET=0 -Itests/street_mock -Isrc tests/street_test.c -o /tmp/mullet-force-street-fallback-test

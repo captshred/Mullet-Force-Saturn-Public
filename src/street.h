@@ -5,6 +5,8 @@ typedef struct {
     int code,step,palette_id,root_executable,root_street;
     int file_id[3],length[3],read_mask,auto_result;
     unsigned long bitmap,cells,map;
+    int gfs_error,shadow_id,stage_seq_id,combat_id,self_id,parent_id;
+    int executable_fad,combat_fad,self_fad,parent_fad;
 } mf_street_diagnostic;
 const mf_street_diagnostic *mf_street_diagnostics(void);
 void mf_street_diagnostic_draw(int line);

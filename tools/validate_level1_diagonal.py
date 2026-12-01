@@ -94,6 +94,7 @@ HQ_DELTA.update({
     "tests/level1_progression_test.c", "docs/level1-progression-p1.md",
     "docs/level1-variable-walkable-depth.png", "src/bruce_victory_config.h",
     "tests/bruce_music_test.c",
+    "src/street.c", "src/street.h", "tests/street_test.c", "tests/street_mock/jo/jo.h",
     "src/flame_fuel.h", "tests/torch_fuel_test.c",
     "tests/ricky/balance.c", "tests/ricky/polish-charge.c",
     "src/mullet_juice.h", "src/mullet_juice_draw.h", "src/animation_preview.c",

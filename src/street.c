@@ -46,6 +46,16 @@ void mf_street_diagnostic_draw(int line)
 {
     jo_printf(1,line,"STREET S%03d STEP%03d PAL%d",diagnostic.code,diagnostic.step,diagnostic.palette_id);
     jo_printf(1,line+1,"ROOT 0BIN%d ST0%d",diagnostic.root_executable,diagnostic.root_street);
+    if(diagnostic.code==102) {
+        jo_printf(1,line+2,"GFS SHD%d SEQ%d COMBAT%d",diagnostic.shadow_id,
+                  diagnostic.stage_seq_id,diagnostic.combat_id);
+        jo_printf(1,line+3,"DIR DOT%d UP%d ERR%d",diagnostic.self_id,
+                  diagnostic.parent_id,diagnostic.gfs_error);
+        jo_printf(1,line+4,"FAD 0BIN%d COMBAT%d",diagnostic.executable_fad,diagnostic.combat_fad);
+        jo_printf(1,line+5,"FAD DOT%d UP%d",diagnostic.self_fad,diagnostic.parent_fad);
+        jo_printf(1,line+6,"CELL %08x MAP %08x",(unsigned)diagnostic.cells,(unsigned)diagnostic.map);
+        return;
+    }
     jo_printf(1,line+2,"BITMAP %08x",(unsigned)diagnostic.bitmap);
     jo_printf(1,line+3,"CELL %08x EXP25E00000",(unsigned)diagnostic.cells);
     jo_printf(1,line+4,"MAP  %08x EXP25E40000",(unsigned)diagnostic.map);
@@ -79,6 +89,33 @@ static int copy_file(const char *name,void *destination,int expected,int index)
 }
 #endif
 
+/* Read only the active GFS name table. An unsupported "." or ".."
+   lookup is reported as-is. Do not reload or switch dirs to diagnose S102. */
+static int diagnostic_fad(int id)
+{
+    GfsDirId record={0};
+    if(id<0 || id>=JO_FS_MAX_FILES)return -99;
+    int status=GFS_GetDirInfo(id,&record);
+    return status<0?status:(int)GFS_DIR_FAD(&record);
+}
+
+static int street_root_failure(void)
+{
+    GfsErrStat error={0};
+    GFS_GetErrStat(&error);
+    diagnostic.gfs_error=GFS_ERR_CODE(&error);
+    diagnostic.shadow_id=GFS_NameToId((Sint8 *)"SHADOW.TGA");
+    diagnostic.stage_seq_id=GFS_NameToId((Sint8 *)"STAGE.SEQ");
+    diagnostic.combat_id=GFS_NameToId((Sint8 *)"COMBAT");
+    diagnostic.self_id=GFS_NameToId((Sint8 *)".");
+    diagnostic.parent_id=GFS_NameToId((Sint8 *)"..");
+    diagnostic.executable_fad=diagnostic_fad(diagnostic.root_executable);
+    diagnostic.combat_fad=diagnostic_fad(diagnostic.combat_id);
+    diagnostic.self_fad=diagnostic_fad(diagnostic.self_id);
+    diagnostic.parent_fad=diagnostic_fad(diagnostic.parent_id);
+    return street_failure(102);
+}
+
 int mf_street_load(jo_palette *palette,int sprites[5])
 {
     int n;
@@ -91,7 +128,7 @@ int mf_street_load(jo_palette *palette,int sprites[5])
     for(n=0;n<3;n++){diagnostic.file_id[n]=-99;diagnostic.length[n]=-1;}
     diagnostic.root_executable=GFS_NameToId((Sint8 *)"0.BIN");
     diagnostic.root_street=GFS_NameToId((Sint8 *)"ST0.TGA");
-    if(diagnostic.root_executable<0 || diagnostic.root_street<0)return street_failure(102);
+    if(diagnostic.root_executable<0 || diagnostic.root_street<0)return street_root_failure();
 #if MF_VDP2_STREET
     void *cells,*map;
     (void)sprites;

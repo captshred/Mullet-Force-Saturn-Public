@@ -189,13 +189,14 @@ static void draw_asset_diagnostics(void)
 {
     jo_print(1,2,asset_error?"ASSET INITIALIZATION FAILED":"ASSET INITIALIZATION OK");
     jo_printf(1,4,"ASSET E%03d ITEM %s I%d",asset_error,asset_item,asset_index);
-    jo_printf(1,5,"JO CORE%d FS ROOT READY%d",core_init_complete,
+    jo_printf(1,5,"JO CORE%d STREET NAMES%d",core_init_complete,
         mf_street_diagnostics()->root_executable>=0 && mf_street_diagnostics()->root_street>=0);
     mf_street_diagnostic_draw(7);
     jo_printf(1,17,"MUSIC READY%d",mf_music_ready());
     jo_printf(1,19,"VDP2 %d  GALLERY %d",MF_VDP2_STREET,MF_SPRITE_GALLERY);
-    jo_printf(1,21,"BUILD %.12s",MF_BUILD_COMMIT);
-    jo_printf(1,22,"SRC %.12s",MF_BUILD_SOURCE);
+    jo_printf(1,21,"SHA 1/2 %.20s",MF_BUILD_COMMIT);
+    jo_printf(1,22,"SHA 2/2 %.20s",sizeof(MF_BUILD_COMMIT)>20?MF_BUILD_COMMIT+20:"");
+    jo_printf(1,23,"SRC %.12s",MF_BUILD_SOURCE);
     if(!asset_error)jo_print(1,25,"C RETURN TO GALLERY");
 }
 static volatile unsigned int vblanks;

@@ -14,9 +14,22 @@ static int window_left,window_mode;
 static int allocation_failure,wrong_map;
 static const char *missing_name,*null_read,*short_name;
 static jo_palette *loading;
+static int root_probes,last_error;
+void GFS_GetErrStat(GfsErrStat *error){error->code=last_error;}
+int GFS_GetDirInfo(int id,GfsDirId *record)
+{
+    assert(id>=0 && id<JO_FS_MAX_FILES);
+    record->fad=150+id;
+    return 0;
+}
 int GFS_NameToId(Sint8 *name)
 {
-    if(missing_name && !strcmp((char *)name,missing_name))return -1;
+    if(missing_name && !strcmp((char *)name,missing_name)){last_error=-9;return -9;}
+    if(!strcmp((char *)name,"SHADOW.TGA")){++root_probes;return 224;}
+    if(!strcmp((char *)name,"STAGE.SEQ")){++root_probes;return 226;}
+    if(!strcmp((char *)name,"COMBAT")){++root_probes;return 85;}
+    if(!strcmp((char *)name,".")){++root_probes;return 0;}
+    if(!strcmp((char *)name,"..")){++root_probes;return -9;}
     if(!strcmp((char *)name,"0.BIN"))return 0;
     if(!strcmp((char *)name,"ST0.TGA"))return 1;
     if(!strcmp((char *)name,MF_STREET_CELLS))return 11;
@@ -97,7 +110,7 @@ int main(void)
     puts("PASS: dc962cd legacy condition reproduces S150 despite successful SGL setup and all three reads.");
     return 0;
 #endif
-    assert(mf_street_load(&pal,sprites));
+    assert(mf_street_load(&pal,sprites) && !root_probes);
 #if MF_VDP2_STREET
     assert(diagnostic.code==0 && diagnostic.step==199 && diagnostic.read_mask==7 && diagnostic.auto_result==0);
     assert(released==1 && !nbg1_bitmap && uploads==3 && reads==3 && cycles==1 && tv_on);
@@ -159,8 +172,20 @@ int main(void)
     assert(!mf_street_load(&pal,sprites) && diagnostic.code==113 && tv_on);
     wrong_map=0;pal.id=2;
     assert(!mf_street_load(&pal,sprites) && diagnostic.code==101);
-    pal.id=1;missing_name="0.BIN";
-    assert(!mf_street_load(&pal,sprites) && diagnostic.code==102);
+    pal.id=1;missing_name="ST0.TGA";
+    int reads_before=reads,uploads_before=uploads,released_before=released;
+    assert(!mf_street_load(&pal,sprites) && diagnostic.code==102 && diagnostic.step==100);
+    assert(diagnostic.root_executable==0 && diagnostic.root_street==-9);
+    assert(root_probes==5 && diagnostic.gfs_error==-9);
+    assert(diagnostic.shadow_id==224 && diagnostic.stage_seq_id==226 && diagnostic.combat_id==85);
+    assert(diagnostic.self_id==0 && diagnostic.parent_id==-9);
+    assert(diagnostic.executable_fad==150 && diagnostic.combat_fad==235 &&
+           diagnostic.self_fad==150 && diagnostic.parent_fad==-99);
+    assert(reads==reads_before && uploads==uploads_before && released==released_before && tv_on);
+    missing_name="0.BIN";
+    assert(!mf_street_load(&pal,sprites) && diagnostic.code==102 && diagnostic.executable_fad==-99);
+    assert(diagnostic.root_street==1 && root_probes==10);
+    puts("PASS S102: original codes and raw lookups, failure-only GFS metadata, no reads or VRAM changes");
     missing_name=NULL;
     puts("PASS VDP2: actual loader, zero street sprite uploads/draws, exact allocations, untouched bank tails, palette guard, two-page config, priorities, cycle setup, all camera offsets and failure guards.");
 #else
