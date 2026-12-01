@@ -57,7 +57,7 @@ static int validate(int first) {
         end+=(f->width*f->height+31u)&~31u;
     }
     return end==0x10000u+MF_ENEMY_PREFIX_BYTES+MF_ENEMY_CP_BYTES+MF_RICKY_RESIDENT_BYTES &&
-           end+49152u<=0x10000u+458488u;
+           end+MF_REMAINING_HERO_RESERVE+MF_RAT_BIRD_RESERVE<=0x10000u+458488u;
 }
 const mf_enemy_bank_spec mf_ricky_bank_spec={2,MF_ENEMY_CP_DEFS+MF_RICKY_RESIDENT_DEFS,
     MF_ENEMY_CP_BYTES+MF_RICKY_RESIDENT_BYTES,install,invalidate,validate};
