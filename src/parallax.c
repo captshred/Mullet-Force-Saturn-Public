@@ -67,6 +67,7 @@ static unsigned short *world_refs;
 static unsigned char world_decoded[512];
 #define MF_WORLD_PACK_SECTOR 2048u
 #define MF_WORLD_PACK_CHUNK 65536u
+#define MF_WORLD_PACK_STORAGE (MF_WORLD_PACK_CHUNK+4u)
 #define MF_WORLD_BACKGROUND_HEAP (MF_INTERSECTION_MAP_BYTES+4u+MF_INTERSECTION_OFFSET_BYTES+4u+MF_INTERSECTION_TILES*2u)
 #define MF_WORLD_VIEW_ROWS 32
 static void world_release(void) {
@@ -100,7 +101,7 @@ static int world_pack_read(unsigned char *target) {
     if(sector!=MF_WORLD_PACK_SECTOR ||
        count!=(Sint32)((packed_bytes+MF_WORLD_PACK_SECTOR-1)/MF_WORLD_PACK_SECTOR) ||
        last!=(Sint32)(packed_bytes-(count-1)*MF_WORLD_PACK_SECTOR))goto done;
-    staging=jo_malloc_with_behaviour(MF_WORLD_PACK_CHUNK+4u,JO_MALLOC_TRY_REUSE_BLOCK);
+    staging=jo_malloc_with_behaviour(MF_WORLD_PACK_STORAGE,JO_MALLOC_TRY_REUSE_BLOCK);
     if(!staging)goto done;
     for(offset=0;offset<packed_bytes;offset+=bytes) {
         unsigned i,retry,sectors;
@@ -122,7 +123,7 @@ done:
 static int world_pack_load(void) {
     unsigned raw_bytes=background->blocks*512u;
     unsigned heap_bytes=background->map_bytes+background->offset_bytes+8u+background->tiles*2u;
-    unsigned char *packed=(unsigned char *)(MF_WORLD_PACK_LIMIT-raw_bytes);
+    unsigned char *packed=(unsigned char *)((unsigned long)MF_WORLD_PACK_LIMIT-raw_bytes);
     if(raw_bytes>MF_WORLD_RAW_BYTES || background->packed_bytes>raw_bytes ||
        heap_bytes>MF_WORLD_BACKGROUND_HEAP || !world_pack_read(packed))return 0;
     world_packed=packed;

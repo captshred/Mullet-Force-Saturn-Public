@@ -166,11 +166,11 @@ typedef struct {
     unsigned encounter_index;
     int encounter_kos, encounter_cleared;
     unsigned char encounter_coop; /* Latched until the next encounter or restart. */
-    unsigned short victory_tick;
-    unsigned char victory_state, victory_right_player;
 #if MF_MEGA_ARCADE
     unsigned char in_arcade;
 #endif
+    unsigned short victory_tick;
+    unsigned char victory_state, victory_right_player;
     mf_flame_fuel fuel[MF_PLAYERS];
     mf_juice_can juice_cans[MF_JUICE_CANS];
     mf_heavy_knockback heavy[MF_PLAYERS];
