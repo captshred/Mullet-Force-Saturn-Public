@@ -13,7 +13,7 @@ EXCLUDED = LEGACY_RUN | LEGACY_STREET | LEGACY_STREET_VDP2
 PICKUP = "COMBAT/MJUICE.BIN"
 HEAVY = "COMBAT/HEAVY.BIN"
 RAT = "COMBAT/RATBIRD.BIN"
-RAT_SHA256 = "003ebb0ab07b7791382066cc38560afe8c2a20471405041599c8b837101842e9"
+RAT_SHA256 = "52162b28d24a91a3a1bf3a354319406866d333d6ea1867d621fb59cda8fd52af"
 HEAVY_SHA256 = "8283707513f05b2b31f8df7c2b10f603510f9b9bd3dc491df714c1ec25f5cd57"
 PICKUP_SHA256 = "94000aa6e1e75bb974ced10faa2a82c618415a14c5c2c23ba29075489b7c42af"
 # Payloads pin the F2 disc inventory with the approved P1 parking panorama.
@@ -58,7 +58,7 @@ def validate_payloads(files):
     payload = files[HEAVY]
     assert len(payload) == 48640 and sha256(payload).hexdigest() == HEAVY_SHA256, HEAVY
     payload = files[RAT]
-    assert len(payload) == 3072 and sha256(payload).hexdigest() == RAT_SHA256, RAT
+    assert len(payload) == 2368 and sha256(payload).hexdigest() == RAT_SHA256, RAT
     previous = {name: data for name, data in files.items() if name not in (PICKUP, HEAVY, RAT)}
     assert payload_digest(previous) == APPROVED_PAYLOADS, "Approved disc payload inventory differs"
 

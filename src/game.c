@@ -718,7 +718,7 @@ static void rat_step(mf_game *g,mf_rat_bird *bird)
         }
     }
     int x=bird->x/MF_SCALE-g->camera;
-    if(age>low_end && (x<=-MF_RAT_DRAW_WIDTH/2 || age>=MF_RAT_TIMEOUT))
+    if(age>low_end && (x<=-MF_RAT_FLIGHT_HALF_WIDTH || age>=MF_RAT_TIMEOUT))
         bird->state=MF_RAT_ABSENT;
 }
 

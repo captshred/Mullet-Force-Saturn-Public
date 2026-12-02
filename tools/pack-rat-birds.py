@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pack the authored Rat-Bird sprites using the stable hero RGB555 palette."""
+"""Pack five native Rat-Bird frames and one Saturn VDP1 RGB555 lookup table."""
 import argparse
 import struct
 from pathlib import Path
@@ -10,42 +10,62 @@ ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / "assets/rat-birds"
 POSES = ("flap-a", "flap-b", "dive", "hit", "splat")
 
-parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--check", action="store_true")
-args = parser.parse_args()
-raw = (ROOT / "assets/gallery/GB0.TGA").read_bytes()[18:786]
-palette = {
-    (r >> 3, g >> 3, b >> 3): i + 1
-    for i, (b, g, r) in enumerate(struct.iter_unpack("BBB", raw))
-    if 0 < i < 255
-}
-payload = bytearray()
-sheet = Image.new("RGBA", (230, 43))
-draw = ImageDraw.Draw(sheet)
-for i, pose in enumerate(POSES):
-    height = 16 if pose == "splat" else 20
-    sprite = Image.open(ART / f"{pose}.png")
-    assert sprite.mode == "RGBA" and sprite.size == (32, height)
-    assert set(sprite.getchannel("A").getdata()) == {0, 255}
-    assert (255, 255, 246, 255) in sprite.getdata(), f"{pose} lost its tooth highlight"
-    for r, g, b, a in sprite.getdata():
-        payload.append(palette[r >> 3, g >> 3, b >> 3] if a else 0)
-    assert len(payload) % 32 == 0
-    display_height = 19 if pose == "splat" else 24
-    display = sprite.resize((38, display_height), Image.Resampling.NEAREST)
-    original_box, visible_box = sprite.getbbox(), display.getbbox()
-    for first, last in ((0, 2), (1, 3)):
-        assert 100*(visible_box[last]-visible_box[first]) >= 115*(original_box[last]-original_box[first])
-    sheet.alpha_composite(display, (i * 46 + 4, 28 - display_height))
-    draw.text((i * 46 + 3, 32), pose, fill="white", stroke_width=1, stroke_fill="#24242a")
-assert len(payload) == 3072
-dest = ART / "RATBIRD.BIN"
-preview = sheet.resize((4*sheet.width, 4*sheet.height), Image.Resampling.NEAREST)
-if args.check:
-    assert dest.read_bytes() == payload
-    assert Image.open(ROOT / "docs/rat-birds-native.png").tobytes() == sheet.tobytes()
-    assert Image.open(ROOT / "docs/rat-birds-4x.png").tobytes() == preview.tobytes()
-else:
-    dest.write_bytes(payload)
-    sheet.save(ROOT / "docs/rat-birds-native.png")
-    preview.save(ROOT / "docs/rat-birds-4x.png")
+
+def rgb555(pixel):
+    r, g, b, a = pixel
+    assert a in (0, 255)
+    if not a:
+        return 0
+    return 0x8000 | (r >> 3) | ((g >> 3) << 5) | ((b >> 3) << 10)
+
+
+def rgba(word):
+    if not word:
+        return (0, 0, 0, 0)
+    return (*[((word >> shift) & 31) * 255 // 31 for shift in (0, 5, 10)], 255)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    frames = [Image.open(ART / f"{pose}.png") for pose in POSES]
+    palette = sorted({0, *(rgb555(px) for frame in frames for px in frame.getdata())})
+    assert len(palette) <= 16 and 0xFFFF in palette
+    palette.extend([0] * (16 - len(palette)))
+
+    payload = bytearray()
+    sheet = Image.new("RGBA", (240, 43))
+    draw = ImageDraw.Draw(sheet)
+    for i, (pose, frame) in enumerate(zip(POSES, frames)):
+        height = 20 if pose == "splat" else 24
+        assert frame.mode == "RGBA" and frame.size == (40, height)
+        assert set(frame.getchannel("A").getdata()) == {0, 255}
+        assert (255, 255, 255, 255) in frame.getdata()
+        pixels = [palette.index(rgb555(px)) for px in frame.getdata()]
+        packed = bytes((left << 4) | right for left, right in zip(pixels[::2], pixels[1::2]))
+        reconstructed = [rgba(palette[n]) for b in packed for n in (b >> 4, b & 15)]
+        assert reconstructed == list(frame.getdata()), pose
+        payload.extend(packed)
+        payload.extend(bytes(-len(payload) % 32))
+        sheet.alpha_composite(frame, (i*48+4, 28-height))
+        draw.text((i*48+3, 32), pose, fill="white", stroke_width=1, stroke_fill="#24242a")
+
+    payload.extend(struct.pack(">16H", *palette))
+    assert len(payload) == 2368
+    preview = sheet.resize((4*sheet.width, 4*sheet.height), Image.Resampling.NEAREST)
+    outputs = {ROOT / "docs/rat-birds-native.png": sheet, ROOT / "docs/rat-birds-4x.png": preview}
+    target = ART / "RATBIRD.BIN"
+    if args.check:
+        assert target.read_bytes() == payload
+        for path, expected in outputs.items():
+            actual = Image.open(path)
+            assert actual.size == expected.size and actual.tobytes() == expected.tobytes()
+    else:
+        target.write_bytes(payload)
+        for path, image in outputs.items():
+            image.save(path)
+
+
+if __name__ == "__main__":
+    main()

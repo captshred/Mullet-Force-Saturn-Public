@@ -57,16 +57,16 @@ static void scheduling(int coop,int kill_one)
     for(int i=0;i<MF_RAT_FIRST_WAVE;i++) {
         const mf_rat_bird *bird=&g.flock.birds[i];
         assert(bird->state==MF_RAT_ENTRY);
-        assert(mf_rat_screen_x(bird,g.camera,MF_SCALE)>320+MF_RAT_DRAW_WIDTH/2);
+        assert(mf_rat_screen_x(bird,g.camera,MF_SCALE)>320+MF_RAT_FLIGHT_HALF_WIDTH);
         assert(bird->lane-bird->height<0);
         assert(bird->hover_ticks>=36 && bird->hover_ticks<=40);
-        assert(bird->stage_x+MF_RAT_DRAW_WIDTH/2<=320);
-        assert(bird->stage_y>=MF_RAT_DRAW_HEIGHT);
+        assert(bird->stage_x+MF_RAT_WIDTH/2<=320);
+        assert(bird->stage_y>=MF_RAT_HEIGHT);
         for(int j=0;j<i;j++) {
             const mf_rat_bird *other=&g.flock.birds[j];
             assert(other->low_height>bird->low_height);
-            assert(bird->stage_x-other->stage_x>=MF_RAT_DRAW_WIDTH ||
-                   bird->stage_y-other->stage_y>=MF_RAT_DRAW_HEIGHT+3);
+            assert(bird->stage_x-other->stage_x>=MF_RAT_WIDTH ||
+                   bird->stage_y-other->stage_y>=MF_RAT_HEIGHT+3);
         }
     }
     enemy_spawn(&g,0,0);

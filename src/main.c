@@ -277,9 +277,21 @@ static int load_rat_textures(void)
         for(int i=0;i<MF_RAT_DEFS;i++) {
             jo_img_8bits image={.width=MF_RAT_WIDTH,
                 .height=i==MF_RAT_SPLAT_FRAME?MF_RAT_SPLAT_HEIGHT:MF_RAT_HEIGHT,
-                .data=(unsigned char *)file+offset};
-            if(jo_sprite_add_8bits_image(&image)!=MF_RAT_FIRST_ID+i)break;
-            offset+=image.width*image.height;
+                .data=JO_NULL};
+            int id=jo_sprite_add_8bits_image(&image);
+            if(id!=MF_RAT_FIRST_ID+i)break;
+            /* Jo's allocator derives the next address from this storage
+               exponent. The renderer supplies lookup mode explicitly. */
+            __jo_sprite_pic[id].color_mode=MF_RAT_PACKED_MODE;
+            int bytes=image.width*image.height/2;
+            slDMACopy(file+offset,jo_sprite_get_raw_data(id),bytes);
+            offset+=(bytes+31)&~31;
+        }
+        if(offset==MF_RAT_BYTES-MF_RAT_LUT_BYTES) {
+            jo_img_8bits lut={.width=8,.height=4,.data=(unsigned char *)file+offset};
+            int id=jo_sprite_add_8bits_image(&lut);
+            if(id==MF_RAT_LUT_ID && !(__jo_sprite_def[id].adr&3u))
+                offset+=MF_RAT_LUT_BYTES;
         }
         slDMAWait();
     }
@@ -662,7 +674,7 @@ static void draw_game(void)
         const mf_rat_bird *bird=&game.flock.birds[i];
         if(bird->state==MF_RAT_ABSENT)continue;
         int x=mf_rat_screen_x(bird,camera,MF_SCALE),wx=x+camera;
-        if(x<=-MF_RAT_DRAW_WIDTH/2 || x>=320+MF_RAT_DRAW_WIDTH/2)continue;
+        if(x<=-MF_RAT_FLIGHT_HALF_WIDTH || x>=320+MF_RAT_FLIGHT_HALF_WIDTH)continue;
         int ground=mf_world_screen_y(wx,bird->lane,camera);
         mf_rat_bird_draw(bird,x,ground,depth_key(ground,0));
     }
