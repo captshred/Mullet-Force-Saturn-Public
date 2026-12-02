@@ -181,7 +181,7 @@ def main():
     small_gold(score_label, 'SCORE', 6, 2)
     score_title = [intern(tile(score_label, x, 0)) for x in range(4)]
     # Append Phase 5C patterns so the approved player palette and tile IDs stay fixed.
-    combat_font = dict(FONT, **{key: rows[:7] for key, rows in CAPS.items()})
+    combat_font = dict(FONT)
     combat_font.update({
         'T': ('#####','#####','..##.','..##.','..##.','..##.','..##.'),
         'R': ('####.','##.##','##.##','####.','###..','##.##','##.##'),
@@ -195,12 +195,32 @@ def main():
         canvas = Image.new('L', (8, 8))
         lettering(canvas, letter, 1, 0, combat_font, 8, colors)
         return intern(canvas.tobytes())
-    labels = [[combat_glyph(c, colors) for c in name] + [160] * (6-len(name))
-              for name, colors in (
-                  ('TREVOR', (0x3a,) * 7),
-                  ('RICKY', (0x3f,) * 7),
-                  ('BRUCE', (0x39,) * 7),
-              )]
+    # Fit the full strokes in six rows, reserving two transparent rows
+    # before the meter. The old CAPS slice discarded the bottom strokes.
+    enemy_font = {
+        'B': ('####.', '##.##', '####.', '##.##', '##.##', '####.'),
+        'R': ('####.', '##.##', '####.', '###..', '##.##', '##.##'),
+        'U': ('##.##', '##.##', '##.##', '##.##', '##.##', '.###.'),
+        'C': ('.####', '##...', '##...', '##...', '##...', '.####'),
+        'E': ('#####', '##...', '####.', '##...', '##...', '#####'),
+        'I': ('#####', '..##.', '..##.', '..##.', '..##.', '#####'),
+        'K': ('##.##', '####.', '###..', '####.', '##.##', '##.##'),
+        'Y': ('##.##', '##.##', '.###.', '..##.', '..##.', '..##.'),
+        'T': ('#####', '..##.', '..##.', '..##.', '..##.', '..##.'),
+        'V': ('##.##', '##.##', '##.##', '##.##', '.###.', '..#..'),
+        'O': ('.###.', '##.##', '##.##', '##.##', '##.##', '.###.'),
+    }
+    labels = []
+    for name, color, start, pitch in (
+        ('TREVOR', 0x3a, 7, 8), ('RICKY', 0x3f, 7, 8), ('BRUCE', 0x39, 0, 7),
+    ):
+        canvas = Image.new('L', (56, 8))
+        lettering(canvas, name, start, 0, enemy_font, pitch, (color,) * 6)
+        # Preserve the dark outline inside the six-row footprint. Trim its
+        # left overhang at the rail edge, leaving the first ink pixel aligned.
+        canvas.paste(0, (0, 6, 56, 8))
+        canvas.paste(0, (0, 0, start, 8))
+        labels.append([intern(tile(canvas, col, 0)) for col in range(7)])
     arrow = Image.new('L', (16, 8))
     for y, length in enumerate((2, 5, 9, 13, 13, 9, 5, 2)):
         for x in range(length):
@@ -260,7 +280,7 @@ def main():
             ('score_digits[10]', score),
             ('score_title[4]', score_title),
             ('gold_glyphs[]', gold),
-            ('target_labels[3][6]', labels),
+            ('target_labels[3][7]', labels),
             ('go_tiles[5]', go),
             ('target_rails[4]', strips),
             ('target_caps[2]', caps),

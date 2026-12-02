@@ -132,7 +132,7 @@ static void center(mf_hud_cache *cache, unsigned row, const uint8_t *text, unsig
 static void combat_bar(uint8_t *cells,unsigned x,unsigned width,unsigned kind,unsigned hp,unsigned max)
 {
     unsigned fill=(hp*(width-2)+max-1)/max;
-    uint8_t *rail=cells+41+x;
+    uint8_t *rail=cells+x;
     rail[0]=target_caps[0];
     for(unsigned col=1;col<width-1;++col)
         rail[col]=target_rails[(kind==2?2:0)+(col<=fill)];
@@ -185,13 +185,13 @@ void mf_hud_prepare(mf_hud_cache *cache, const mf_hud_view *view)
     if(view->go)memcpy(cache->combat_next,go_tiles,sizeof(go_tiles));
     if(view->boss_hp) {
         memcpy(cache->combat_next+77,target_labels[2],5);
-        combat_bar(cache->combat_next,5,26,2,view->boss_hp,75);
+        combat_bar(cache->combat_next+5,5,26,2,view->boss_hp,75);
     } else {
         for(unsigned p=0;p<2;++p)
             if(view->target[p] && (!p || view->chuck_active)) {
                 unsigned kind=view->target[p]-1;
-                memcpy(cache->combat_next+5+p*24,target_labels[kind],6);
-                combat_bar(cache->combat_next,p*24,12,kind,view->target_hp[p],6);
+                memcpy(cache->combat_next+5+p*24,target_labels[kind],7);
+                combat_bar(cache->combat_next+41,p*24,12,kind,view->target_hp[p],6);
             }
     }
     cache->last = *view;
@@ -229,7 +229,7 @@ unsigned mf_hud_commit(mf_hud_cache *cache, volatile uint16_t *map)
         if(!cache->valid || cache->combat_shadow[i]!=tile) {
             unsigned offset=i<5 ? 5*MF_HUD_MAP_STRIDE+33+i :
                 (i<41 ? 6*MF_HUD_MAP_STRIDE+2+i-5 :
-                 i<77 ? 7*MF_HUD_MAP_STRIDE+2+i-41 : 5*MF_HUD_MAP_STRIDE+17+i-77);
+                 i<77 ? 7*MF_HUD_MAP_STRIDE+2+i-41 : 5*MF_HUD_MAP_STRIDE+18+i-77);
             map[offset]=pattern_name(tile);
             cache->combat_shadow[i]=tile;
             ++writes;
