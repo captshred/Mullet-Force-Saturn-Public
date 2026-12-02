@@ -12,7 +12,8 @@ PALETTE = (
     '#376719', '#5da516', '#80cf1c', '#a7ed2d', '#d4ff59', # health
     '#a14a1b', '#ec8d2c', '#ffbb49', '#ffe28d', '#fff5ce', # torch and gold
     '#7a3c29', '#ff7430',
-    '#ffc1ea', '#f052aa', '#ac286e', '#ff6276', '#bd284a', '#ecff65', '#a2d924',                                   # low/locked torch
+    '#ffc1ea', '#f052aa', '#7bde08', '#ff6276', '#bd284a', '#ecff65', '#a2d924',
+    '#c01828',  # Ricky RK00 rose ink; Trevor's CP00 mohawk uses index 0x3a.                                   # low/locked torch
 )
 INK, SHADOW, SILVER, LIGHT, WHITE = range(0x20, 0x25)
 RUST, ORANGE, TANGERINE, SUN = range(0x25, 0x29)
@@ -190,22 +191,25 @@ def main():
         'Y': ('##.##','##.##','.###.','..##.','..##.','..##.','..##.'),
         'G': ('.####','##...','##...','##.##','##.##','##.##','.####'),
     })
-    def combat_glyph(letter, neon=False):
+    def combat_glyph(letter, colors):
         canvas = Image.new('L', (8, 8))
-        colors = (0x3d,) * 3 + (0x3e,) * 4 if neon else (0x38,) * 2 + (0x39,) * 5
         lettering(canvas, letter, 1, 0, combat_font, 8, colors)
         return intern(canvas.tobytes())
-    labels = [[combat_glyph(c) for c in name] + [160] * (6-len(name))
-              for name in ('TREVOR', 'RICKY', 'BRUCE')]
+    labels = [[combat_glyph(c, colors) for c in name] + [160] * (6-len(name))
+              for name, colors in (
+                  ('TREVOR', (0x3a,) * 7),
+                  ('RICKY', (0x3f,) * 7),
+                  ('BRUCE', (0x38,) * 2 + (0x39,) * 5),
+              )]
     arrow = Image.new('L', (16, 8))
     for y, length in enumerate((2, 5, 9, 13, 13, 9, 5, 2)):
         for x in range(length):
             arrow.putpixel((x+1, y), INK if x == length-1 or y in (0, 7)
                            else 0x3d if y < 4 else 0x3e)
-    go = [combat_glyph(c, True) for c in 'GO'] + [160] + [intern(tile(arrow, i, 0)) for i in range(2)]
+    go = [combat_glyph(c, (0x3d,) * 3 + (0x3e,) * 4) for c in 'GO'] + [160] + [intern(tile(arrow, i, 0)) for i in range(2)]
 
     strips = []
-    for top, middle, bottom in ((0x38,0x39,0x3a),(0x38,0x3b,0x3c)):
+    for top, middle, bottom in ((TANGERINE, LOCK_LIGHT, RUST), (0x38,0x3b,0x3c)):
         for width in (0, 8):
             rail_tile = Image.new('L', (8, 8))
             for y, color in enumerate((SILVER, INK, top, middle, middle, bottom, INK, SHADOW)):
@@ -219,6 +223,12 @@ def main():
             for x in range(8):
                 rail_tile.putpixel((x,y), SILVER if y==0 or x==side else SHADOW if y==7 else INK)
         caps.append(intern(rail_tile.tobytes()))
+    # Regular rails cap the 80px meter with one pixel on each side.
+    for edge in (7, 0):
+        cap = Image.new('L', (8, 8))
+        for y in range(8):
+            cap.putpixel((edge, y), SILVER if y < 7 else SHADOW)
+        caps.append(intern(cap.tobytes()))
     assert len(tiles) <= 128, len(tiles)
 
     # A rail is three reusable tile families indexed by its local fill.
@@ -259,7 +269,7 @@ def main():
             ('target_labels[3][6]', labels),
             ('go_tiles[5]', go),
             ('target_rails[4]', strips),
-            ('target_caps[2]', caps),
+            ('target_caps[4]', caps),
         ):
             out.write(f'static const uint8_t {declaration} = {{\n')
             for item in data:

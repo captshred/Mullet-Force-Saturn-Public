@@ -13,6 +13,15 @@ static uint16_t cell(unsigned x, unsigned y)
     return map[y * MF_HUD_MAP_STRIDE + x];
 }
 
+static unsigned pixel_index(unsigned x, unsigned y)
+{
+    unsigned name=cell(x/8,y/8);
+    if(name<512)return 0;
+    unsigned offset=(name-512)*32+(y%8)*8+x%8;
+    unsigned word=patterns[1+offset/2];
+    return offset&1 ? word&255 : word>>8;
+}
+
 static int owned(unsigned x, unsigned y)
 {
     if(y==5)return x>=33 && x<38;
@@ -55,12 +64,12 @@ static void check_layout(void)
         hash = (hash ^ lo) * 16777619u;
     }
     assert(hash == 0x6468038u); /* Native RGB555 tile indices after upload. */
-    for(unsigned i=89*32+1;i<=109*32;++i) {
+    for(unsigned i=89*32+1;i<=115*32;++i) {
         unsigned hi=patterns[i]>>8, lo=patterns[i]&255;
         assert(hi==0 || (hi>=MF_HUD_PALETTE_FIRST && hi<MF_HUD_PALETTE_END));
         assert(lo==0 || (lo>=MF_HUD_PALETTE_FIRST && lo<MF_HUD_PALETTE_END));
     }
-    for (unsigned i = 109 * 32 + 1; i < VRAM_WORDS + 2; ++i) assert(patterns[i] == SENTINEL);
+    for (unsigned i = 115 * 32 + 1; i < VRAM_WORDS + 2; ++i) assert(patterns[i] == SENTINEL);
     for (unsigned i = 0; i < 256; ++i)
         assert((cram[i] != SENTINEL) == (i >= MF_HUD_PALETTE_FIRST && i < MF_HUD_PALETTE_END));
 }
@@ -175,6 +184,19 @@ int main(int argc, char **argv)
     view.target_hp[0]=3; view.target_hp[1]=6;
     assert(render(&view) && cell(2,6)>=512 && cell(26,6)>=512);
     assert(render(&view)==0);
+    assert(cram[0x3a]==0x876f && cram[0x3f]==0x9478 && cram[0x37]==0x99df);
+    assert(pixel_index(17,48)==0x3a && pixel_index(209,48)==0x3f);
+    assert(pixel_index(24,59)==0x37 && pixel_index(216,59)==0x37);
+    for(unsigned hp=0;hp<=6;++hp) {
+        view.target_hp[0]=hp;
+        render(&view);
+        assert(pixel_index(22,59)==0 && pixel_index(23,59)==0x22);
+        assert(pixel_index(104,59)==0x22 && pixel_index(105,59)==0);
+        assert(pixel_index(103,59)==(hp==6?0x37:0x29));
+        assert(pixel_index(24,59)==(hp?0x37:0x29));
+    }
+    view.target[0]=2;
+    assert(render(&view)>0 && pixel_index(17,48)==0x3f && pixel_index(24,59)==0x37);
     uint16_t player_cell=cell(2,1);
     view.chuck_active=0;
     assert(render(&view) && cell(26,6)==' '*2);

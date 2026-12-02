@@ -134,10 +134,11 @@ static void combat_bar(uint8_t *cells,unsigned x,unsigned width,unsigned kind,un
     unsigned fill=(hp*(width-2)+max-1)/max;
     memcpy(cells+5+x+(kind==2?10:0),target_labels[kind],6);
     uint8_t *rail=cells+41+x;
-    rail[0]=target_caps[0];
+    const uint8_t *caps=target_caps+(kind==2?0:2);
+    rail[0]=caps[0];
     for(unsigned col=1;col<width-1;++col)
         rail[col]=target_rails[(kind==2?2:0)+(col<=fill)];
-    rail[width-1]=target_caps[1];
+    rail[width-1]=caps[1];
 }
 
 void mf_hud_prepare(mf_hud_cache *cache, const mf_hud_view *view)
