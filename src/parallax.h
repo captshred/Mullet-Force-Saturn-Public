@@ -1,5 +1,12 @@
 #ifndef MF_PARALLAX_H
 #define MF_PARALLAX_H
+/* Low work RAM, shared with the Noah run cache's overlap check.
+   The source-slot table sits immediately below the largest tile expansion. */
+#define MF_WORLD_PACK_LIMIT 0x00300000u
+#define MF_WORLD_RAW_BYTES (MF_INTERSECTION_BLOCKS*512u)
+#define MF_WORLD_PACK_ADDRESS (MF_WORLD_PACK_LIMIT-MF_WORLD_RAW_BYTES)
+#define MF_WORLD_SLOT_ADDRESS (MF_WORLD_PACK_ADDRESS-MF_INTERSECTION_TILES*2u)
+
 /* Optional gallery-only demonstration. No simulation or CD access while moving. */
 void mf_parallax_game_draw(int camera);
 int mf_parallax_load(void);

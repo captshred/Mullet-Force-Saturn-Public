@@ -5,6 +5,7 @@
 #include <string.h>
 #include "noah_run_data.h"
 #include "intersection_data.h"
+#include "parallax.h"
 
 /* One cache per actor, populated before gameplay. Each VDP1 pair holds the
    current pose and a spare upload target. The IDs and dimensions never move. */
@@ -12,8 +13,8 @@
    DMA through high work RAM so the existing SGL DMA source rules apply. */
 #define MF_NOAH_CACHE_ADDRESS 0x00240000u
 #define MF_NOAH_CACHE_BYTES (4u * (MF_NOAH_BUCK_BYTES + MF_NOAH_CHUCK_BYTES))
-#if MF_NOAH_CACHE_ADDRESS + MF_NOAH_CACHE_BYTES > 0x00300000u - MF_INTERSECTION_BLOCKS * 512u
-#error Noah RUN cache overlaps the panorama
+#if MF_NOAH_CACHE_ADDRESS + MF_NOAH_CACHE_BYTES > MF_WORLD_SLOT_ADDRESS
+#error Noah RUN cache overlaps the panorama source-slot table
 #endif
 static unsigned int noah_dma[MF_NOAH_FRAME_MAX / 4];
 static int noah_ids[2][2][MF_NOAH_PARTS];

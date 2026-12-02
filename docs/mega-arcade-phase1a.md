@@ -100,3 +100,48 @@ Physical Saturn checks remain for blackout duration, GFS read and decode time
 across disc drives and ODEs, palette and HUD integration, stress frame pacing,
 and the sound of the entrance and loop seam. The largest transient load is the
 background expansion plus initial VDP2 upload, both during blackout.
+
+## High-work-RAM build correction
+
+The pinned `dev-toolkit-phase1a` native links give the following section
+sizes in bytes. The hardware build failed because the approved baseline
+had only 1,212 bytes below the strict `0x060c0000` endpoint.
+
+| Link section | Approved `the-one` | Phase 1A before fix | Phase 1A after fix |
+| --- | ---: | ---: | ---: |
+| `.text` and `.text.startup` | 185,088 | 191,168 | 191,168 |
+| `.data` | 28,480 | 28,496 | 28,496 |
+| `.rodata` and `.rodata.str1.4` | 26,912 | 28,336 | 28,336 |
+| `.bss` | 456,836 | 457,396 | 436,852 |
+| `__bend` | `0x060bfb44` | `0x060c1ae4` | `0x060bcaa4` |
+
+The original 8,096-byte increase came from 6,080 bytes of linked code,
+1,424 bytes of read-only data, 16 bytes of initialized data, 560 bytes of
+BSS, and 16 bytes of alignment before BSS. The main new read-only
+allocations are the 1,172-byte arcade Huffman tree and two 56-byte
+panorama descriptors. New named writable allocations are the 510-byte
+saved exterior palette, four 4-byte transition or music state fields,
+and the 4-byte active panorama pointer. The per-game arcade byte fits
+in existing structure padding. The Jo heap stays at 393,216 bytes.
+
+The correction places the existing 20,530-byte CPU-only source-to-slot table
+in low work RAM and keeps its initialization in the existing cache reset.
+The linker recovers 20,544 bytes, including alignment padding,
+leaving **13,660 bytes below** the unchanged validation boundary.
+
+Low-work-RAM ranges below are half-open. The compile-time bounds keep
+the Noah cache and the largest background expansion clear of the table.
+The existing 65,540-byte CD staging buffer remains in the high-work-RAM
+heap for DMA, and the source-to-slot table is only read and written by
+the CPU.
+
+| Allocation | Range |
+| --- | --- |
+| Noah run cache | `0x00240000–0x00254500` |
+| Source-to-slot table | `0x0025a7ce–0x0025f800` |
+| Exterior tile expansion | `0x0025f800–0x00300000` |
+| Arcade tile expansion | `0x002d5c00–0x00300000` |
+
+The two tile expansions alternate in the shared arena. The fixed high
+work RAM heap ends at `0x060bb414`, below the boundary, and the SDK vertex
+arena still starts at `0x060e5784`.

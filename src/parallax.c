@@ -53,13 +53,10 @@ static unsigned char *world_heap;
 static unsigned char *world_packed;
 /* The approved CD pack expands in place at stage load, descending by
    block. The range lies inside cartridge-independent Saturn low work RAM. */
-#define MF_WORLD_PACK_LIMIT 0x00300000u
-#define MF_WORLD_RAW_BYTES (MF_INTERSECTION_BLOCKS*512u)
-#define MF_WORLD_PACK_ADDRESS (MF_WORLD_PACK_LIMIT-MF_WORLD_RAW_BYTES)
 #if MF_MEGA_ARCADE && (MF_ARCADE_TILES > MF_INTERSECTION_TILES || MF_ARCADE_TILES < MF_INTERSECTION_CACHE_TILES)
 #error "Arcade tiles must fit the shared source index and cache tables"
 #endif
-#if MF_WORLD_PACK_ADDRESS < 0x00200000u || MF_INTERSECTION_PACK_BYTES > MF_WORLD_RAW_BYTES
+#if MF_WORLD_SLOT_ADDRESS < 0x00200000u || (MF_WORLD_SLOT_ADDRESS & 1u) || MF_INTERSECTION_PACK_BYTES > MF_WORLD_RAW_BYTES
 #error "Background tiles exceed low work RAM"
 #endif
 static unsigned char *world_offsets;
@@ -185,7 +182,12 @@ static int world_expand(void)
    previous rectangle that could still be scanned out until the next callback. */
 typedef struct { int left, right, top, bottom; } world_rect;
 static world_rect world_ring, world_previous, world_ahead;
+#ifdef __sh__
+/* CPU-only table. world_cache_reset initializes it after each pack load. */
+#define world_slot ((short *)MF_WORLD_SLOT_ADDRESS)
+#else
 static short world_slot[MF_INTERSECTION_TILES];
+#endif
 static unsigned short world_source[MF_INTERSECTION_CACHE_TILES];
 static unsigned world_victim, world_ahead_cursor;
 static int world_last_camera,world_scroll_dir;
