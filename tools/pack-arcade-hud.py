@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""Author and deduplicate the Phase 5B NBG0 artwork in native Saturn pixels."""
+from pathlib import Path
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[1]
+PALETTE = (
+    '#141420', '#5b6477', '#99a2b6', '#cbd1dd', '#eef4ff',  # ink and silver
+    '#ae3b1a', '#ed6a2d', '#ff9640', '#ffd077',              # Chuck
+    '#353542', '#474755', '#22232e',                        # rail/empty
+    '#376719', '#5da516', '#80cf1c', '#a7ed2d', '#d4ff59', # health
+    '#a14a1b', '#ec8d2c', '#ffbb49', '#ffe28d', '#fff5ce', # torch and gold
+    '#7a3c29', '#ff7430',                                   # low/locked torch
+)
+INK, SHADOW, SILVER, LIGHT, WHITE = range(0x20, 0x25)
+RUST, ORANGE, TANGERINE, SUN = range(0x25, 0x29)
+TROUGH, RECESS, DEEP = range(0x29, 0x2C)
+GREEN = range(0x2C, 0x31)
+AMBER = range(0x31, 0x36)
+LOCK_SHADOW, LOCK_LIGHT = range(0x36, 0x38)
+
+# Hand-drawn stencil family, with custom diagonals and proportional widths.
+CAPS = {
+    'B': ['####.', '##.##', '##.##', '####.', '##.##', '##.##', '##.##', '####.'],
+    'U': ['##.##', '##.##', '##.##', '##.##', '##.##', '##.##', '##.##', '.###.'],
+    'C': ['.####', '##...', '##...', '##...', '##...', '##...', '##...', '.####'],
+    'K': ['##.##', '##.##', '####.', '###..', '####.', '##.##', '##.##', '##.##'],
+    'H': ['##.##', '##.##', '##.##', '#####', '#####', '##.##', '##.##', '##.##'],
+}
+FONT = {
+    '0': ['.###.', '##.##', '##.##', '##.##', '##.##', '##.##', '.###.'],
+    '1': ['.##..', '###..', '.##..', '.##..', '.##..', '.##..', '####.'],
+    '2': ['.###.', '##.##', '...##', '..##.', '.##..', '##...', '#####'],
+    '3': ['####.', '...##', '...##', '.###.', '...##', '...##', '####.'],
+    '4': ['##.##', '##.##', '##.##', '.####', '...##', '...##', '...##'],
+    '5': ['#####', '##...', '##...', '####.', '...##', '##.##', '.###.'],
+    '6': ['.###.', '##...', '##...', '####.', '##.##', '##.##', '.###.'],
+    '7': ['#####', '...##', '...##', '..##.', '..##.', '.##..', '.##..'],
+    '8': ['.###.', '##.##', '##.##', '.###.', '##.##', '##.##', '.###.'],
+    '9': ['.###.', '##.##', '##.##', '.####', '...##', '...##', '.###.'],
+    '/': ['....#', '...#.', '...#.', '..#..', '.#...', '.#...', '#....'],
+    'K': ['##.##', '##.##', '####.', '###..', '####.', '##.##', '##.##'],
+    'O': ['.###.', '##.##', '##.##', '##.##', '##.##', '##.##', '.###.'],
+    's': ['.....', '.####', '##...', '.###.', '...##', '####.', '.....'],
+}
+
+TINY = {
+    'C': ('011', '100', '100', '100', '011'),
+    'E': ('111', '100', '110', '100', '111'),
+    'H': ('101', '101', '111', '101', '101'),
+    'O': ('010', '101', '101', '101', '010'),
+    'R': ('110', '101', '110', '101', '101'),
+    'S': ('011', '100', '010', '001', '110'),
+    'T': ('111', '010', '010', '010', '010'),
+}
+
+
+def small_gold(canvas, text, x, y):
+    for letter in text:
+        for row, bits in enumerate(TINY[letter]):
+            for col, bit in enumerate(bits):
+                if bit == '1':
+                    canvas.putpixel((x + col + 1, y + row + 1), INK)
+                    canvas.putpixel((x + col, y + row), AMBER[3] if row < 2 else AMBER[2])
+        x += 4
+
+
+def lettering(canvas, label, x, y, alphabet, pitch, colors):
+    points = []
+    for letter in label:
+        shape = alphabet[letter]
+        for row, line in enumerate(shape):
+            for col, pixel in enumerate(line):
+                if pixel == '#':
+                    slant = (len(shape) - 1 - row) // 3
+                    points.append((x + col + slant, y + row, row))
+        x += pitch
+    for x, y, _ in points:
+        for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1), (1, 1)):
+            if 0 <= x + dx < canvas.width and 0 <= y + dy < canvas.height:
+                canvas.putpixel((x + dx, y + dy), INK)
+    for x, y, row in points:
+        canvas.putpixel((x, y), colors[row])
+
+
+def player(index, health_fill=0, torch_fill=0, low=False):
+    canvas = Image.new('L', (96, 32))
+    name = 'CHUCK' if index else 'BUCK'
+    ramp = ((SUN, TANGERINE, TANGERINE, TANGERINE, ORANGE, ORANGE, ORANGE, RUST) if index
+            else (WHITE, WHITE, WHITE, LIGHT, LIGHT, LIGHT, SILVER, LIGHT))
+    lettering(canvas, name, 59 if index else 2, 1, CAPS, 7, ramp)
+    for y in range(12, 24):
+        for x in range(96):
+            if y == 12 or x == 0:
+                color = SILVER
+            elif y == 23 or x == 95:
+                color = SHADOW
+            elif y == 13 or x == 1:
+                color = LIGHT
+            elif y == 22 or x == 94:
+                color = INK
+            elif y >= 16 and x - 2 < health_fill:
+                color = (GREEN[4], GREEN[3], GREEN[2], GREEN[2], GREEN[1], GREEN[0])[y - 16]
+            else:
+                color = RECESS if y < 19 else TROUGH
+            canvas.putpixel((x, y), color)
+    for i in range(6):
+        for y, color in enumerate((AMBER[4], AMBER[3], AMBER[2], AMBER[2], AMBER[1], AMBER[0])
+                                  if i < torch_fill and not low else
+                                  (SUN, LOCK_LIGHT, LOCK_LIGHT, ORANGE, RUST, LOCK_SHADOW)
+                                  if i < torch_fill else
+                                  (RECESS, TROUGH, TROUGH, DEEP, DEEP, LOCK_SHADOW if low else INK), 25):
+            for x in range(32 + i * 10, 40 + i * 10):
+                canvas.putpixel((x, y), color)
+    small_gold(canvas, 'TORCH', 2, 26)
+    return canvas
+
+
+def tile(canvas, col, row):
+    return canvas.crop((col * 8, row * 8, col * 8 + 8, row * 8 + 8)).tobytes()
+
+
+def rgb555(hex_color):
+    r, g, b = bytes.fromhex(hex_color[1:])
+    return 0x8000 | (b >> 3) << 10 | (g >> 3) << 5 | (r >> 3)
+
+
+def pack(raw):
+    """Groups of eight literals or (distance, length) matches in a 256-byte window."""
+    result = bytearray()
+    offset = 0
+    while offset < len(raw):
+        control = len(result)
+        result.append(0)
+        for bit in range(8):
+            if offset == len(raw):
+                break
+            for length in range(min(18, len(raw) - offset), 2, -1):
+                match = raw.rfind(raw[offset:offset + length],
+                                  max(0, offset - 256), offset + length - 1)
+                if match >= 0:
+                    result[control] |= 1 << bit
+                    result.extend((offset - match - 1, length))
+                    offset += length
+                    break
+            else:
+                result.append(raw[offset])
+                offset += 1
+    return result
+
+
+def main():
+    tiles = {}
+    def intern(pixels):
+        if not any(pixels):
+            return 128 + ord(" ")  # Stock space
+        return tiles.setdefault(pixels, len(tiles))
+
+    names = [[[intern(tile(canvas, x, y)) for x in range(12)] for y in range(2)]
+             for canvas in (player(0), player(1))]
+    rail = [[intern(tile(canvas, x, 2)) for x in range(12)]
+            for canvas in (player(0, fill) for fill in range(0, 93, 4))]
+    torch = [[[intern(tile(canvas, x, 3)) for x in range(12)]
+              for canvas in (player(0, 0, fill, low) for fill in range(7))]
+             for low in range(2)]
+    def glyph(letter, gold):
+        canvas = Image.new('L', (8, 8))
+        lettering(canvas, letter, 1, 0, FONT, 8,
+                  (AMBER[4], AMBER[3], AMBER[3], AMBER[3], AMBER[2], AMBER[2], AMBER[2])
+                  if gold else (WHITE, WHITE, WHITE, WHITE, LIGHT, WHITE, WHITE))
+        return intern(canvas.tobytes())
+    score = [glyph(letter, False) for letter in '0123456789']
+    gold = [glyph(letter, True) for letter in '0123456789/OKs']
+    score_label = Image.new('L', (32, 8))
+    small_gold(score_label, 'SCORE', 6, 2)
+    score_title = [intern(tile(score_label, x, 0)) for x in range(4)]
+    assert len(tiles) <= 108, len(tiles)
+
+    def emit(values):
+        if isinstance(values, int):
+            return str(values)
+        return '{' + ', '.join(map(emit, values)) + '}'
+
+    with (ROOT / 'src/arcade_hud_tiles.h').open('w') as out:
+        out.write('/* Generated by tools/pack-arcade-hud.py from native pixel artwork. */\n')
+        out.write(f'enum {{ HUD_TILE_COUNT = {len(tiles)} }};\n')
+        out.write('static const uint8_t packed_patterns[] = {\n')
+        packed = pack(b''.join(tiles))
+        for i in range(0, len(packed), 16):
+            out.write('    ' + ', '.join(f'0x{byte:02x}' for byte in packed[i:i+16]) + ',\n')
+        out.write('};\nstatic const uint16_t palette[] = {\n    ')
+        out.write(', '.join(f'0x{rgb555(c):04x}' for c in PALETTE))
+        out.write('\n};\n')
+        for declaration, data in (
+            ('name_and_frame[2][2][12]', names),
+            ('rail_lower[24][12]', rail),
+            ('torch_row[2][7][12]', torch),
+            ('score_digits[10]', score),
+            ('score_title[4]', score_title),
+            ('gold_glyphs[]', gold),
+        ):
+            out.write(f'static const uint8_t {declaration} = {{\n')
+            for item in data:
+                out.write(f'    {emit(item)},\n')
+            out.write('};\n')
+    print(f'{len(tiles)} indexed tiles / {len(tiles)*64} bytes')
+
+
+if __name__ == '__main__':
+    main()

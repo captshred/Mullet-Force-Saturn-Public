@@ -128,6 +128,12 @@ HQ_DELTA.update(REVEAL_DOCS + name for name in (
     "12-downhill-transition-before-after-4x.png",
     "README.md",
 ))
+# Phase 5B changes only the NBG0 player HUD and its review fixtures.
+HQ_DELTA.update({
+    "src/arcade_hud.c", "src/arcade_hud.h", "src/arcade_hud_tiles.h",
+    "tools/pack-arcade-hud.py", "tests/arcade_hud_test.c",
+    "docs/arcade-hud-native.png", "docs/arcade-hud-4x.png",
+})
 PHASE_DELTA |= HQ_DELTA
 
 

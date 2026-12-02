@@ -38,7 +38,57 @@ static volatile int stage2_owned;
 #endif
 
 static mf_game game;
-static int overlay=-1;
+static int overlay=-1, diagnostics_visible;
+
+#if MF_LEVEL1_PROGRESSION && MF_VDP2_STREET
+#include "arcade_hud.h"
+static mf_hud_cache arcade_hud;
+static volatile uint16_t *volatile arcade_hud_map;
+
+#ifdef __sh__
+static void hud_initialize(void)
+{
+    /* Pinned SGL 3.02j copies this register shadow to VDP2 at VBlank.
+       Check the active Level 1 setup before touching B1 or CRAM. */
+    const volatile uint16_t *sgl_vdp2 = (const volatile uint16_t *)0x060ffcc0u;
+    void *map = slLocate(0, 0);
+    void *stride_probe = slLocate(1, 1);
+    if (!mf_hud_layout_matches(sgl_vdp2, (uintptr_t)map, (uintptr_t)stride_probe))
+        return; /* The stock HUD remains usable if the layout does not match. */
+    slTVOff();
+    mf_hud_upload((volatile uint16_t *)MF_HUD_PATTERN_BASE, (volatile uint16_t *)JO_VDP2_CRAM);
+    slTVOn();
+    arcade_hud_map = (volatile uint16_t *)map;
+}
+#endif
+
+static void hud_draw(void)
+{
+    mf_hud_view state;
+    for (unsigned p = 0; p < MF_PLAYERS; ++p)
+        state.player[p] = mf_hud_player_view(game.players[p].health, MF_PLAYER_MAX_HEALTH, &game.fuel[p]);
+    state.chuck_active = game.players[1].active;
+    state.score = game.score;
+    if (game.stage == MF_STAGE_LEVEL1 && !game.bruce.active) {
+        state.kos = game.encounter_kos;
+        state.quota = mf_encounter_quota(&game);
+    } else {
+        state.kos = game.stage_kills;
+        state.quota = 0;
+    }
+    mf_hud_prepare(&arcade_hud, &state);
+}
+
+static void clear_text(void)
+{
+    /* Cancel any pending write before Jo or another mode takes the text map. */
+    mf_hud_invalidate(&arcade_hud);
+    jo_clear_screen();
+    diagnostics_visible = 0;
+}
+#else
+#define clear_text() jo_clear_screen()
+#endif
 
 #if MF_DEV_MODE
 enum {
@@ -123,7 +173,7 @@ static void dev_pause_input(unsigned buttons)
     else if (dev_cursor == DEV_REFILL) mf_dev_refill_health(&game);
     else if (dev_cursor == DEV_FREE_CAMERA) {
         dev_camera = game.camera;
-        jo_clear_screen();
+        clear_text();
         overlay = -1;
     }
     else {
@@ -142,7 +192,7 @@ static void dev_camera_input(unsigned held, unsigned pressed)
     int direction = !!(held & MF_RIGHT) - !!(held & MF_LEFT);
     if (pressed & (MF_B | MF_START)) {
         dev_camera = -1;
-        jo_clear_screen();
+        clear_text();
         return;
     }
     dev_camera += direction * ((held & MF_A) ? 8 : 2);
@@ -194,6 +244,9 @@ static void draw_asset_diagnostics(void)
     mf_street_diagnostic_draw(7);
     jo_printf(1,17,"MUSIC READY%d",mf_music_ready());
     jo_printf(1,19,"VDP2 %d  GALLERY %d",MF_VDP2_STREET,MF_SPRITE_GALLERY);
+#if MF_LEVEL1_PROGRESSION && MF_VDP2_STREET
+    if (!asset_error) jo_print(1,20,arcade_hud_map ? "HUD NBG0 READY" : "HUD STOCK FALLBACK");
+#endif
     jo_printf(1,21,"SHA 1/2 %.20s",MF_BUILD_COMMIT);
     jo_printf(1,22,"SHA 2/2 %.20s",sizeof(MF_BUILD_COMMIT)>20?MF_BUILD_COMMIT+20:"");
     jo_printf(1,23,"SRC %.12s",MF_BUILD_SOURCE);
@@ -229,6 +282,9 @@ static void clock_tick(void)
 {
     ++vblanks;
     mf_perf_vblank();
+#if MF_LEVEL1_PROGRESSION && MF_VDP2_STREET && defined(__sh__)
+    if (arcade_hud_map && (JO_VDP2_TVSTAT & 8u)) mf_hud_commit(&arcade_hud, arcade_hud_map);
+#endif
 #if MF_CITY_NEON
     #if MF_LEVEL2_WINGSUIT
     if(!stage2_owned)
@@ -631,7 +687,7 @@ static int victory_display(void)
             jo_set_screen_color_filter_a(JO_ALL_SCROLL_SCREEN,offset,offset,offset);
             if(interior)jo_disable_screen_color_filter(JO_NBG0_SCREEN);
         }else jo_disable_all_screen_color_filter();
-        if(interior || previous==MF_VICTORY_FADE_TICKS+1)jo_clear_screen();
+        if(interior || previous==MF_VICTORY_FADE_TICKS+1)clear_text();
         previous=display;
     }
     if(interior)jo_print(7,14,"MEGA ARCADE  COMING SOON");
@@ -848,19 +904,25 @@ static void draw_game(void)
         return;
     }
 #endif
-    health_bar(16,25,80,game.players[0].health,MF_PLAYER_MAX_HEALTH);
-#if MF_LEVEL1_PROGRESSION
-    fuel_gauge(16,&game.fuel[0]);
+#if MF_LEVEL1_PROGRESSION && MF_VDP2_STREET
+    if (arcade_hud_map) hud_draw();
+    else
 #endif
-    jo_print(2,1,"BUCK");jo_printf(14,1,"%06d",game.score);
-    jo_printf(2,2,"HP %03d",game.players[0].health);
-    if(game.players[1].active) {
-        jo_print(27,1,"CHUCK       ");jo_printf(27,2,"HP %03d",game.players[1].health);
-        health_bar(216,25,88,game.players[1].health,MF_PLAYER_MAX_HEALTH);
+    {
+        health_bar(16,25,80,game.players[0].health,MF_PLAYER_MAX_HEALTH);
 #if MF_LEVEL1_PROGRESSION
-        fuel_gauge(216,&game.fuel[1]);
+        fuel_gauge(16,&game.fuel[0]);
 #endif
-    }else{jo_print(24,1,"P2 PRESS START");jo_print(27,2,"        ");}
+        jo_print(2,1,"BUCK");jo_printf(14,1,"%06d",game.score);
+        jo_printf(2,2,"HP %03d",game.players[0].health);
+        if(game.players[1].active) {
+            jo_print(27,1,"CHUCK       ");jo_printf(27,2,"HP %03d",game.players[1].health);
+            health_bar(216,25,88,game.players[1].health,MF_PLAYER_MAX_HEALTH);
+#if MF_LEVEL1_PROGRESSION
+            fuel_gauge(216,&game.fuel[1]);
+#endif
+        }else{jo_print(24,1,"P2 PRESS START");jo_print(27,2,"        ");}
+    }
     jo_clear_screen_line(5);
     for(j=0;j<MF_ENEMIES;j++) {
         mf_enemy *e=&game.enemies[j];
@@ -877,10 +939,18 @@ static void draw_game(void)
 #if MF_LEVEL1_STAGE_CLEAR
 #if MF_LEVEL1_WORLD_FLOW
 #if MF_LEVEL1_PROGRESSION
-    if(game.stage==MF_STAGE_LEVEL1 && !game.bruce.active)
-        jo_printf(14,3,"KO %02d/%02d  ",game.encounter_kos,mf_encounter_quota(&game));
-    else jo_printf(14,3,"KOs %04d  ",game.stage_kills);
-    jo_print(34,3,mf_encounter_go(&game) && !(game.ticks & 16)?"GO >":"    ");
+#if MF_VDP2_STREET
+    if (!arcade_hud_map)
+#endif
+    {
+        if(game.stage==MF_STAGE_LEVEL1 && !game.bruce.active)
+            jo_printf(14,3,"KO %02d/%02d  ",game.encounter_kos,mf_encounter_quota(&game));
+        else jo_printf(14,3,"KOs %04d  ",game.stage_kills);
+    }
+#if MF_VDP2_STREET
+    if (!arcade_hud_map)
+#endif
+        jo_print(34,3,mf_encounter_go(&game) && !(game.ticks & 16)?"GO >":"    ");
 #else
     jo_printf(14,3,"KOs %04d",game.stage_kills);
 #endif
@@ -926,6 +996,7 @@ static void draw_game(void)
     jo_print(2,28,"D-PAD MOVE A HIT B JUMP HOLD A1S TORCH");
     jo_print(2,29,"FWD FWD+A BAT  C DIAGNOSTICS");
     if(game.debug) {
+        diagnostics_visible = 1;
         for(j=0;j<2;j++) {
             mf_input *in=&sampled_input[j];
             jo_printf(1,8+j*2,"P%d S%02d ID%02x T%d OK%d RAW%04x",j+1,in->sdk_slot,in->device_id,in->type,in->connected,in->raw);
@@ -940,13 +1011,19 @@ static void draw_game(void)
         jo_printf(1,17,"HIGH DETAIL MOVEMENT B%02d C%02d",mf_player_animation_pose(&game,0),mf_player_animation_pose(&game,1));
         jo_printf(1,18,"VDP1 %u/458488",mf_animation_texture_bytes());
 #endif
-    }else {
+    }else if (diagnostics_visible) {
+        diagnostics_visible = 0;
         for(i=8;i<=16;i++)jo_clear_screen_line(i);
 #if MF_PLAYABLE_ANIMATION
         jo_clear_screen_line(17);jo_clear_screen_line(18);
 #endif
     }
 
+#if MF_LEVEL1_PROGRESSION && MF_VDP2_STREET
+    /* Keep the stock GO indicator and timing. Its old cells are under Chuck's rail. */
+    if (arcade_hud_map)
+        jo_print(34,8,mf_encounter_go(&game) && !(game.ticks & 16)?"GO >":"    ");
+#endif
     MF_PERF_END(MF_PERF_RENDER,render_start);
 #if MF_DEV_MODE
     dev_draw_menu();
@@ -1049,7 +1126,7 @@ static void update(void)
 #if MF_SPRITE_GALLERY
     if(mf_gallery_active() && ((pending[0]|pending[1])&MF_C)) {
         asset_diagnostic_view=!asset_diagnostic_view;
-        pending[0]&=~MF_C;pending[1]&=~MF_C;jo_clear_screen();
+        pending[0]&=~MF_C;pending[1]&=~MF_C;clear_text();
     }
     if(asset_diagnostic_view) {
         pending[0]=pending[1]=0;last_vblank=now;draw_asset_diagnostics();return;
@@ -1067,10 +1144,10 @@ static void update(void)
 #if MF_SWAGGER_WALK || MF_ORIGINAL_THREE_WALK
             if(!mf_animation_active())jo_print(2,23,MF_RUN_BAT?"RESIDENT WALK / RUN REVIEW":"LOADING SIX-FRAME REVIEW BANK");
 #endif
-            if(!mf_animation_toggle()){asset_failure(710,"REVIEW BANK",0);return;}jo_clear_screen();
+            if(!mf_animation_toggle()){asset_failure(710,"REVIEW BANK",0);return;}clear_text();
         }
         if(mf_animation_active()) {
-            if(gallery_pressed&MF_START){mf_animation_leave();jo_clear_screen();}
+            if(gallery_pressed&MF_START){mf_animation_leave();clear_text();}
             else {
                 mf_animation_update(sampled_input[0].held|sampled_input[1].held,gallery_pressed,now-last_vblank);last_vblank=now;
                 mf_animation_draw(street,street_palette.id);return;
@@ -1080,7 +1157,7 @@ static void update(void)
 #if MF_PARALLAX_DEMO
         if(gallery_pressed&MF_B) {
             if(mf_parallax_active())mf_parallax_leave();else mf_parallax_enter();
-            jo_clear_screen();
+            clear_text();
         }
         if((gallery_pressed&MF_START) && mf_parallax_active())mf_parallax_leave();
         mf_parallax_update(sampled_input[0].held|sampled_input[1].held,now-last_vblank);
@@ -1103,7 +1180,7 @@ static void update(void)
 #endif
             return;
         }
-        jo_clear_screen();overlay=-1;
+        clear_text();overlay=-1;
         draw_game();return;
     }
 #endif
@@ -1207,6 +1284,10 @@ static void update(void)
 #if MF_DEV_MODE
             dev_draw_menu();
 #endif
+#if MF_LEVEL1_PROGRESSION && MF_VDP2_STREET
+            mf_hud_invalidate(&arcade_hud); /* Level 2 clears and takes over the map. */
+            arcade_hud_map = JO_NULL;
+#endif
             stage2_owned=1;pending[0]=pending[1]=0;
             mf_ws_runtime_begin(game.players[1].active,&street_palette,now);return;
         }
@@ -1260,7 +1341,10 @@ void jo_main(void)
     jo_core_add_vblank_callback(poll_reset_chord);
     jo_print(10,12,"LOADING NEON DISTRICT");
     load_assets();
-    jo_clear_screen();
+#if MF_LEVEL1_PROGRESSION && MF_VDP2_STREET && defined(__sh__)
+    if (!asset_error) hud_initialize();
+#endif
+    clear_text();
     mf_game_init(&game);
 #if MF_PERFORMANCE_AUDIT
     mf_perf_init();
