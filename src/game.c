@@ -640,12 +640,12 @@ static void rat_defeat(mf_game *g,mf_rat_bird *bird,int actor)
 /* A separate deterministic pattern keeps the street spawn RNG unchanged. */
 static unsigned rat_variation(const mf_game *g,int slot)
 {
-    unsigned seed=(unsigned)g->ticks+(unsigned)g->camera*31u+slot*101u;
+    unsigned seed=(unsigned)g->ticks+(unsigned)g->flock.first_launch_x*31u+slot*101u;
     return (seed*1664525u+1013904223u)>>16;
 }
 
 static void rat_enter(mf_rat_bird *bird,int position,int slot,int target,
-                      int second_wave,unsigned variation)
+                      int second_wave,unsigned variation,int launch_x)
 {
     /* These offsets overlap the standing punch and bat reach, with the
        lower two bands also passing the flamethrower's muzzle. */
@@ -655,7 +655,8 @@ static void rat_enter(mf_rat_bird *bird,int position,int slot,int target,
     int index=second_wave?position+1:position;
     *bird=(mf_rat_bird){.state=MF_RAT_ENTRY,.vx=-MF_RAT_DIVE_SPEED,
         .hover_ticks=MF_RAT_HOVER_TICKS+variation%(MF_RAT_HOVER_JITTER+1),
-        .stage_x=stage_x[index]+(int)(variation%5)-2,
+        .stage_x=launch_x+stage_x[index]+(int)(variation%5)-2,
+        .launch_x=launch_x,
         .stage_y=stage_y[index]+(int)(variation%5)-2,
         .position=position,.target=target,
         .low_height=lows[slot]+(int)(variation%5)-2,
@@ -667,17 +668,19 @@ static void rat_windup(mf_game *g,mf_rat_bird *bird)
     static const int lane_offsets[MF_RAT_FIRST_WAVE]={-12,0,12};
     const mf_player *target=&g->players[bird->target];
     if(!living(target))target=&g->players[1-bird->target];
-    int x=mf_rat_screen_x(bird,g->camera,MF_SCALE);
+    int x=bird->stage_x;
     int y=bird->stage_y;
     if(bird->state==MF_RAT_ENTRY) {
+        int entry_x=bird->launch_x+342+bird->position*9;
+        x=entry_x+(x-entry_x)*bird->age/MF_RAT_ENTRY_TICKS;
         int source=-6-bird->position*8;
         y=source+(y-source)*bird->age/MF_RAT_ENTRY_TICKS;
     } else {
         int bob=bird->age%12;
         y+=(bob<6?bob:12-bob)/2;
     }
-    bird->x=(x+g->camera)*MF_SCALE;
-    /* Camera-relative poses live entirely above the horizontal Last Call street. */
+    bird->x=x*MF_SCALE;
+    /* Entry and hover are above the horizontal Last Call street. */
     bird->lane=clamp(target->y/MF_SCALE+lane_offsets[bird->position],
                      MF_ROAD_BACK,MF_ROAD_FRONT);
     bird->height=bird->lane-y;
@@ -742,8 +745,9 @@ static void rat_step(mf_game *g,mf_rat_bird *bird)
             break;
         }
     }
-    int x=bird->x/MF_SCALE-g->camera;
-    if(age>low_end && (x<=-MF_RAT_FLIGHT_HALF_WIDTH || age>=MF_RAT_TIMEOUT))
+    /* Exit at the wave's original left edge, even if the camera has moved. */
+    if(age>low_end && (bird->x/MF_SCALE<=bird->launch_x-MF_RAT_FLIGHT_HALF_WIDTH ||
+                       age>=MF_RAT_TIMEOUT))
         bird->state=MF_RAT_ABSENT;
 }
 
@@ -783,13 +787,14 @@ static void rat_flock_step(mf_game *g)
     int count=second?MF_RAT_SECOND_WAVE:MF_RAT_FIRST_WAVE;
     if(occupied_enemy_slots(g)+count>MF_ENEMIES)return;
 
+    if(!second)flock->first_launch_x=g->camera;
     for(int i=0,spawned=0;i<MF_RAT_CAPACITY && spawned<count;i++) {
         if(flock->birds[i].state!=MF_RAT_ABSENT)continue;
         unsigned variation=rat_variation(g,spawned);
         int target=(spawned+second)&1;
         if(!living(&g->players[target]))target=lead==second_player;
         int slot=second?(spawned==0?0:2):spawned;
-        rat_enter(&flock->birds[i],spawned,slot,target,second,variation);
+        rat_enter(&flock->birds[i],spawned,slot,target,second,variation,g->camera);
         rat_windup(g,&flock->birds[i]);
         ++spawned;
     }

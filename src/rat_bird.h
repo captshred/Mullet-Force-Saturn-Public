@@ -29,22 +29,19 @@ typedef struct {
     int x, lane, height, vx;
     unsigned char state, age, hover_ticks, aim_tick, hit;
     unsigned char start_height, low_height, exit_height;
-    unsigned short stage_x;
+    unsigned short stage_x; /* World pixels. */
     unsigned char stage_y, position, target;
+    unsigned short launch_x; /* World X of the wave's initial left edge. */
 } mf_rat_bird;
 typedef struct {
     mf_rat_bird birds[MF_RAT_CAPACITY];
     unsigned char triggered, sent, delay, kos;
     unsigned char waiting_second;
+    unsigned short first_launch_x;
 } mf_rat_flock;
 
 static inline int mf_rat_screen_x(const mf_rat_bird *bird,int camera,int scale)
 {
-    if(bird->state==MF_RAT_ENTRY) {
-        int source=342+bird->position*9;
-        return source+(bird->stage_x-source)*bird->age/MF_RAT_ENTRY_TICKS;
-    }
-    if(bird->state==MF_RAT_STAGE)return bird->stage_x;
     return bird->x/scale-camera;
 }
 

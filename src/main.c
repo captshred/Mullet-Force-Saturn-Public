@@ -755,7 +755,7 @@ static void draw_game(void)
     for(int i=0;i<MF_RAT_CAPACITY;i++) {
         const mf_rat_bird *bird=&game.flock.birds[i];
         if(bird->state==MF_RAT_ABSENT)continue;
-        int x=mf_rat_screen_x(bird,camera,MF_SCALE),wx=x+camera;
+        int x=mf_rat_screen_x(bird,camera,MF_SCALE),wx=bird->x/MF_SCALE;
         if(x<=-MF_RAT_FLIGHT_HALF_WIDTH || x>=320+MF_RAT_FLIGHT_HALF_WIDTH)continue;
         int ground=mf_world_screen_y(wx,bird->lane,camera);
         mf_rat_bird_draw(bird,x,ground,depth_key(ground,0));
