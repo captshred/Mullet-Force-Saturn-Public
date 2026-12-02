@@ -12,7 +12,7 @@ PALETTE = (
     '#376719', '#5da516', '#80cf1c', '#a7ed2d', '#d4ff59', # health
     '#a14a1b', '#ec8d2c', '#ffbb49', '#ffe28d', '#fff5ce', # torch and gold
     '#7a3c29', '#ff7430',
-    '#ffc1ea', '#f052aa', '#7bde08', '#ff6276', '#bd284a', '#ecff65', '#a2d924',
+    '#ffc1ea', '#0084ff', '#7bde08', '#ff6276', '#bd284a', '#ecff65', '#a2d924',
     '#c01828',  # Ricky RK00 rose ink; Trevor's CP00 mohawk uses index 0x3a.                                   # low/locked torch
 )
 INK, SHADOW, SILVER, LIGHT, WHITE = range(0x20, 0x25)
@@ -199,7 +199,7 @@ def main():
               for name, colors in (
                   ('TREVOR', (0x3a,) * 7),
                   ('RICKY', (0x3f,) * 7),
-                  ('BRUCE', (0x38,) * 2 + (0x39,) * 5),
+                  ('BRUCE', (0x39,) * 7),
               )]
     arrow = Image.new('L', (16, 8))
     for y, length in enumerate((2, 5, 9, 13, 13, 9, 5, 2)):
@@ -217,13 +217,7 @@ def main():
                     rail_tile.putpixel((x,y), color if width or y not in range(2,6) else TROUGH)
             strips.append(intern(rail_tile.tobytes()))
     caps = []
-    for side in (0, 7):
-        rail_tile = Image.new('L', (8, 8))
-        for y in range(8):
-            for x in range(8):
-                rail_tile.putpixel((x,y), SILVER if y==0 or x==side else SHADOW if y==7 else INK)
-        caps.append(intern(rail_tile.tobytes()))
-    # Regular rails cap the 80px meter with one pixel on each side.
+    # Both rail widths cap the meter with one pixel on each side.
     for edge in (7, 0):
         cap = Image.new('L', (8, 8))
         for y in range(8):
@@ -269,7 +263,7 @@ def main():
             ('target_labels[3][6]', labels),
             ('go_tiles[5]', go),
             ('target_rails[4]', strips),
-            ('target_caps[4]', caps),
+            ('target_caps[2]', caps),
         ):
             out.write(f'static const uint8_t {declaration} = {{\n')
             for item in data:

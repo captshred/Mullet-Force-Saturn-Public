@@ -24,7 +24,7 @@ static unsigned pixel_index(unsigned x, unsigned y)
 
 static int owned(unsigned x, unsigned y)
 {
-    if(y==5)return x>=33 && x<38;
+    if(y==5)return (x>=33 && x<38) || (x>=17 && x<22);
     if(y==6 || y==7)return x>=2 && x<38;
     if (y < 1 || y > 4) return 0;
     return (x >= 2 && x < 14) || (x >= 26 && x < 38) ||
@@ -64,12 +64,12 @@ static void check_layout(void)
         hash = (hash ^ lo) * 16777619u;
     }
     assert(hash == 0x6468038u); /* Native RGB555 tile indices after upload. */
-    for(unsigned i=89*32+1;i<=115*32;++i) {
+    for(unsigned i=89*32+1;i<=113*32;++i) {
         unsigned hi=patterns[i]>>8, lo=patterns[i]&255;
         assert(hi==0 || (hi>=MF_HUD_PALETTE_FIRST && hi<MF_HUD_PALETTE_END));
         assert(lo==0 || (lo>=MF_HUD_PALETTE_FIRST && lo<MF_HUD_PALETTE_END));
     }
-    for (unsigned i = 115 * 32 + 1; i < VRAM_WORDS + 2; ++i) assert(patterns[i] == SENTINEL);
+    for (unsigned i = 113 * 32 + 1; i < VRAM_WORDS + 2; ++i) assert(patterns[i] == SENTINEL);
     for (unsigned i = 0; i < 256; ++i)
         assert((cram[i] != SENTINEL) == (i >= MF_HUD_PALETTE_FIRST && i < MF_HUD_PALETTE_END));
 }
@@ -201,10 +201,27 @@ int main(int argc, char **argv)
     view.chuck_active=0;
     assert(render(&view) && cell(26,6)==' '*2);
     view.chuck_active=1; view.boss_hp=42;
-    assert(render(&view) && cell(2,6)==' '*2 && cell(17,6)>=512 && cell(7,7)>=512);
+    assert(render(&view) && cell(2,6)==' '*2 && cell(17,5)>=512 && cell(7,7)>=512);
     assert(cell(2,1)==player_cell);
+    assert(cram[0x39]==0xfe00);
+    for(unsigned col=17;col<22;++col) {
+        assert(cell(col,6)==' '*2);
+        for(unsigned row=0;row<7;++row) {
+            unsigned ink=0;
+            for(unsigned x=0;x<8;++x)ink|=pixel_index(col*8+x,40+row)==0x39;
+            assert(ink);
+        }
+    }
+    for(unsigned hp=1;hp<=75;++hp) {
+        view.boss_hp=hp;
+        render(&view);
+        assert(pixel_index(62,59)==0 && pixel_index(63,59)==0x22);
+        assert(pixel_index(256,59)==0x22 && pixel_index(257,59)==0);
+        assert(pixel_index(64,59)==0x3b);
+        assert(pixel_index(255,59)==(hp>=72?0x3b:0x29));
+    }
     view.boss_hp=0; view.target[0]=view.target[1]=0; view.go=1;
-    assert(render(&view) && cell(33,5)>=512 && cell(17,6)==' '*2);
+    assert(render(&view) && cell(33,5)>=512 && cell(17,5)==' '*2);
     view.go=0;
     assert(render(&view)==4 && cell(33,5)==' '*2);
 

@@ -132,13 +132,11 @@ static void center(mf_hud_cache *cache, unsigned row, const uint8_t *text, unsig
 static void combat_bar(uint8_t *cells,unsigned x,unsigned width,unsigned kind,unsigned hp,unsigned max)
 {
     unsigned fill=(hp*(width-2)+max-1)/max;
-    memcpy(cells+5+x+(kind==2?10:0),target_labels[kind],6);
     uint8_t *rail=cells+41+x;
-    const uint8_t *caps=target_caps+(kind==2?0:2);
-    rail[0]=caps[0];
+    rail[0]=target_caps[0];
     for(unsigned col=1;col<width-1;++col)
         rail[col]=target_rails[(kind==2?2:0)+(col<=fill)];
-    rail[width-1]=caps[1];
+    rail[width-1]=target_caps[1];
 }
 
 void mf_hud_prepare(mf_hud_cache *cache, const mf_hud_view *view)
@@ -186,11 +184,15 @@ void mf_hud_prepare(mf_hud_cache *cache, const mf_hud_view *view)
     memset(cache->combat_next,STOCK_SPACE,sizeof(cache->combat_next));
     if(view->go)memcpy(cache->combat_next,go_tiles,sizeof(go_tiles));
     if(view->boss_hp) {
+        memcpy(cache->combat_next+77,target_labels[2],5);
         combat_bar(cache->combat_next,5,26,2,view->boss_hp,75);
     } else {
         for(unsigned p=0;p<2;++p)
-            if(view->target[p] && (!p || view->chuck_active))
-                combat_bar(cache->combat_next,p*24,12,view->target[p]-1,view->target_hp[p],6);
+            if(view->target[p] && (!p || view->chuck_active)) {
+                unsigned kind=view->target[p]-1;
+                memcpy(cache->combat_next+5+p*24,target_labels[kind],6);
+                combat_bar(cache->combat_next,p*24,12,kind,view->target_hp[p],6);
+            }
     }
     cache->last = *view;
     cache->prepared = 1;
@@ -226,7 +228,8 @@ unsigned mf_hud_commit(mf_hud_cache *cache, volatile uint16_t *map)
         uint8_t tile=cache->combat_next[i];
         if(!cache->valid || cache->combat_shadow[i]!=tile) {
             unsigned offset=i<5 ? 5*MF_HUD_MAP_STRIDE+33+i :
-                (i<41 ? 6*MF_HUD_MAP_STRIDE+2+i-5 : 7*MF_HUD_MAP_STRIDE+2+i-41);
+                (i<41 ? 6*MF_HUD_MAP_STRIDE+2+i-5 :
+                 i<77 ? 7*MF_HUD_MAP_STRIDE+2+i-41 : 5*MF_HUD_MAP_STRIDE+17+i-77);
             map[offset]=pattern_name(tile);
             cache->combat_shadow[i]=tile;
             ++writes;
