@@ -6,16 +6,17 @@
 
 enum {
     MF_HUD_PATTERN_BASE = 0x25e64000u,
-    MF_HUD_PATTERN_END = 0x25e65b00u,
+    MF_HUD_PATTERN_END = 0x25e66000u,
     MF_HUD_CHARACTER_END = 0x25e68000u,
     MF_HUD_MAP_BASE = 0x25e76000u,
     MF_HUD_PALETTE_FIRST = 0x20,
-    MF_HUD_PALETTE_END = 0x38,
+    MF_HUD_PALETTE_END = 0x3f,
     MF_HUD_MAP_STRIDE = 64,
     MF_HUD_ROWS = 4,
     MF_HUD_PLAYER_COLS = 12,
     MF_HUD_CENTER_COLS = 10,
     MF_HUD_COLS = 2 * MF_HUD_PLAYER_COLS + MF_HUD_CENTER_COLS,
+    MF_HUD_COMBAT_CELLS = 5 + 2 * 36,
     MF_HUD_OWNED_CELLS = MF_HUD_ROWS * MF_HUD_COLS - MF_HUD_CENTER_COLS
 };
 
@@ -25,12 +26,14 @@ typedef struct {
 
 typedef struct {
     mf_hud_player player[2];
+    unsigned target[2], target_hp[2], boss_hp, go;
     unsigned chuck_active, score, kos, quota; /* Quota zero uses the cumulative KO display. */
 } mf_hud_view;
 
 typedef struct {
     uint8_t next[MF_HUD_ROWS][MF_HUD_COLS];
     uint8_t shadow[MF_HUD_ROWS][MF_HUD_COLS];
+    uint8_t combat_next[MF_HUD_COMBAT_CELLS], combat_shadow[MF_HUD_COMBAT_CELLS];
     mf_hud_view last;
     unsigned valid;
     volatile unsigned pending;

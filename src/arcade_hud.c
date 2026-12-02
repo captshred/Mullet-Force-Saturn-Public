@@ -58,8 +58,14 @@ void mf_hud_upload(volatile uint16_t *character_vram, volatile uint16_t *cram)
             unsigned distance = 0, count = 1;
             uint8_t literal = 0;
             if (control & mask) {
-                distance = *src++ + 1;
-                count = *src++;
+                unsigned match = *src++;
+                if(match & 128u) {
+                    distance=((match>>3)&15u)+1;
+                    count=(match&7u)+3;
+                } else {
+                    count=match;
+                    distance=*src++ + 1;
+                }
             } else {
                 literal = *src++;
             }
@@ -88,9 +94,16 @@ static void player_cells(mf_hud_cache *cache, const mf_hud_player *player, unsig
     for (unsigned col = 0; col < MF_HUD_PLAYER_COLS; ++col) {
         cache->next[0][offset + col] = name_and_frame[index][0][col];
         cache->next[1][offset + col] = name_and_frame[index][1][col];
-        cache->next[2][offset + col] = rail_lower[player->rail][col];
         cache->next[3][offset + col] = torch_row[player->low][player->fuel][col];
     }
+    uint8_t *rail=cache->next[2]+offset;
+    int fill=player->rail;
+    rail[0]=rail_left[fill<2?fill:2];
+    for(int col=1;col<11;++col) {
+        int local=fill-2*col+1;
+        rail[col]=rail_body[local<0?0:local>3?3:local];
+    }
+    rail[11]=rail_right[fill>21?fill-21:0];
 }
 
 static unsigned digits(uint8_t *out, unsigned value, unsigned minimum, const uint8_t *tiles)
@@ -114,6 +127,17 @@ static void center(mf_hud_cache *cache, unsigned row, const uint8_t *text, unsig
     unsigned offset = MF_HUD_PLAYER_COLS + (MF_HUD_CENTER_COLS - count) / 2;
     for (unsigned i = 0; i < count; ++i)
         cache->next[row][offset + i] = text[i];
+}
+
+static void combat_bar(uint8_t *cells,unsigned x,unsigned width,unsigned kind,unsigned hp,unsigned max)
+{
+    unsigned fill=(hp*(width-2)+max-1)/max;
+    memcpy(cells+5+x+(kind==2?10:0),target_labels[kind],6);
+    uint8_t *rail=cells+41+x;
+    rail[0]=target_caps[0];
+    for(unsigned col=1;col<width-1;++col)
+        rail[col]=target_rails[(kind==2?2:0)+(col<=fill)];
+    rail[width-1]=target_caps[1];
 }
 
 void mf_hud_prepare(mf_hud_cache *cache, const mf_hud_view *view)
@@ -158,6 +182,15 @@ void mf_hud_prepare(mf_hud_cache *cache, const mf_hud_view *view)
         width = 4 + digits(text + 4, view->kos > 999999u ? 999999u : view->kos, 4, gold_glyphs);
     }
     center(cache, 2, text, width);
+    memset(cache->combat_next,STOCK_SPACE,sizeof(cache->combat_next));
+    if(view->go)memcpy(cache->combat_next,go_tiles,sizeof(go_tiles));
+    if(view->boss_hp) {
+        combat_bar(cache->combat_next,5,26,2,view->boss_hp,75);
+    } else {
+        for(unsigned p=0;p<2;++p)
+            if(view->target[p] && (!p || view->chuck_active))
+                combat_bar(cache->combat_next,p*24,12,view->target[p]-1,view->target_hp[p],6);
+    }
     cache->last = *view;
     cache->prepared = 1;
     /* Publish only after the complete cell array is ready for the VBlank IRQ. */
@@ -186,6 +219,16 @@ unsigned mf_hud_commit(mf_hud_cache *cache, volatile uint16_t *map)
                 cache->shadow[row][col] = tile;
                 ++writes;
             }
+        }
+    }
+    for(unsigned i=0;i<MF_HUD_COMBAT_CELLS;++i) {
+        uint8_t tile=cache->combat_next[i];
+        if(!cache->valid || cache->combat_shadow[i]!=tile) {
+            unsigned offset=i<5 ? 5*MF_HUD_MAP_STRIDE+33+i :
+                (i<41 ? 6*MF_HUD_MAP_STRIDE+2+i-5 : 7*MF_HUD_MAP_STRIDE+2+i-41);
+            map[offset]=pattern_name(tile);
+            cache->combat_shadow[i]=tile;
+            ++writes;
         }
     }
     cache->valid = 1;

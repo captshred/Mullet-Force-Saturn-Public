@@ -70,7 +70,7 @@ static void hud_initialize(void)
 
 static void hud_draw(void)
 {
-    mf_hud_view state;
+    mf_hud_view state = {0};
     for (unsigned p = 0; p < MF_PLAYERS; ++p)
         state.player[p] = mf_hud_player_view(game.players[p].health, MF_PLAYER_MAX_HEALTH, &game.fuel[p]);
     state.chuck_active = game.players[1].active;
@@ -81,6 +81,22 @@ static void hud_draw(void)
     } else {
         state.kos = game.stage_kills;
         state.quota = 0;
+    }
+    if(game.started && !game.paused && game.stage==MF_STAGE_LEVEL1 &&
+       game.victory_state==MF_VICTORY_INACTIVE) {
+#if MF_BRUCE_RUNTIME
+        if(game.bruce.active && game.bruce.health>0 &&
+           mf_enemy_bank_current()==&mf_bruce_bank_spec)
+            state.boss_hp=game.bruce.health;
+#endif
+        if(!game.bruce.active)
+            for(int p=0;p<MF_PLAYERS;++p) {
+                int slot=mf_hud_enemy_slot(&game,p);
+                if(slot<0)continue;
+                state.target[p]=game.enemy_class[slot]==MF_ENEMY_RICKY?2:1;
+                state.target_hp[p]=game.enemies[slot].hp;
+            }
+        state.go=mf_encounter_go(&game) && !(game.ticks & 16);
     }
     mf_hud_prepare(&arcade_hud, &state);
 }
@@ -705,7 +721,10 @@ static int victory_display(void)
 static void draw_game(void)
 {
     MF_PERF_BEGIN(render_start);
-    int i,j,x,y,depth,mode,engaged;
+    int i,j,x,y,depth,mode;
+#if !(MF_LEVEL1_PROGRESSION && MF_VDP2_STREET)
+    int engaged;
+#endif
     int camera = game.camera;
 #if MF_LEVEL1_PROGRESSION
     if(victory_display()) {
@@ -930,6 +949,7 @@ static void draw_game(void)
 #endif
         }else{jo_print(24,1,"P2 PRESS START");jo_print(27,2,"        ");}
     }
+#if !(MF_LEVEL1_PROGRESSION && MF_VDP2_STREET)
     jo_clear_screen_line(5);
     for(j=0;j<MF_ENEMIES;j++) {
         mf_enemy *e=&game.enemies[j];
@@ -943,6 +963,7 @@ static void draw_game(void)
             if(e->state==MF_ENEMY_WINDUP)jo_print(10+j*spacing,5,"!");
         }
     }
+#endif
 #if MF_LEVEL1_STAGE_CLEAR
 #if MF_LEVEL1_WORLD_FLOW
 #if MF_LEVEL1_PROGRESSION
@@ -1032,11 +1053,6 @@ static void draw_game(void)
 #endif
     }
 
-#if MF_LEVEL1_PROGRESSION && MF_VDP2_STREET
-    /* Keep the stock GO indicator and timing. Its old cells are under Chuck's rail. */
-    if (arcade_hud_map)
-        jo_print(34,8,mf_encounter_go(&game) && !(game.ticks & 16)?"GO >":"    ");
-#endif
     MF_PERF_END(MF_PERF_RENDER,render_start);
 #if MF_DEV_MODE
     dev_draw_menu();

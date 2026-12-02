@@ -132,6 +132,7 @@ HQ_DELTA.update(REVEAL_DOCS + name for name in (
 HQ_DELTA.update({
     "src/arcade_hud.c", "src/arcade_hud.h", "src/arcade_hud_tiles.h",
     "tools/pack-arcade-hud.py", "tests/arcade_hud_test.c",
+    "docs/arcade-hud-targets.png", "docs/arcade-hud-bruce.png", "docs/arcade-hud-go.png",
     "docs/arcade-hud-native.png", "docs/arcade-hud-4x.png",
 })
 PHASE_DELTA |= HQ_DELTA

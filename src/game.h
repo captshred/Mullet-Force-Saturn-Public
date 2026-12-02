@@ -161,6 +161,8 @@ typedef struct {
     mf_flame_fuel fuel[MF_PLAYERS];
     mf_juice_can juice_cans[MF_JUICE_CANS];
     mf_heavy_knockback heavy[MF_PLAYERS];
+    unsigned hud_contact_tick[MF_PLAYERS];
+    unsigned char hud_target[MF_PLAYERS]; /* Slot plus one. Cleared before slot reuse. */
 #if MF_RAT_BIRDS
     mf_rat_flock flock;
 #endif
@@ -169,6 +171,7 @@ typedef struct {
 #if MF_LEVEL1_PROGRESSION
 int mf_encounter_quota(const mf_game *g);
 int mf_encounter_go(const mf_game *g);
+int mf_hud_enemy_slot(const mf_game *g, int player);
 int mf_encounter_garage_cleared(const mf_game *g);
 int mf_encounter_config_valid(void);
 #endif

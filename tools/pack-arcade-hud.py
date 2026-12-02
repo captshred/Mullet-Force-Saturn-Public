@@ -11,7 +11,8 @@ PALETTE = (
     '#353542', '#474755', '#22232e',                        # rail/empty
     '#376719', '#5da516', '#80cf1c', '#a7ed2d', '#d4ff59', # health
     '#a14a1b', '#ec8d2c', '#ffbb49', '#ffe28d', '#fff5ce', # torch and gold
-    '#7a3c29', '#ff7430',                                   # low/locked torch
+    '#7a3c29', '#ff7430',
+    '#ffc1ea', '#f052aa', '#ac286e', '#ff6276', '#bd284a', '#ecff65', '#a2d924',                                   # low/locked torch
 )
 INK, SHADOW, SILVER, LIGHT, WHITE = range(0x20, 0x25)
 RUST, ORANGE, TANGERINE, SUN = range(0x25, 0x29)
@@ -126,7 +127,7 @@ def rgb555(hex_color):
 
 
 def pack(raw):
-    """Groups of eight literals or (distance, length) matches in a 256-byte window."""
+    """Groups of eight literals or short/long matches in a 256-byte window."""
     result = bytearray()
     offset = 0
     while offset < len(raw):
@@ -140,7 +141,11 @@ def pack(raw):
                                   max(0, offset - 256), offset + length - 1)
                 if match >= 0:
                     result[control] |= 1 << bit
-                    result.extend((offset - match - 1, length))
+                    distance = offset - match - 1
+                    if distance < 16 and length <= 10:
+                        result.append(0x80 | distance << 3 | (length - 3))
+                    else:
+                        result.extend((length, distance))
                     offset += length
                     break
             else:
@@ -174,7 +179,58 @@ def main():
     score_label = Image.new('L', (32, 8))
     small_gold(score_label, 'SCORE', 6, 2)
     score_title = [intern(tile(score_label, x, 0)) for x in range(4)]
-    assert len(tiles) <= 108, len(tiles)
+    # Append Phase 5C patterns so the approved player palette and tile IDs stay fixed.
+    combat_font = dict(FONT, **{key: rows[:7] for key, rows in CAPS.items()})
+    combat_font.update({
+        'T': ('#####','#####','..##.','..##.','..##.','..##.','..##.'),
+        'R': ('####.','##.##','##.##','####.','###..','##.##','##.##'),
+        'E': ('#####','##...','##...','####.','##...','##...','#####'),
+        'V': ('##.##','##.##','##.##','##.##','##.##','.###.','..#..'),
+        'I': ('#####','..##.','..##.','..##.','..##.','..##.','#####'),
+        'Y': ('##.##','##.##','.###.','..##.','..##.','..##.','..##.'),
+        'G': ('.####','##...','##...','##.##','##.##','##.##','.####'),
+    })
+    def combat_glyph(letter, neon=False):
+        canvas = Image.new('L', (8, 8))
+        colors = (0x3d,) * 3 + (0x3e,) * 4 if neon else (0x38,) * 2 + (0x39,) * 5
+        lettering(canvas, letter, 1, 0, combat_font, 8, colors)
+        return intern(canvas.tobytes())
+    labels = [[combat_glyph(c) for c in name] + [160] * (6-len(name))
+              for name in ('TREVOR', 'RICKY', 'BRUCE')]
+    arrow = Image.new('L', (16, 8))
+    for y, length in enumerate((2, 5, 9, 13, 13, 9, 5, 2)):
+        for x in range(length):
+            arrow.putpixel((x+1, y), INK if x == length-1 or y in (0, 7)
+                           else 0x3d if y < 4 else 0x3e)
+    go = [combat_glyph(c, True) for c in 'GO'] + [160] + [intern(tile(arrow, i, 0)) for i in range(2)]
+
+    strips = []
+    for top, middle, bottom in ((0x38,0x39,0x3a),(0x38,0x3b,0x3c)):
+        for width in (0, 8):
+            rail_tile = Image.new('L', (8, 8))
+            for y, color in enumerate((SILVER, INK, top, middle, middle, bottom, INK, SHADOW)):
+                for x in range(8):
+                    rail_tile.putpixel((x,y), color if width or y not in range(2,6) else TROUGH)
+            strips.append(intern(rail_tile.tobytes()))
+    caps = []
+    for side in (0, 7):
+        rail_tile = Image.new('L', (8, 8))
+        for y in range(8):
+            for x in range(8):
+                rail_tile.putpixel((x,y), SILVER if y==0 or x==side else SHADOW if y==7 else INK)
+        caps.append(intern(rail_tile.tobytes()))
+    assert len(tiles) <= 128, len(tiles)
+
+    # A rail is three reusable tile families indexed by its local fill.
+    # Verify this compact representation against every formerly expanded row.
+    rail_parts = [[rail[step][0] for step in (0,1,2)],
+                  [rail[step][1] for step in (0,2,3,4)],
+                  [rail[step][11] for step in (0,22,23)]]
+    for step, row in enumerate(rail):
+        expected = [rail_parts[0][min(step,2)]]
+        expected += [rail_parts[1][min(max(step-2*col+1,0),3)] for col in range(1,11)]
+        expected.append(rail_parts[2][max(step-21,0)])
+        assert expected == row
 
     def emit(values):
         if isinstance(values, int):
@@ -193,11 +249,17 @@ def main():
         out.write('\n};\n')
         for declaration, data in (
             ('name_and_frame[2][2][12]', names),
-            ('rail_lower[24][12]', rail),
+            ('rail_left[3]', rail_parts[0]),
+            ('rail_body[4]', rail_parts[1]),
+            ('rail_right[3]', rail_parts[2]),
             ('torch_row[2][7][12]', torch),
             ('score_digits[10]', score),
             ('score_title[4]', score_title),
             ('gold_glyphs[]', gold),
+            ('target_labels[3][6]', labels),
+            ('go_tiles[5]', go),
+            ('target_rails[4]', strips),
+            ('target_caps[2]', caps),
         ):
             out.write(f'static const uint8_t {declaration} = {{\n')
             for item in data:

@@ -15,6 +15,8 @@ static uint16_t cell(unsigned x, unsigned y)
 
 static int owned(unsigned x, unsigned y)
 {
+    if(y==5)return x>=33 && x<38;
+    if(y==6 || y==7)return x>=2 && x<38;
     if (y < 1 || y > 4) return 0;
     return (x >= 2 && x < 14) || (x >= 26 && x < 38) ||
            (y != 4 && x >= 15 && x < 25);
@@ -53,7 +55,12 @@ static void check_layout(void)
         hash = (hash ^ lo) * 16777619u;
     }
     assert(hash == 0x6468038u); /* Native RGB555 tile indices after upload. */
-    for (unsigned i = 89 * 32 + 1; i < VRAM_WORDS + 2; ++i) assert(patterns[i] == SENTINEL);
+    for(unsigned i=89*32+1;i<=109*32;++i) {
+        unsigned hi=patterns[i]>>8, lo=patterns[i]&255;
+        assert(hi==0 || (hi>=MF_HUD_PALETTE_FIRST && hi<MF_HUD_PALETTE_END));
+        assert(lo==0 || (lo>=MF_HUD_PALETTE_FIRST && lo<MF_HUD_PALETTE_END));
+    }
+    for (unsigned i = 109 * 32 + 1; i < VRAM_WORDS + 2; ++i) assert(patterns[i] == SENTINEL);
     for (unsigned i = 0; i < 256; ++i)
         assert((cram[i] != SENTINEL) == (i >= MF_HUD_PALETTE_FIRST && i < MF_HUD_PALETTE_END));
 }
@@ -117,7 +124,7 @@ int main(int argc, char **argv)
         .quota = 6
     };
     unsigned first = render(&view);
-    assert(first == MF_HUD_OWNED_CELLS);
+    assert(first == MF_HUD_OWNED_CELLS + MF_HUD_COMBAT_CELLS);
     assert(render(&view) == 0);
     assert(!cache.pending);
     assert(cell(36, 1) == 'P' * 2 && cell(37, 1) == '2' * 2);
@@ -162,18 +169,43 @@ int main(int argc, char **argv)
     map[2 * MF_HUD_MAP_STRIDE + 2] = 'L' * 2;
     assert(mf_hud_commit(&cache, map) == 0 && cell(2, 2) == 'L' * 2);
     unsigned restored = render(&view);
-    assert(restored == MF_HUD_OWNED_CELLS && render(&view) == 0);
+    assert(restored == MF_HUD_OWNED_CELLS + MF_HUD_COMBAT_CELLS && render(&view) == 0);
+
+    view.target[0]=1; view.target[1]=2;
+    view.target_hp[0]=3; view.target_hp[1]=6;
+    assert(render(&view) && cell(2,6)>=512 && cell(26,6)>=512);
+    assert(render(&view)==0);
+    uint16_t player_cell=cell(2,1);
+    view.chuck_active=0;
+    assert(render(&view) && cell(26,6)==' '*2);
+    view.chuck_active=1; view.boss_hp=42;
+    assert(render(&view) && cell(2,6)==' '*2 && cell(17,6)>=512 && cell(7,7)>=512);
+    assert(cell(2,1)==player_cell);
+    view.boss_hp=0; view.target[0]=view.target[1]=0; view.go=1;
+    assert(render(&view) && cell(33,5)>=512 && cell(17,6)==' '*2);
+    view.go=0;
+    assert(render(&view)==4 && cell(33,5)==' '*2);
 
     printf("PASS NBG0 ranges, RGB555/index upload, HP/fuel, score/KO, ownership and handoff\n"
            "Map writes: initial %u, unchanged 0, one score digit %u, join %u, "
            "P1 empty HP/fuel %u, restore %u\n",
            first, one_digit, joined, damage_and_fuel, restored);
-    if (argc == 2) {
+    if (argc >= 2) {
         mf_flame_fuel partial = {.amount = MF_FUEL_CAPACITY * 4 / 6};
         view.player[0] = mf_hud_player_view(81, 100, &partial);
         view.player[1] = mf_hud_player_view(63, 100, &full);
         view.kos = 4; view.quota = 6;
+        view.target[0]=1; view.target_hp[0]=4;
+        view.target[1]=2; view.target_hp[1]=3;
         preview(argv[1], &view);
+        if(argc>=3) {
+            view.boss_hp=58;
+            preview(argv[2], &view);
+        }
+        if(argc>=4) {
+            view.boss_hp=0; view.target[0]=view.target[1]=0; view.go=1;
+            preview(argv[3], &view);
+        }
     }
     return 0;
 }

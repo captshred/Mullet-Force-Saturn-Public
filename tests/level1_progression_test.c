@@ -615,8 +615,46 @@ static void check_drop_in_quotas(void)
     }
 }
 
+static void check_hud_targets(void)
+{
+    mf_game g;
+    mf_game_init(&g);
+    recover_player(&g,1,1);
+    for(int i=0;i<MF_ENEMIES;++i) {
+        g.enemies[i]=(mf_enemy){.hp=MF_ENEMY_MAX_HP,.state=MF_ENEMY_WALK};
+        g.enemy_class[i]=i==1?MF_ENEMY_RICKY:MF_ENEMY_CORPORATE_PUNK;
+    }
+    assert(mf_hud_enemy_slot(&g,0)==-1 && mf_hud_enemy_slot(&g,1)==-1);
+    fire_damage(&g,&g.enemies[0],1,0);
+    fire_damage(&g,&g.enemies[1],1,1);
+    assert(mf_hud_enemy_slot(&g,0)==0 && mf_hud_enemy_slot(&g,1)==1);
+    fire_damage(&g,&g.enemies[1],1,0);
+    assert(mf_hud_enemy_slot(&g,0)==1 && mf_hud_enemy_slot(&g,1)==1);
+    fire_damage(&g,&g.enemies[2],1,0);
+    assert(mf_hud_enemy_slot(&g,0)==2 && mf_hud_enemy_slot(&g,1)==1);
+    g.ticks=179;
+    assert(mf_hud_enemy_slot(&g,0)==2);
+    g.ticks=180;
+    assert(mf_hud_enemy_slot(&g,0)==-1);
+    fire_damage(&g,&g.enemies[2],1,0);
+    g.enemies[2].state=MF_ENEMY_ABSENT;
+    assert(mf_hud_enemy_slot(&g,0)==-1);
+    enemy_spawn(&g,2,1);
+    assert(mf_hud_enemy_slot(&g,0)==-1 && g.hud_target[0]==0);
+    hud_contact(&g,1,0);
+    g.enemies[0].hp=0;
+    assert(mf_hud_enemy_slot(&g,1)==-1);
+    hud_contact(&g,1,1);
+    recover_player(&g,1,0);
+    assert(mf_hud_enemy_slot(&g,1)==-1);
+    mf_section_init(&g,MF_SECTION_OPENING);
+    assert(!g.hud_target[0] && !g.hud_target[1]);
+    puts("PASS HUD target contact, independence, same enemy, expiry, despawn, reuse, defeat and reset");
+}
+
 int main(void)
 {
+    check_hud_targets();
     assert(mf_encounter_config_valid());
     assert(MF_ENCOUNTER_COUNT==4);
     complete_street(0);

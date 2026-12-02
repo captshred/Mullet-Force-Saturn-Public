@@ -261,8 +261,30 @@ static int enemy_engaged(const mf_game *g,int index,int target)
         (g->enemies[i].state==MF_ENEMY_WINDUP || g->enemies[i].state==MF_ENEMY_ACTIVE))return 1;
     return 0;
 }
+#if MF_LEVEL1_PROGRESSION
+static void hud_contact(mf_game *g,int player,int slot)
+{
+    if(g->enemy_class[slot]!=MF_ENEMY_CORPORATE_PUNK && g->enemy_class[slot]!=MF_ENEMY_RICKY)return;
+    g->hud_target[player]=slot+1;
+    g->hud_contact_tick[player]=(unsigned)g->ticks;
+}
+
+int mf_hud_enemy_slot(const mf_game *g,int player)
+{
+    int slot=g->hud_target[player]-1;
+    if(!living(&g->players[player]) || (unsigned)slot>=MF_ENEMIES ||
+       (unsigned)g->ticks-g->hud_contact_tick[player]>=180 ||
+       g->enemies[slot].state==MF_ENEMY_ABSENT || g->enemies[slot].hp<=0)return -1;
+    return slot;
+}
+#endif
+
 static void enemy_spawn(mf_game *g,int index,int initial)
 {
+#if MF_LEVEL1_PROGRESSION
+    for(int p=0;p<MF_PLAYERS;++p)
+        if(g->hud_target[p]==index+1)g->hud_target[p]=0;
+#endif
     mf_enemy *e=&g->enemies[index];int i,left=10000,right=10000,y=178;
     if(occupied_enemy_slots(g)>=mf_enemy_limit(g)){e->timer=1;return;}
     for(i=0;i<MF_PLAYERS;i++) if(living(&g->players[i])) {
@@ -362,6 +384,9 @@ static void enemy_spawn(mf_game *g,int index,int initial)
 }
 static void recover_player(mf_game *g,int index,int joining)
 {
+#if MF_LEVEL1_PROGRESSION
+    g->hud_target[index]=0;
+#endif
     mf_player *p=&g->players[index],*other=&g->players[1-index];
     int x=100+index*44,y=202;
 #if MF_LEVEL1_WORLD_FLOW
@@ -993,6 +1018,9 @@ static void fire_damage(mf_game *g,mf_enemy *e,int ignite,int owner)
     if(e->hp<=0 || e->state==MF_ENEMY_ABSENT || e->state==MF_ENEMY_DYING)return;
     if(ignite)g->burn_owner[e-g->enemies]=owner;
     e->hp=clamp(e->hp-(ignite?MF_TORCH_DAMAGE:MF_BURN_DAMAGE),0,MF_ENEMY_MAX_HP);e->fire_flash=4;
+#if MF_LEVEL1_PROGRESSION
+    if(ignite)hud_contact(g,owner,(int)(e-g->enemies));
+#endif
     hit_sound(g,owner,e->hp,0);
     if(!e->hp)g->events|=MF_COMBAT_HUMAN_DEATH(owner);
     if(ignite){if(!e->burn)e->burn_clock=MF_BURN_DAMAGE_TICKS;e->burn=MF_BURN_TICKS;}
@@ -1133,6 +1161,9 @@ static void ricky_step(mf_game *g,int index)
                mf_boxes_overlap(strike,mf_player_hurtbox(p))){
                 e->hit_done|=1<<i;
                 player_take_hit(g,i,damage,e->facing);
+#if MF_LEVEL1_PROGRESSION
+                hud_contact(g,i,index);
+#endif
             }
         }
         if(--e->timer<=0){e->state=MF_ENEMY_RECOVER;e->timer=jump->active?MF_RICKY_JUMP_RECOVERY:24;jump->height=0;}
@@ -1260,6 +1291,9 @@ static void enemy_step(mf_game *g,int index)
                mf_boxes_overlap(mf_enemy_attackbox(e),mf_player_hurtbox(p))){
                 e->hit_done|=1<<i;
                 player_take_hit(g,i,MF_ENEMY_DAMAGE,e->facing);
+#if MF_LEVEL1_PROGRESSION
+                hud_contact(g,i,index);
+#endif
             }
         }
         if(--e->timer<=0){e->state=MF_ENEMY_RECOVER;
@@ -1836,6 +1870,9 @@ static void player_hits(mf_game *g,mf_player *p)
             /* Enemy bat damage differs from the unchanged drum damage. */
             e->hp=clamp(e->hp-(p->bat?3:(p->attack_air?2:1)),0,MF_ENEMY_MAX_HP);
             hit_sound(g,(int)(p-g->players),e->hp,0);
+#if MF_LEVEL1_PROGRESSION
+                hud_contact(g,(int)(p-g->players),i);
+#endif
             /* Audio classification only; the existing hit mask owns suppression. */
             if(!e->hp)g->events|=MF_COMBAT_HUMAN_DEATH((int)(p-g->players));
             heavy_hit_sound(g,p,e->hp);
