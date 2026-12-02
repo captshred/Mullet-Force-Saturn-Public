@@ -52,7 +52,7 @@ static void check_layout(void)
         hash = (hash ^ hi) * 16777619u;
         hash = (hash ^ lo) * 16777619u;
     }
-    assert(hash == 0xf74716d6u); /* Native RGB555 tile indices after upload. */
+    assert(hash == 0x6468038u); /* Native RGB555 tile indices after upload. */
     for (unsigned i = 89 * 32 + 1; i < VRAM_WORDS + 2; ++i) assert(patterns[i] == SENTINEL);
     for (unsigned i = 0; i < 256; ++i)
         assert((cram[i] != SENTINEL) == (i >= MF_HUD_PALETTE_FIRST && i < MF_HUD_PALETTE_END));

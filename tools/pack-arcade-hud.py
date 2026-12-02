@@ -73,8 +73,7 @@ def lettering(canvas, label, x, y, alphabet, pitch, colors):
         for row, line in enumerate(shape):
             for col, pixel in enumerate(line):
                 if pixel == '#':
-                    slant = (len(shape) - 1 - row) // 3
-                    points.append((x + col + slant, y + row, row))
+                    points.append((x + col, y + row, row))
         x += pitch
     for x, y, _ in points:
         for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1), (1, 1)):
@@ -89,7 +88,7 @@ def player(index, health_fill=0, torch_fill=0, low=False):
     name = 'CHUCK' if index else 'BUCK'
     ramp = ((SUN, TANGERINE, TANGERINE, TANGERINE, ORANGE, ORANGE, ORANGE, RUST) if index
             else (WHITE, WHITE, WHITE, LIGHT, LIGHT, LIGHT, SILVER, LIGHT))
-    lettering(canvas, name, 59 if index else 2, 1, CAPS, 7, ramp)
+    lettering(canvas, name, 60 if index else 3, 1, CAPS, 7, ramp)
     for y in range(12, 24):
         for x in range(96):
             if y == 12 or x == 0:
@@ -166,7 +165,7 @@ def main():
              for low in range(2)]
     def glyph(letter, gold):
         canvas = Image.new('L', (8, 8))
-        lettering(canvas, letter, 1, 0, FONT, 8,
+        lettering(canvas, letter, 2, 0, FONT, 8,
                   (AMBER[4], AMBER[3], AMBER[3], AMBER[3], AMBER[2], AMBER[2], AMBER[2])
                   if gold else (WHITE, WHITE, WHITE, WHITE, LIGHT, WHITE, WHITE))
         return intern(canvas.tobytes())

@@ -39,6 +39,12 @@ static volatile int stage2_owned;
 
 static mf_game game;
 static int overlay=-1, diagnostics_visible;
+#if MF_VEHICLE_AMBUSH
+static int warning_text = -1;
+#define RESET_WARNING_TEXT() (warning_text = -1)
+#else
+#define RESET_WARNING_TEXT() ((void)0)
+#endif
 
 #if MF_LEVEL1_PROGRESSION && MF_VDP2_STREET
 #include "arcade_hud.h"
@@ -84,10 +90,11 @@ static void clear_text(void)
     /* Cancel any pending write before Jo or another mode takes the text map. */
     mf_hud_invalidate(&arcade_hud);
     jo_clear_screen();
+    RESET_WARNING_TEXT();
     diagnostics_visible = 0;
 }
 #else
-#define clear_text() jo_clear_screen()
+#define clear_text() (jo_clear_screen(), RESET_WARNING_TEXT())
 #endif
 
 #if MF_DEV_MODE
@@ -954,7 +961,6 @@ static void draw_game(void)
 #else
     jo_printf(14,3,"KOs %04d",game.stage_kills);
 #endif
-    jo_print(14,4,camera==MF_WORLD_CAMERA_MAX?"TEST END   ":mf_world_camera_y(camera)>0?"DIAGONAL   ":camera>960?"INTERSECT  ":camera>320?"NEON STRIP ":"           ");
 #else
     jo_printf(14,3,"KOs %02d/40",game.stage_kills);
 #endif
@@ -962,7 +968,14 @@ static void draw_game(void)
 #if MF_VEHICLE_AMBUSH
     {
         int lane=mf_vehicle_warning_lane(&game);
-        if(lane)jo_print(14,4,lane>200?"CAR NEAR    ":lane<200?"CAR FAR     ":"CAR CENTER  ");
+        static char *const warnings[] = {
+            "            ", "CAR FAR     ", "CAR CENTER  ", "CAR NEAR    "
+        };
+        int text = lane == 0 ? 0 : lane < 200 ? 1 : lane == 200 ? 2 : 3;
+        if (text != warning_text) {
+            jo_print(14,4,warnings[text]);
+            warning_text = text;
+        }
     }
 #endif
     mode=!game.started?1:(game.paused?2:0);
