@@ -600,7 +600,7 @@ static void heavy_knockback_step(mf_game *g,int i,unsigned held)
 #if MF_RAT_BIRDS
 static mf_hitbox rat_hurtbox(const mf_rat_bird *bird)
 {
-    return hurtbox(bird->x/MF_SCALE,bird->lane,bird->height,11,7,15);
+    return hurtbox(bird->x/MF_SCALE,bird->lane,bird->height,13,8,18);
 }
 
 static void rat_defeat(mf_game *g,mf_rat_bird *bird,int actor)
@@ -619,28 +619,64 @@ static unsigned rat_variation(const mf_game *g,int slot)
     return (seed*1664525u+1013904223u)>>16;
 }
 
-static void rat_enter(mf_rat_bird *bird,const mf_player *target,int x,int slot,
+static void rat_enter(mf_rat_bird *bird,int position,int slot,int target,
                       int second_wave,unsigned variation)
 {
-    /* Head, torso and legs within the standing hero hurtbox (4–84 px). */
-    static const int lows[MF_RAT_FIRST_WAVE]={68,40,12};
-    static const int lane_offsets[MF_RAT_FIRST_WAVE]={-12,0,12};
-    int hover=MF_RAT_HOVER_TICKS+(int)(variation%(MF_RAT_HOVER_JITTER+1));
-    int distance=x-target->x/MF_SCALE;
-    int dive=clamp((distance*MF_SCALE-hover*MF_RAT_HOVER_SPEED)/MF_RAT_DIVE_SPEED,
-                   MF_RAT_DIVE_MIN_TICKS,MF_RAT_DIVE_MAX_TICKS);
-    int lane=clamp(target->y/MF_SCALE+lane_offsets[slot],MF_ROAD_BACK,MF_ROAD_FRONT);
-    int start=lane-(29+slot*7+(int)(variation%9)+second_wave*7);
-    *bird=(mf_rat_bird){.state=MF_RAT_SWOOP,.x=x*MF_SCALE,.lane=lane,
-        .height=start,.vx=-MF_RAT_HOVER_SPEED,.hover_ticks=hover,.aim_tick=hover+dive,
-        .start_height=start,.low_height=lows[slot]+(int)(variation%5)-2,
+    /* These offsets overlap the standing punch and bat reach, with the
+       lower two bands also passing the flamethrower's muzzle. */
+    static const int lows[MF_RAT_FIRST_WAVE]={52,33,12};
+    static const int stage_x[MF_RAT_FIRST_WAVE]={225,270,298};
+    static const int stage_y[MF_RAT_FIRST_WAVE]={36,52,86};
+    int index=second_wave?position+1:position;
+    *bird=(mf_rat_bird){.state=MF_RAT_ENTRY,.vx=-MF_RAT_DIVE_SPEED,
+        .hover_ticks=MF_RAT_HOVER_TICKS+variation%(MF_RAT_HOVER_JITTER+1),
+        .stage_x=stage_x[index]+(int)(variation%5)-2,
+        .stage_y=stage_y[index]+(int)(variation%5)-2,
+        .position=position,.target=target,
+        .low_height=lows[slot]+(int)(variation%5)-2,
         .exit_height=190+(int)(variation%21)};
+}
+
+static void rat_windup(mf_game *g,mf_rat_bird *bird)
+{
+    static const int lane_offsets[MF_RAT_FIRST_WAVE]={-12,0,12};
+    const mf_player *target=&g->players[bird->target];
+    if(!living(target))target=&g->players[1-bird->target];
+    int x=mf_rat_screen_x(bird,g->camera,MF_SCALE);
+    int y=bird->stage_y;
+    if(bird->state==MF_RAT_ENTRY) {
+        int source=-6-bird->position*8;
+        y=source+(y-source)*bird->age/MF_RAT_ENTRY_TICKS;
+    } else {
+        int bob=bird->age%12;
+        y+=(bob<6?bob:12-bob)/2;
+    }
+    bird->x=(x+g->camera)*MF_SCALE;
+    /* Camera-relative poses live entirely above the horizontal Last Call street. */
+    bird->lane=clamp(target->y/MF_SCALE+lane_offsets[bird->position],
+                     MF_ROAD_BACK,MF_ROAD_FRONT);
+    bird->height=bird->lane-y;
+    if(bird->state==MF_RAT_ENTRY && bird->age>=MF_RAT_ENTRY_TICKS) {
+        bird->state=MF_RAT_STAGE;
+        bird->age=0;
+    } else if(bird->state==MF_RAT_STAGE && bird->age>=bird->hover_ticks) {
+        int approach=bird->x-target->x-MF_RAT_LOW_SPEED*MF_RAT_LOW_TICKS/2;
+        bird->aim_tick=clamp(approach/MF_RAT_DIVE_SPEED,
+                            MF_RAT_DIVE_MIN_TICKS,MF_RAT_DIVE_MAX_TICKS);
+        bird->start_height=bird->height;
+        bird->state=MF_RAT_SWOOP;
+        bird->age=0;
+    }
 }
 
 static void rat_step(mf_game *g,mf_rat_bird *bird)
 {
     if(bird->state==MF_RAT_ABSENT)return;
     ++bird->age;
+    if(bird->state==MF_RAT_ENTRY || bird->state==MF_RAT_STAGE) {
+        rat_windup(g,bird);
+        return;
+    }
     if(bird->state==MF_RAT_FALL) {
         bird->x+=bird->vx/3;
         bird->height=clamp(bird->height-3-bird->age,0,200);
@@ -655,21 +691,23 @@ static void rat_step(mf_game *g,mf_rat_bird *bird)
         return;
     }
     int age=bird->age;
-    if(age<=bird->hover_ticks) {
-        bird->vx=-MF_RAT_HOVER_SPEED;
-    } else if(age<=bird->aim_tick) {
-        int remaining=bird->aim_tick-age,span=bird->aim_tick-bird->hover_ticks;
+    int low_end=bird->aim_tick+MF_RAT_LOW_TICKS;
+    if(age<=bird->aim_tick) {
+        int remaining=bird->aim_tick-age,span=bird->aim_tick;
         bird->vx=-MF_RAT_DIVE_SPEED;
         bird->height=bird->low_height+
             (bird->start_height-bird->low_height)*remaining*remaining/(span*span);
+    } else if(age<=low_end) {
+        bird->vx=-MF_RAT_LOW_SPEED;
+        bird->height=bird->low_height;
     } else {
-        int rise=clamp(age-bird->aim_tick,0,MF_RAT_CLIMB_TICKS);
+        int rise=clamp(age-low_end,0,MF_RAT_CLIMB_TICKS);
         bird->vx=-MF_RAT_EXIT_SPEED;
         bird->height=bird->low_height+
             (bird->exit_height-bird->low_height)*rise*rise/(MF_RAT_CLIMB_TICKS*MF_RAT_CLIMB_TICKS);
     }
     bird->x+=bird->vx;
-    if(age>bird->hover_ticks && !bird->hit && bird->height<=80) {
+    if(!bird->hit && bird->height<=80) {
         for(int i=0;i<MF_PLAYERS;i++) {
             mf_player *p=&g->players[i];
             if(!living(p) || p->invulnerable ||
@@ -680,7 +718,7 @@ static void rat_step(mf_game *g,mf_rat_bird *bird)
         }
     }
     int x=bird->x/MF_SCALE-g->camera;
-    if(age>bird->aim_tick && (x<=-16 || age>=MF_RAT_TIMEOUT))
+    if(age>low_end && (x<=-MF_RAT_DRAW_WIDTH/2 || age>=MF_RAT_TIMEOUT))
         bird->state=MF_RAT_ABSENT;
 }
 
@@ -707,7 +745,8 @@ static void rat_flock_step(mf_game *g)
     if(second) {
         for(int i=0;i<MF_RAT_CAPACITY;i++) {
             const mf_rat_bird *bird=&flock->birds[i];
-            if(bird->state==MF_RAT_SWOOP && bird->age<bird->aim_tick)return;
+            if(bird->state==MF_RAT_ENTRY || bird->state==MF_RAT_STAGE ||
+               (bird->state==MF_RAT_SWOOP && bird->age<bird->aim_tick))return;
         }
         if(!flock->waiting_second) {
             flock->waiting_second=1;
@@ -719,15 +758,14 @@ static void rat_flock_step(mf_game *g)
     int count=second?MF_RAT_SECOND_WAVE:MF_RAT_FIRST_WAVE;
     if(occupied_enemy_slots(g)+count>MF_ENEMIES)return;
 
-    int left=clamp(lead->x/MF_SCALE-g->camera+28,128,214);
     for(int i=0,spawned=0;i<MF_RAT_CAPACITY && spawned<count;i++) {
         if(flock->birds[i].state!=MF_RAT_ABSENT)continue;
         unsigned variation=rat_variation(g,spawned);
-        const mf_player *target=((spawned+second)&1)?second_player:first;
-        int spacing=spawned==0?0:spawned==1?(second?61:41):86;
-        int x=g->camera+left+spacing+(int)(variation%9)-4;
-        int lane=second?(spawned==0?0:2):spawned;
-        rat_enter(&flock->birds[i],living(target)?target:lead,x,lane,second,variation);
+        int target=(spawned+second)&1;
+        if(!living(&g->players[target]))target=lead==second_player;
+        int slot=second?(spawned==0?0:2):spawned;
+        rat_enter(&flock->birds[i],spawned,slot,target,second,variation);
+        rat_windup(g,&flock->birds[i]);
         ++spawned;
     }
     flock->sent+=count;

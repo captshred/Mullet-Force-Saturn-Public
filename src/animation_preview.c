@@ -288,13 +288,20 @@ unsigned mf_animation_texture_bytes(void){return texture_bytes
 void mf_rat_bird_draw(const mf_rat_bird *bird,int x,int ground,int depth)
 {
     int pose=mf_rat_pose(bird);
-    int height=pose==MF_RAT_SPLAT_FRAME?MF_RAT_SPLAT_HEIGHT:MF_RAT_HEIGHT;
-    jo_sprite_restore_sprite_scale();
+    int height=pose==MF_RAT_SPLAT_FRAME?MF_RAT_DRAW_SPLAT_HEIGHT:MF_RAT_DRAW_HEIGHT;
+    int left=x-JO_TV_WIDTH_2-MF_RAT_DRAW_WIDTH/2;
+    int bottom=ground-bird->height-JO_TV_HEIGHT_2;
+    int right=left+MF_RAT_DRAW_WIDTH,top=bottom-height;
+    const jo_pos2D_fixed corners[4]={
+        {jo_int2fixed(left),jo_int2fixed(top)},
+        {jo_int2fixed(right),jo_int2fixed(top)},
+        {jo_int2fixed(right),jo_int2fixed(bottom)},
+        {jo_int2fixed(left),jo_int2fixed(bottom)}
+    };
     jo_sprite_set_palette(palette_id);
     jo_sprite_disable_horizontal_flip();
     if(bird->vx<0)jo_sprite_enable_horizontal_flip();
-    jo_sprite_draw3D2(MF_RAT_FIRST_ID+pose,x-MF_RAT_WIDTH/2,
-                     ground-bird->height-height,depth);
+    jo_sprite_draw_4p_fixed(MF_RAT_FIRST_ID+pose,corners,jo_int2fixed(depth),true);
     jo_sprite_disable_horizontal_flip();
 }
 #endif

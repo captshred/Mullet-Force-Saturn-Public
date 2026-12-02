@@ -56,33 +56,42 @@ static void scheduling(int coop,int kill_one)
     assert(g.flock.birds[2].lane==202);
     for(int i=0;i<MF_RAT_FIRST_WAVE;i++) {
         const mf_rat_bird *bird=&g.flock.birds[i];
-        int x=bird->x/MF_SCALE-g.camera;
-        assert(x>=16 && x<=304 && bird->vx==-MF_RAT_HOVER_SPEED);
-        assert(bird->lane-bird->height>=29 && bird->lane-bird->height<58);
-        assert(bird->hover_ticks>=30 && bird->hover_ticks<=35);
-        if(i) {
-            assert(bird->x-g.flock.birds[i-1].x>=32*MF_SCALE);
-            assert(bird->low_height<g.flock.birds[i-1].low_height);
+        assert(bird->state==MF_RAT_ENTRY);
+        assert(mf_rat_screen_x(bird,g.camera,MF_SCALE)>320+MF_RAT_DRAW_WIDTH/2);
+        assert(bird->lane-bird->height<0);
+        assert(bird->hover_ticks>=36 && bird->hover_ticks<=40);
+        assert(bird->stage_x+MF_RAT_DRAW_WIDTH/2<=320);
+        assert(bird->stage_y>=MF_RAT_DRAW_HEIGHT);
+        for(int j=0;j<i;j++) {
+            const mf_rat_bird *other=&g.flock.birds[j];
+            assert(other->low_height>bird->low_height);
+            assert(bird->stage_x-other->stage_x>=MF_RAT_DRAW_WIDTH ||
+                   bird->stage_y-other->stage_y>=MF_RAT_DRAW_HEIGHT+3);
         }
     }
     enemy_spawn(&g,0,0);
     assert(g.enemies[0].state==MF_ENEMY_ABSENT);
 
-    int starts[3],ages[3];
-    for(int i=0;i<3;i++) {
-        starts[i]=g.flock.birds[i].x;
-        ages[i]=g.flock.birds[i].aim_tick;
+    for(int tick=0;tick<MF_RAT_ENTRY_TICKS;tick++) {
+        int x=mf_rat_screen_x(&g.flock.birds[0],g.camera,MF_SCALE);
+        ++g.camera;
+        rat_flock_step(&g);
+        assert(mf_rat_screen_x(&g.flock.birds[0],g.camera,MF_SCALE)<x);
     }
-    for(int tick=0;tick<30;tick++)rat_flock_step(&g);
-    for(int i=0;i<3;i++)
-        assert(starts[i]-g.flock.birds[i].x==30*MF_RAT_HOVER_SPEED);
+    for(int tick=0;tick<MF_RAT_HOVER_TICKS-1;tick++) {
+        ++g.camera;
+        rat_flock_step(&g);
+        for(int i=0;i<MF_RAT_FIRST_WAVE;i++) {
+            const mf_rat_bird *bird=&g.flock.birds[i];
+            assert(bird->state==MF_RAT_STAGE && mf_rat_pose(bird)<=MF_RAT_FLAP_B);
+            assert(bird->x/MF_SCALE-g.camera==bird->stage_x);
+            assert(mf_rat_screen_x(bird,g.camera+2,MF_SCALE)==bird->stage_x);
+        }
+    }
     assert(g.players[0].health==100 && g.flock.sent==MF_RAT_FIRST_WAVE);
-
     if(kill_one)rat_defeat(&g,&g.flock.birds[0],0);
-    int max_aim=ages[1]>ages[2]?ages[1]:ages[2];
-    if(!kill_one && ages[0]>max_aim)max_aim=ages[0];
     int second_age=0,wait_end=0,waited_for_slots=0;
-    for(int tick=30;tick<700;tick++) {
+    for(int tick=MF_RAT_ENTRY_TICKS+MF_RAT_HOVER_TICKS-1;tick<700;tick++) {
         mf_rat_flock before=g.flock;
         rat_flock_step(&g);
         assert(occupied_enemy_slots(&g)<=3);
@@ -99,15 +108,15 @@ static void scheduling(int coop,int kill_one)
             int fresh=0;
             for(int i=0;i<MF_RAT_CAPACITY;i++) {
                 const mf_rat_bird *bird=&g.flock.birds[i];
-                if(bird->state==MF_RAT_SWOOP && !bird->age)++fresh;
-                if(bird->state!=MF_RAT_ABSENT && bird->age)
+                if(bird->state==MF_RAT_ENTRY && !bird->age)++fresh;
+                if(bird->state==before.birds[i].state && bird->state!=MF_RAT_ABSENT && bird->age)
                     assert(bird->age==before.birds[i].age+1);
             }
             assert(fresh==MF_RAT_SECOND_WAVE && tick+1>=wait_end);
             second_age=tick+1;
         }
     }
-    assert(second_age>=max_aim+MF_RAT_WAVE_GAP);
+    assert(second_age>=MF_RAT_ENTRY_TICKS+MF_RAT_HOVER_TICKS+MF_RAT_DIVE_MIN_TICKS+MF_RAT_WAVE_GAP);
     if(!kill_one)assert(waited_for_slots);
     assert(g.flock.sent==MF_RAT_FLOCK && !occupied_enemy_slots(&g));
     assert(g.flock.kos==kill_one && !g.encounter_kos);
@@ -153,18 +162,19 @@ static void flight(int dodge,int invulnerable)
     mf_player *p=&g.players[0];
     p->invulnerable=invulnerable;
     mf_rat_bird bird;
-    rat_enter(&bird,p,MF_LAST_CALL_LEFT+104,1,0,0);
+    rat_enter(&bird,1,1,0,0,0);
+    while(bird.state!=MF_RAT_SWOOP)rat_step(&g,&bird);
     if(dodge)p->y+=25*MF_SCALE;
     int lowest=bird.height,rose=0;
     for(int i=0;bird.state && i<MF_RAT_TIMEOUT;i++) {
         int before=bird.x,high=bird.height;
         rat_step(&g,&bird);
-        int expected=bird.age<=bird.hover_ticks?MF_RAT_HOVER_SPEED:
-                     bird.age<=bird.aim_tick?MF_RAT_DIVE_SPEED:MF_RAT_EXIT_SPEED;
+        int expected=bird.age<=bird.aim_tick?MF_RAT_DIVE_SPEED:
+                    bird.age<=bird.aim_tick+MF_RAT_LOW_TICKS?MF_RAT_LOW_SPEED:MF_RAT_EXIT_SPEED;
         assert(before-bird.x==expected);
         if(bird.height<lowest)lowest=bird.height;
         if(bird.height>high)rose=1;
-        if(bird.age<=bird.hover_ticks)assert(p->health==100);
+        if(bird.age<=bird.aim_tick/3)assert(p->health==100);
         if(!invulnerable)p->invulnerable=0; /* Exercise the per-bird hit latch. */
     }
     assert(!bird.state && lowest==bird.low_height && rose);
@@ -172,15 +182,43 @@ static void flight(int dodge,int invulnerable)
     assert(!g.heavy[0].direction);
 }
 
-static void weapons(void)
+static void attack_windows(void)
 {
-    for(int attack=0;attack<4;attack++) {
+    for(int slot=0;slot<MF_RAT_FIRST_WAVE;slot++) {
         mf_game g;
         setup(&g);
         mf_player *p=&g.players[0];
-        p->facing=1;
+        p->invulnerable=240;
+        mf_rat_bird bird;
+        rat_enter(&bird,slot,slot,0,0,0);
+        while(bird.state!=MF_RAT_SWOOP)rat_step(&g,&bird);
+        int reaches=0,early=0,plateau=0;
+        while(bird.state==MF_RAT_SWOOP && bird.age<bird.aim_tick+MF_RAT_LOW_TICKS) {
+            rat_step(&g,&bird);
+            p->facing=bird.x>=p->x?1:-1;
+            p->attack=6;
+            if(mf_boxes_overlap(mf_player_attackbox(p),rat_hurtbox(&bird))) {
+                ++reaches;
+                early|=bird.age<bird.aim_tick;
+            }
+            if(bird.age>bird.aim_tick) {
+                assert(bird.height==bird.low_height);
+                ++plateau;
+            }
+        }
+        assert(early && reaches>=8 && plateau==MF_RAT_LOW_TICKS);
+    }
+}
+
+static void weapons(void)
+{
+    for(int attack=0;attack<4;attack++)for(int facing=-1;facing<=1;facing+=2) {
+        mf_game g;
+        setup(&g);
+        mf_player *p=&g.players[0];
+        p->facing=facing;
         mf_rat_bird *bird=&g.flock.birds[0];
-        *bird=(mf_rat_bird){.state=MF_RAT_SWOOP,.x=p->x+35*MF_SCALE,
+        *bird=(mf_rat_bird){.state=MF_RAT_SWOOP,.x=p->x+35*MF_SCALE*facing,
             .lane=p->y/MF_SCALE,.height=34,.vx=-5*MF_SCALE};
         if(attack==3) {
             p->torch=MF_TORCH_FIRE;
@@ -216,7 +254,7 @@ static void pause_and_bruce(void)
     g.bruce.active=1;
     rat_flock_step(&g);
     assert(!g.flock.birds[0].state && g.flock.sent==MF_RAT_FIRST_WAVE);
-    assert(sizeof(mf_rat_flock)==80);
+    assert(sizeof(mf_rat_flock)==104);
 }
 
 int main(void)
@@ -228,6 +266,7 @@ int main(void)
     flight(0,0);
     flight(1,0);
     flight(0,200);
+    attack_windows();
     weapons();
     pause_and_bruce();
     puts("PASS Rat-Birds: storefront entry and exit, 3+2 waves, cap, windup, speed, heights, targeting, dodge, all weapons, quotas, pause and restart");
