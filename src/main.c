@@ -38,6 +38,9 @@ static volatile int stage2_owned;
 #endif
 
 static mf_game game;
+#if MF_MEGA_ARCADE
+static volatile int arcade_background;
+#endif
 static int overlay=-1, diagnostics_visible;
 #if MF_VEHICLE_AMBUSH
 static int warning_text = -1;
@@ -75,7 +78,11 @@ static void hud_draw(void)
         state.player[p] = mf_hud_player_view(game.players[p].health, MF_PLAYER_MAX_HEALTH, &game.fuel[p]);
     state.chuck_active = game.players[1].active;
     state.score = game.score;
-    if (game.stage == MF_STAGE_LEVEL1 && !game.bruce.active) {
+    if (game.stage == MF_STAGE_LEVEL1 && !game.bruce.active
+#if MF_MEGA_ARCADE
+        && !game.in_arcade
+#endif
+    ) {
         state.kos = game.encounter_kos;
         state.quota = mf_encounter_quota(&game);
     } else {
@@ -83,7 +90,11 @@ static void hud_draw(void)
         state.quota = 0;
     }
     if(game.started && !game.paused && game.stage==MF_STAGE_LEVEL1 &&
-       game.victory_state==MF_VICTORY_INACTIVE) {
+       game.victory_state==MF_VICTORY_INACTIVE
+#if MF_MEGA_ARCADE
+       && !game.in_arcade
+#endif
+    ) {
 #if MF_BRUCE_RUNTIME
         if(game.bruce.active && game.bruce.health>0 &&
            mf_enemy_bank_current()==&mf_bruce_bank_spec)
@@ -143,6 +154,9 @@ static void dev_draw_menu(void)
         dev_god_visible = show_god;
     }
     if (!dev_paused() && !dev_menu_visible) return;
+#if MF_MEGA_ARCADE
+    jo_clear_screen_line(10);
+#endif
     for (row = 11; row <= 20; ++row) jo_clear_screen_line(row);
     dev_menu_visible = dev_paused();
     if (!dev_menu_visible) return;
@@ -161,7 +175,11 @@ static void dev_draw_menu(void)
         jo_printf(5, 12 + row, "%s %s", row == dev_cursor ? ">" : " ",
                   dev_selecting ? mf_section_name((mf_section)row) :
                   row == DEV_GOD && game.god_mode ? "GOD MODE: ON" : dev_options[row]);
+#if MF_MEGA_ARCADE
+    jo_print(5, 10, "UP/DOWN  A SELECT  B BACK");
+#else
     jo_print(5, 20, "UP/DOWN  A SELECT  B BACK");
+#endif
 }
 
 static void dev_discard_menu_buttons(const unsigned held[2])
@@ -220,7 +238,11 @@ static void dev_camera_input(unsigned held, unsigned pressed)
     }
     dev_camera += direction * ((held & MF_A) ? 8 : 2);
     if (dev_camera < 0) dev_camera = 0;
-    if (dev_camera > MF_WORLD_CAMERA_MAX) dev_camera = MF_WORLD_CAMERA_MAX;
+    int maximum=MF_WORLD_CAMERA_MAX;
+#if MF_MEGA_ARCADE
+    if(game.in_arcade)maximum=MF_ARCADE_CAMERA_MAX;
+#endif
+    if (dev_camera > maximum) dev_camera = maximum;
 }
 #endif
 
@@ -312,6 +334,9 @@ static void clock_tick(void)
     #if MF_LEVEL2_WINGSUIT
     if(!stage2_owned)
     #endif
+#if MF_MEGA_ARCADE
+    if(!arcade_background)
+#endif
     mf_street_animate(vblanks);
 #endif
 }
@@ -695,28 +720,35 @@ static void draw_anchored(int sprite,int x,int y,const short *anchor,int facing,
     jo_sprite_draw3D2(sprite,x-(facing>0?anchor[0]:jo_sprite_get_width(sprite)-anchor[0]),y-anchor[1],depth);
 }
 #if MF_LEVEL1_PROGRESSION
-/* The compositor applies the offset after VDP1 and VDP2 layer rendering,
-   including the NBG0 text plane. Keep NBG0 visible for the interior card. */
+/* Use the same compositor offset for the scenery, sprites and HUD. */
 static int victory_display(void)
 {
     static int previous;
-    int fade=game.victory_state==MF_VICTORY_FADE && !game.paused
-             ? game.victory_tick : 0;
-    int interior=game.victory_state==MF_VICTORY_INTERIOR && !game.paused;
-    int display=interior?MF_VICTORY_FADE_TICKS+1:fade;
-    if(display!=previous) {
-        if(display) {
-            short offset=interior?-256:(short)(-256*fade/MF_VICTORY_FADE_TICKS);
+    int fade=game.victory_state==MF_VICTORY_FADE && !game.paused ? game.victory_tick : 0;
+#if MF_MEGA_ARCADE
+    if(game.victory_state==MF_VICTORY_LOAD_ARCADE)fade=MF_VICTORY_FADE_TICKS;
+    if(game.victory_state==MF_VICTORY_FADE_IN)fade=game.victory_tick;
+#else
+    if(game.victory_state==MF_VICTORY_INTERIOR)fade=MF_VICTORY_FADE_TICKS;
+#endif
+    if(fade!=previous) {
+        if(fade) {
+            short offset=(short)(-256*fade/MF_VICTORY_FADE_TICKS);
             jo_set_screen_color_filter_a(JO_ALL_SCROLL_SCREEN,offset,offset,offset);
-            if(interior)jo_disable_screen_color_filter(JO_NBG0_SCREEN);
         }else jo_disable_all_screen_color_filter();
-        if(interior || previous==MF_VICTORY_FADE_TICKS+1)clear_text();
-        previous=display;
+        previous=fade;
     }
-    if(interior)jo_print(7,14,"MEGA ARCADE  COMING SOON");
-    return interior;
+    return fade==MF_VICTORY_FADE_TICKS;
 }
 #endif
+
+static int actor_screen_y(int x,int lane,int camera)
+{
+#if MF_MEGA_ARCADE
+    if(game.in_arcade)return lane;
+#endif
+    return mf_world_screen_y(x,lane,camera);
+}
 
 static void draw_game(void)
 {
@@ -736,13 +768,16 @@ static void draw_game(void)
     if (dev_camera >= 0) camera = dev_camera;
 #endif
     mf_street_draw(street,street_palette.id,camera);
+#if MF_MEGA_ARCADE
+    if(!game.in_arcade) {
+#endif
 #if MF_VEHICLE_AMBUSH
     if(game.vehicle_dir
 #if MF_DEV_MODE
        && dev_camera_visible(game.vehicle_x-camera)
 #endif
     ){
-        int ground=mf_world_screen_y(game.vehicle_x,game.vehicle_lane,camera);
+        int ground=actor_screen_y(game.vehicle_x,game.vehicle_lane,camera);
         jo_sprite_set_palette(street_palette.id);
         if(game.vehicle_dir<0)jo_sprite_enable_horizontal_flip();
         jo_sprite_draw3D2(vehicle_sprite,game.vehicle_x-camera-96,ground-68,depth_key(ground,0));
@@ -757,13 +792,13 @@ static void draw_game(void)
         if(bird->state==MF_RAT_ABSENT)continue;
         int x=mf_rat_screen_x(bird,camera,MF_SCALE),wx=bird->x/MF_SCALE;
         if(x<=-MF_RAT_FLIGHT_HALF_WIDTH || x>=320+MF_RAT_FLIGHT_HALF_WIDTH)continue;
-        int ground=mf_world_screen_y(wx,bird->lane,camera);
+        int ground=actor_screen_y(wx,bird->lane,camera);
         mf_rat_bird_draw(bird,x,ground,depth_key(ground,0));
     }
 #endif
 #endif
     for(i=0;i<3;i++) {
-        mf_drum *d=&game.drums[i];x=d->x/256-camera;y=mf_world_screen_y(d->x/256,d->y/256,camera);depth=depth_key(y,0);
+        mf_drum *d=&game.drums[i];x=d->x/256-camera;y=actor_screen_y(d->x/256,d->y/256,camera);depth=depth_key(y,0);
         if(x<-32 || x>352)continue;
         if(d->hp || d->respawn<20)draw_shadow(x,y,0);
         if(d->hp && !(d->flash&1))jo_sprite_draw3D2(drum[3-d->hp],x-16,y-46,depth);
@@ -771,7 +806,7 @@ static void draw_game(void)
     }
     for(j=0;j<MF_ENEMIES;j++) {
         mf_enemy *e=&game.enemies[j];int frame=mf_enemy_frame(&game,j);
-        x=e->x/256-camera;y=mf_world_screen_y(e->x/256,e->y/256,camera);
+        x=e->x/256-camera;y=actor_screen_y(e->x/256,e->y/256,camera);
         if(e->state==MF_ENEMY_ABSENT || x<-100 || x>420)continue;
 #if MF_RICKY_ENEMY
         draw_shadow(x,y,game.enemy_class[j]==MF_ENEMY_RICKY && game.ricky_jump[j].active && e->state==MF_ENEMY_ACTIVE?24+game.ricky_jump[j].height:0);
@@ -799,13 +834,16 @@ static void draw_game(void)
 #if MF_BRUCE_RUNTIME
     if(game.bruce.active && mf_enemy_bank_current()==&mf_bruce_bank_spec) {
         x=game.bruce.x/256-camera;
-        y=mf_world_screen_y(game.bruce.x/256,game.bruce.y/256,camera);
+        y=actor_screen_y(game.bruce.x/256,game.bruce.y/256,camera);
         if(x>=-112 && x<=432) {
             draw_shadow(x,y,game.bruce.height);
             mf_bruce_draw(&game.bruce,x,y,depth_key(y,0));
             if(game.bruce.impact)
                 jo_sprite_draw3D2(spark,x-16,y-24,depth_key(y,-1));
         }
+    }
+#endif
+#if MF_MEGA_ARCADE
     }
 #endif
     for(j=0;j<MF_PLAYERS;j++) {
@@ -816,7 +854,7 @@ static void draw_game(void)
 #if MF_DEV_MODE
         if (!dev_camera_visible(x)) continue;
 #endif
-        y=mf_world_screen_y(p->x/256,p->y/256,camera);draw_shadow(x,y,p->height/256);
+        y=actor_screen_y(p->x/256,p->y/256,camera);draw_shadow(x,y,p->height/256);
 /* PLAYERHURT BEGIN */
 #if MF_PLAYER_HURT
         int hurt_visible=p->health>0 && p->hurt>0;
@@ -916,13 +954,13 @@ static void draw_game(void)
         if (!dev_camera_visible(p->x/256-camera)) continue;
 #endif
         jo_sprite_set_palette(fire_palette.id);
-        y=mf_world_screen_y(p->x/256,p->y/256,camera);
+        y=actor_screen_y(p->x/256,p->y/256,camera);
         jo_sprite_draw3D2(charge_cue,p->x/256-camera+p->facing*20-4,y-49,depth_key(y,-2));
     }
 #if MF_DEV_MODE
     if (dev_camera_visible(game.spark_x-camera))
 #endif
-    mf_fx_draw_spark_at(&game,spark,explosion,spark_explosion,depth_key(mf_world_screen_y(game.spark_x,game.spark_y,camera),-1),camera);
+    mf_fx_draw_spark_at(&game,spark,explosion,spark_explosion,depth_key(actor_screen_y(game.spark_x,game.spark_y,camera),-1),camera);
 #if MF_DEV_MODE
     if (dev_camera >= 0) {
         dev_draw_menu();
@@ -971,7 +1009,11 @@ static void draw_game(void)
     if (!arcade_hud_map)
 #endif
     {
-        if(game.stage==MF_STAGE_LEVEL1 && !game.bruce.active)
+        if(game.stage==MF_STAGE_LEVEL1 && !game.bruce.active
+#if MF_MEGA_ARCADE
+           && !game.in_arcade
+#endif
+        )
             jo_printf(14,3,"KO %02d/%02d  ",game.encounter_kos,mf_encounter_quota(&game));
         else jo_printf(14,3,"KOs %04d  ",game.stage_kills);
     }
@@ -1105,11 +1147,22 @@ static void update(void)
         last_vblank = now;
         if (mf_music_section_reset(now, dev_target == MF_SECTION_APRON)) {
             current_section = (mf_section)dev_target;
+#if MF_MEGA_ARCADE
+            if(current_section!=MF_SECTION_ARCADE && arcade_background) {
+                if(!mf_parallax_set_arcade(0,street_palette.data) || !mf_music_set_arcade(0)) {
+                    asset_failure(862,"ARCADE EXIT",0);
+                    dev_target=-1;
+                    return;
+                }
+                arcade_background=0;
+            }
+#endif
 #if MF_LEVEL1_PROGRESSION
             if(dev_selecting || dev_cursor != DEV_RESTART || !mf_encounter_restart(&game))
 #endif
                 mf_section_init(&game, current_section);
             spark_explosion = 0;
+            last_vblank=vblanks;
             dev_cursor = DEV_RESUME;
             dev_selecting = 0;
             dev_target = -1;
@@ -1125,9 +1178,21 @@ static void update(void)
         MF_PERF_END(MF_PERF_BANK,service_start);
         now=vblanks;last_vblank=now;pending[0]=pending[1]=0;
         MF_PERF_BEGIN(drain_audio);
-        mf_music_update(game.started,game.paused,0,now);
+        int started=game.started;
+#if MF_MEGA_ARCADE
+        if(game.victory_state==MF_VICTORY_LOAD_ARCADE)started=0;
+#endif
+        mf_music_update(started,game.paused,0,now);
         MF_PERF_END(MF_PERF_AUDIO,drain_audio);
         if(state!=MF_BANK_READY) {
+#if MF_MEGA_ARCADE
+            if(state==MF_BANK_FAILED && game.victory_state==MF_VICTORY_LOAD_ARCADE) {
+                asset_failure(864,"ARCADE VDP1",mf_enemy_bank_diagnostics()->error);
+                jo_disable_all_screen_color_filter();
+                draw_asset_diagnostics();
+                return;
+            }
+#endif
             if(state==MF_BANK_FAILED)jo_printf(3,12,"ENEMY BANK FAILED E%u",mf_enemy_bank_diagnostics()->error);
 #if MF_BRUCE_RUNTIME
             /* Street slots are empty and their handles invalidated. The
@@ -1141,15 +1206,64 @@ static void update(void)
     #if MF_LEVEL2_WINGSUIT
     if(stage2_owned){mf_ws_runtime_frame(sampled_input,pending,now);return;}
     #endif
-    if(asset_error) {draw_asset_diagnostics();return;}
+    if(asset_error) {
+#if MF_MEGA_ARCADE
+        if(game.victory_state==MF_VICTORY_LOAD_ARCADE)jo_disable_all_screen_color_filter();
+#endif
+        draw_asset_diagnostics();return;
+    }
 #if MF_BRUCE_RUNTIME && MF_VEHICLE_AMBUSH
-    int sound_bank=mf_music_bruce_bank(mf_enemy_bank_current()==&mf_bruce_bank_spec,now);
+    int sound_bank=mf_music_bruce_bank(mf_enemy_bank_current()==&mf_bruce_bank_spec
+#if MF_MEGA_ARCADE
+        && !game.in_arcade && game.victory_state!=MF_VICTORY_LOAD_ARCADE
+#endif
+        ,now);
     if(sound_bank==MF_BRUCE_BANK_WAIT){
-        mf_music_update(game.started,game.paused,0,now);
+        int started=game.started;
+#if MF_MEGA_ARCADE
+        if(game.victory_state==MF_VICTORY_LOAD_ARCADE)started=0;
+#endif
+        mf_music_update(started,game.paused,0,now);
         last_vblank=vblanks;pending[0]=pending[1]=0;
         draw_game();return;
     }
     if(sound_bank==MF_BRUCE_BANK_TRANSFERRED)last_vblank=now=vblanks;
+#endif
+
+#if MF_MEGA_ARCADE
+    if(game.victory_state==MF_VICTORY_LOAD_ARCADE) {
+        /* At least one completed black VBlank before replacing either bank. */
+        if(now==last_vblank)return;
+        pending[0]=pending[1]=0;
+        if(!mf_music_ready()) {
+            asset_failure(863,"ARCADE MUSIC",0);
+            return;
+        }
+        mf_music_update(0,0,0,now);
+        if(mf_enemy_bank_current()) {
+            if(!mf_enemy_bank_prepare(JO_NULL,&game,now))asset_failure(864,"ARCADE VDP1",0);
+        }else if(mf_music_arcade_stopped(now)) {
+            if(!arcade_background) {
+                arcade_background=1; /* Suspend the exterior CRAM animator. */
+                if(!mf_parallax_set_arcade(1,street_palette.data)) {
+                    asset_failure(861,"ARCADE BG",mf_parallax_error());
+                    return;
+                }
+            }
+            if(!mf_music_set_arcade(1)) {
+                asset_failure(863,"ARCADE MUSIC",0);
+                return;
+            }
+            if(mf_music_start_arcade()) {
+                mf_game_enter_arcade(&game);
+                clear_text();
+                overlay=-1;
+            }
+        }
+        last_vblank=vblanks;
+        draw_game();
+        return;
+    }
 #endif
 
 #if MF_SPRITE_GALLERY
@@ -1259,12 +1373,20 @@ static void update(void)
         }
 #endif
 #if MF_BRUCE_RUNTIME
-        if(game.started && !game.paused && game.stage==MF_STAGE_LEVEL1) {
+        if(game.started && !game.paused && game.stage==MF_STAGE_LEVEL1
+#if MF_MEGA_ARCADE
+           && !game.in_arcade
+#endif
+        ) {
             int approach=mf_bruce_approach(&game.bruce,&game);
             const mf_enemy_bank_spec *bank=mf_enemy_bank_current();
             game.bruce.ready=bank==&mf_bruce_bank_spec;
             game.street_spawns_suspended=approach || game.bruce.ready;
-            if((approach && bank==&mf_ricky_bank_spec) ||
+            if(
+#if MF_MEGA_ARCADE
+               !bank ||
+#endif
+               (approach && bank==&mf_ricky_bank_spec) ||
                (!approach && bank==&mf_bruce_bank_spec)) {
                 const mf_enemy_bank_spec *next=approach?&mf_bruce_bank_spec:&mf_ricky_bank_spec;
                 MF_PERF_BEGIN(prepare_start);
@@ -1296,6 +1418,12 @@ static void update(void)
         MF_PERF_BEGIN(audio_start);
         mf_music_update(game.started,game.paused,game.events,now);
         MF_PERF_END(MF_PERF_AUDIO,audio_start);
+#if MF_MEGA_ARCADE
+        if(game.victory_state==MF_VICTORY_LOAD_ARCADE) {
+            last_vblank=vblanks;
+            break;
+        }
+#endif
 #if MF_LEVEL2_WINGSUIT
         if(game.stage==MF_STAGE_LEVEL2_ENTRY && !mf_music_protected()
 #if MF_BRUCE_RUNTIME && MF_VEHICLE_AMBUSH

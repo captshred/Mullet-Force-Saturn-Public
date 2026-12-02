@@ -1,0 +1,53 @@
+{
+  "source_dimensions": [
+    2172,
+    724
+  ],
+  "source_sha256": "8dc738b323a56dd2355c052b138220ae177bdc9690347647b3f19f2c9b92c146",
+  "dimensions": [
+    720,
+    240
+  ],
+  "map_dimensions": [
+    96,
+    30
+  ],
+  "palette_colors": 255,
+  "tiles": 2700,
+  "blocks": 338,
+  "packed_data_bytes": 150901,
+  "low_work_ram": 173056,
+  "music": {
+    "original_measure": 114,
+    "adjusted_measure": 113,
+    "ppqn": 480,
+    "original_tick": 216480,
+    "adjusted_tick": 214560,
+    "adjusted_end_tick": 277920,
+    "tempo_microseconds": 365854,
+    "loop_ticks": 63360,
+    "prior_sustains": 4
+  },
+  "files": {
+    "ARPACK.BIN": {
+      "bytes": 150904,
+      "sha256": "e062228f0592897634169c0293214bb17921fd4309fac48938ed7a87fa8ef49f"
+    },
+    "AROFF.BIN": {
+      "bytes": 1356,
+      "sha256": "f83405a11cf6491de318e9cb566087cf3da8c5e1e390961dcf6dd29facd7c3c5"
+    },
+    "ARMAP.BIN": {
+      "bytes": 5760,
+      "sha256": "71f11fcf10863b05aa89c37e55a373c9b1c8b718830f0d2321bbe68c6caed723"
+    },
+    "ARPAL.BIN": {
+      "bytes": 512,
+      "sha256": "bf424b5c0966a7d4959fc0c7dacdb94bd4287675f2594a41bc18fc787fcddc89"
+    },
+    "ARCADE.SEQ": {
+      "bytes": 11316,
+      "sha256": "2486c939b419cec4bcf8f994e4eb42fdce5ff267aca1a70d9acdfec7280bd981"
+    }
+  }
+}

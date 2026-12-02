@@ -325,7 +325,7 @@ fi
 if [[ ${MF_NOAH_RUN:-0} == 1 ]]; then
     [[ $enemy_banks == 1 && $run_bat == 1 && $combat == 1 ]]
     printf '#define MF_NOAH_RUN 1\n' >> build/build-info.h
-    sha256sum assets/noah-run/* assets/mullet-juice/* assets/heavy-knockback/* >> build/SOURCE-SHA256SUMS.txt
+    sha256sum assets/noah-run/* assets/mullet-juice/* assets/heavy-knockback/* assets/mega-arcade/* >> build/SOURCE-SHA256SUMS.txt
 fi
 source_hash=$(sha256sum build/SOURCE-SHA256SUMS.txt | cut -d' ' -f1)
 printf '#define MF_BUILD_SOURCE "%s"\n' "$source_hash" >> build/build-info.h
@@ -519,7 +519,9 @@ if [[ ${MF_NOAH_RUN:-0} == 1 ]]; then
     if [[ $city == 1 ]]; then
         rm -f build/cd/{STCELLS,STMAP,STPAL}.BIN
     fi
-    python3 tools/validate-noah-disc-e1.py --stage build/cd
+    cp assets/mega-arcade/*.BIN assets/mega-arcade/ARCADE.SEQ build/cd/COMBAT/
+    printf 'Mega Arcade Interior Phase 1A: enabled\n' >> build/BUILD-INFO.txt
+    python3 tools/validate-noah-disc-e1.py --stage build/cd --mega-arcade
 fi
 if [[ $performance_audit == 1 ]]; then printf "Performance audit diagnostics: enabled (P1 Y)\n" >> build/BUILD-INFO.txt; fi
 make -C build -f ../make/saturn.mk MAKEFILE=../make/saturn.mk -j2 MF_DEV_MODE="$dev_mode" MF_PERFORMANCE_AUDIT="$performance_audit" MF_BRUCE_RUNTIME="${MF_BRUCE_RUNTIME:-0}" MF_VEHICLE_AMBUSH="${MF_VEHICLE_AMBUSH:-0}" MF_RICKY_ENEMY="$ricky" MF_DEV_STAGE_SKIP="$dev_skip" MF_LEVEL2_WINGSUIT="$wingsuit" MF_LEVEL1_STAGE_CLEAR="$stage_clear" MF_PUNCH_COMBO="$combo" MF_FAST_RUNNING_BAT="$fast_bat" MF_JAB_COHESION="$jab" MF_ATTACK_SEQUENCE="$sequence" MF_BAT_MOMENTUM="$momentum" MF_COMBAT_ANIMATION="$combat" MF_RUNNING_BAT_VISUALS="$visual" MF_RUN_BAT="$run_bat" MF_DASH_ENABLED="$dash" MF_DASH_PRESET="$dash_num" game.iso

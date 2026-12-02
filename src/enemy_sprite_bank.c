@@ -1,6 +1,9 @@
 #include "performance_audit.h"
 #include "build-info.h"
 #include "enemy_sprite_bank.h"
+#if MF_MEGA_ARCADE
+#include "bruce.h"
+#endif
 #if MF_ENEMY_SPRITE_BANKS
 static const mf_enemy_bank_spec *live,*pending;
 static jo_palette *shared;
@@ -74,14 +77,24 @@ int mf_enemy_bank_boot(const mf_enemy_bank_spec *b,jo_palette *palette)
 int mf_enemy_bank_prepare(const mf_enemy_bank_spec *b,const mf_game *g,unsigned now)
 {
     int i;
-    if(info.state!=MF_BANK_READY || !valid_spec(b) || !g)return 0;
+    if(info.state!=MF_BANK_READY || !g)return 0;
+#if MF_MEGA_ARCADE
+    if(!b) {
+        if(!live || g->victory_state!=MF_VICTORY_LOAD_ARCADE)return 0;
+    }else
+#endif
+        if(!valid_spec(b))return 0;
     if(!g->started || g->paused || g->stage!=MF_STAGE_LEVEL1)return 0;
     for(i=0;i<MF_ENEMIES;i++)if(g->enemies[i].state!=MF_ENEMY_ABSENT)return 0;
     if(prefix_hash()!=prefix_lock)return failure(MF_BANK_PREFIX);
     if(palette_hash()!=palette_lock)return failure(MF_BANK_PALETTE);
-    if(jo_get_last_sprite_id()!=MF_ENEMY_PREFIX_DEFS+(int)live->definitions-1 ||
-       end_of(jo_get_last_sprite_id())!=0x10000u+MF_ENEMY_PREFIX_BYTES+live->bytes)return failure(MF_BANK_HANDLES);
-    pending=b;live->invalidate();info.state=MF_BANK_DRAIN;info.drains=0;last_tick=now;
+    int definitions=live?(int)live->definitions:0;
+    unsigned bytes=live?live->bytes:0;
+    if(jo_get_last_sprite_id()!=MF_ENEMY_PREFIX_DEFS+definitions-1 ||
+       end_of(jo_get_last_sprite_id())!=0x10000u+MF_ENEMY_PREFIX_BYTES+bytes)return failure(MF_BANK_HANDLES);
+    pending=b;
+    if(live)live->invalidate();
+    info.state=MF_BANK_DRAIN;info.drains=0;last_tick=now;
     return 1;
 }
 unsigned mf_enemy_bank_service(unsigned now)
@@ -105,14 +118,26 @@ unsigned mf_enemy_bank_service(unsigned now)
     JO_VDP1_FBCR=2;
 #endif
     next=pending;
-    jo_sprite_free_from(MF_ENEMY_PREFIX_DEFS);live=0;
+    if(live)jo_sprite_free_from(MF_ENEMY_PREFIX_DEFS);
+    live=0;
     if(jo_get_last_sprite_id()!=MF_ENEMY_PREFIX_DEFS-1 ||
        end_of(MF_ENEMY_PREFIX_DEFS-1)!=0x10000u+MF_ENEMY_PREFIX_BYTES){failure(MF_BANK_PREFIX);return info.state;}
     MF_PERF_BEGIN(install_start);
-    int installed=install(next,0);
+    int installed;
+#if MF_MEGA_ARCADE
+    if(!next) {
+        /* Bruce shares Buck's palette during combat. Restore it only after
+           the final suffix draw is no longer in flight. */
+        mf_bruce_restore_palette();
+        info.state=MF_BANK_READY;
+        info.error=0;
+        installed=1;
+    }else
+#endif
+        installed=install(next,0);
     MF_PERF_END(MF_PERF_INSTALL,install_start);
     if(installed) {
-        mf_perf_bank(info.state,next->kind,next->bytes);
+        mf_perf_bank(info.state,next?next->kind:0,next?next->bytes:0);
         ++info.swaps;
         /* Approved SGL automatic frame-change policy, not a sampled PTMR. */
 #if MF_BRUCE_RUNTIME

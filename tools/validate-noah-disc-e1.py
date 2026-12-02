@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Verify legacy RUN and street exclusions from the Noah disc against the approved asset layout."""
 import argparse
+import json
 from hashlib import sha256
 from pathlib import Path
 
 from wingsuit_disc import GFS_LIMIT, SECTOR, directory_records
+
+ARCADE_DIRECTORY = "COMBAT"
+ARCADE_ASSETS = Path(__file__).resolve().parents[1] / "assets/mega-arcade"
 
 LEGACY_RUN = frozenset(f"RN{index:02}.TGA" for index in range(24))
 LEGACY_STREET = frozenset(f"ST{index}.TGA" for index in range(1, 5))
@@ -48,7 +52,19 @@ def payload_digest(files):
     ).encode()).hexdigest()
 
 
-def validate_payloads(files):
+def arcade_payloads():
+    manifest = json.loads((ARCADE_ASSETS / "manifest.json").read_text())
+    return {f"{ARCADE_DIRECTORY}/{name}": (meta["bytes"], meta["sha256"])
+            for name, meta in manifest["files"].items()}
+
+
+def validate_payloads(files, mega_arcade=False):
+    if mega_arcade:
+        payloads = arcade_payloads()
+        for name, (size, digest) in payloads.items():
+            data = files[name]
+            assert len(data) == size and sha256(data).hexdigest() == digest, name
+        files = {name: data for name, data in files.items() if name not in payloads}
     assert "ST0.TGA" in files, "Startup requires ST0.TGA"
     remaining = EXCLUDED.intersection(files)
     assert not remaining, f"Excluded assets still present: {sorted(remaining)}"
@@ -63,12 +79,12 @@ def validate_payloads(files):
     assert payload_digest(previous) == APPROVED_PAYLOADS, "Approved disc payload inventory differs"
 
 
-def validate_stage(stage):
+def validate_stage(stage, mega_arcade=False):
     files = {
         path.relative_to(stage).as_posix(): path.read_bytes()
         for path in stage.rglob("*") if path.is_file() and path != stage / "0.bin"
     }
-    validate_payloads(files)
+    validate_payloads(files, mega_arcade)
 
 
 def inspect_disc(image, removed=()):
@@ -115,9 +131,12 @@ def inspect_disc(image, removed=()):
     return files, metadata, root_names, word(root, 10)
 
 
-def validate_disc(image):
+def validate_disc(image, mega_arcade=False):
     files, metadata, names, root_bytes = inspect_disc(image)
     assert len(names) <= GFS_LIMIT, "Root directory exceeds the GFS window"
+    if mega_arcade:
+        arcade_rows = tuple(f"{name}\t" for name in arcade_payloads())
+        metadata = [row for row in metadata if not row.startswith(arcade_rows)]
     assert len(names) == 234 and root_bytes == ROOT_BYTES, "Root directory geometry changed"
     for name, index in ROOT_LOOKUPS.items():
         assert index < GFS_LIMIT and names[index] == name, (name, index)
@@ -129,7 +148,7 @@ def validate_disc(image):
     assert rat_records == [f"{RAT}\t46\t0\t{b'RATBIRD.BIN;1'.hex()}\n"], rat_records
     previous = [row for row in metadata if not row.startswith((PICKUP + "\t", HEAVY + "\t", RAT + "\t"))]
     assert sha256("".join(previous).encode()).hexdigest() == APPROVED_RECORDS, "ISO directory records or order changed"
-    validate_payloads(files)
+    validate_payloads(files, mega_arcade)
 
 
 if __name__ == "__main__":
@@ -137,10 +156,11 @@ if __name__ == "__main__":
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--stage", type=Path)
     source.add_argument("--disc", type=Path)
+    parser.add_argument("--mega-arcade", action="store_true")
     args = parser.parse_args()
     if args.stage:
-        validate_stage(args.stage)
+        validate_stage(args.stage, args.mega_arcade)
         print("PASS Noah production staging: exactly the approved legacy RUN and street exclusions")
     else:
-        validate_disc(args.disc.read_bytes())
+        validate_disc(args.disc.read_bytes(), args.mega_arcade)
         print("PASS Noah production disc: exact assets and directory records, required lookups within GFS window")

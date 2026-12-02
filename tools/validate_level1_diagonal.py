@@ -135,6 +135,15 @@ HQ_DELTA.update({
     "docs/arcade-hud-targets.png", "docs/arcade-hud-bruce.png", "docs/arcade-hud-go.png",
     "docs/arcade-hud-native.png", "docs/arcade-hud-4x.png",
 })
+# Phase 1A adds an independent interior payload and preserves the exterior checks.
+HQ_DELTA.update({
+    "src/mega_arcade.h", "src/mega_arcade_data.h", "src/parallax.h",
+    "tools/pack-mega-arcade.py", "tools/validate-mega-arcade.py",
+    "docs/mega-arcade-phase1a.md",
+})
+HQ_DELTA.update(f"assets/mega-arcade/{name}" for name in (
+    "ARPACK.BIN", "AROFF.BIN", "ARMAP.BIN", "ARPAL.BIN", "ARCADE.SEQ", "manifest.json",
+))
 PHASE_DELTA |= HQ_DELTA
 
 

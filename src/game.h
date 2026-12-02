@@ -1,6 +1,12 @@
 #ifndef MF_GAME_H
 #define MF_GAME_H
 #include "input.h"
+#ifndef MF_MEGA_ARCADE
+#define MF_MEGA_ARCADE 0
+#endif
+#if MF_MEGA_ARCADE
+#include "mega_arcade.h"
+#endif
 #include "combat_config.h"
 #include "dash_config.h"
 #include "run_bat_config.h"
@@ -101,7 +107,11 @@ typedef struct {
 #if MF_LEVEL1_PROGRESSION
 enum {
     MF_VICTORY_INACTIVE, MF_VICTORY_DEFEAT, MF_VICTORY_HOLD,
-    MF_VICTORY_WALK, MF_VICTORY_FADE, MF_VICTORY_INTERIOR
+    MF_VICTORY_WALK, MF_VICTORY_FADE,
+#if MF_MEGA_ARCADE
+    MF_VICTORY_LOAD_ARCADE, MF_VICTORY_FADE_IN,
+#endif
+    MF_VICTORY_INTERIOR
 };
 #endif
 typedef struct {
@@ -158,6 +168,9 @@ typedef struct {
     unsigned char encounter_coop; /* Latched until the next encounter or restart. */
     unsigned short victory_tick;
     unsigned char victory_state, victory_right_player;
+#if MF_MEGA_ARCADE
+    unsigned char in_arcade;
+#endif
     mf_flame_fuel fuel[MF_PLAYERS];
     mf_juice_can juice_cans[MF_JUICE_CANS];
     mf_heavy_knockback heavy[MF_PLAYERS];
@@ -181,6 +194,9 @@ int mf_vehicle_warning_lane(const mf_game *g);
 #endif
 int mf_enemy_count(const mf_game *g);
 int mf_enemy_limit(const mf_game *g);
+#if MF_MEGA_ARCADE
+void mf_game_enter_arcade(mf_game *game);
+#endif
 void mf_game_init(mf_game *g);
 void mf_game_step(mf_game *g,unsigned held,unsigned pressed);
 void mf_game_step_coop(mf_game *g,const unsigned held[2],const unsigned pressed[2]);

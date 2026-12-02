@@ -122,6 +122,13 @@ static void check_menu_and_population(void)
     mf_game_init(&g);
     for(int section=0;section<MF_SECTION_COUNT;section++) {
         mf_section_init(&g,(mf_section)section);
+#if MF_MEGA_ARCADE
+        if(section==MF_SECTION_ARCADE) {
+            assert(g.victory_state==MF_VICTORY_LOAD_ARCADE && !g.in_arcade);
+            assert(!mf_encounter_restart(&g));
+            continue;
+        }
+#endif
         assert(g.encounter_index==rows[section]);
         assert(g.encounter_kos==(section>=MF_SECTION_BRUCE?6:0));
         assert((section>=MF_SECTION_BRUCE)==g.encounter_cleared);
@@ -488,7 +495,12 @@ static void check_victory(unsigned survivors,int x0,int x1,int y0,int y1)
     assert(!g.players[0].active || !g.players[0].height);
     const unsigned pause[]={MF_START,0};
     int fade_ticks=0, diagonal[2]={0}, horizontal[2]={0};
-    for(int t=0;t<420 && g.victory_state!=MF_VICTORY_INTERIOR;t++) {
+#if MF_MEGA_ARCADE
+    const int black=MF_VICTORY_LOAD_ARCADE;
+#else
+    const int black=MF_VICTORY_INTERIOR;
+#endif
+    for(int t=0;t<420 && g.victory_state!=black;t++) {
         int camera=g.camera;
         int y[]={g.players[0].y,g.players[1].y};
         mf_game_step_inputs(&g,manual,manual,survivors);
@@ -525,7 +537,7 @@ static void check_victory(unsigned survivors,int x0,int x1,int y0,int y1)
             }
         }
     }
-    assert(fade_ticks==MF_VICTORY_FADE_TICKS && g.victory_state==MF_VICTORY_INTERIOR);
+    assert(fade_ticks==MF_VICTORY_FADE_TICKS && g.victory_state==black);
     assert(!mf_enemy_count(&g) && g.spawn_wait==1);
     for(int i=0;i<MF_PLAYERS;i++)if(survivors&(1u<<i)) {
         int expected=MF_VICTORY_TARGET_X;
@@ -538,10 +550,27 @@ static void check_victory(unsigned survivors,int x0,int x1,int y0,int y1)
     mf_dev_stage_skip(&g,skip);
     assert(g.stage==MF_STAGE_LEVEL1);
     mf_game_step_inputs(&g,manual,manual,3);
-    assert(g.victory_state==MF_VICTORY_INTERIOR && !g.events);
+    assert(g.victory_state==black && !g.events);
     assert(g.score==1234 && g.stage_kills==26 && g.players[0].health==43 && g.players[1].health==57);
     assert((unsigned)(g.players[0].active+2*g.players[1].active)==survivors);
     assert(mf_section_current(&g,MF_SECTION_GARAGE)==MF_SECTION_BRUCE);
+#if MF_MEGA_ARCADE
+    int fuel=g.fuel[0].amount;
+    mf_game_enter_arcade(&g);
+    assert(g.victory_tick==MF_VICTORY_FADE_TICKS-1 && !g.camera && !g.camera_floor);
+    assert(g.in_arcade && !g.bruce.active && !g.vehicle_dir && !encounter_locked(&g));
+    assert(mf_section_current(&g,MF_SECTION_GARAGE)==MF_SECTION_ARCADE);
+    for(int i=0;i<MF_PLAYERS;i++)if(survivors&(1u<<i)) {
+        int expected=MF_ARCADE_ENTRY_X;
+        if(survivors==3)expected+=(i==g.victory_right_player?1:-1)*MF_ARCADE_ENTRY_SPACING/2;
+        assert(g.players[i].x==expected*256 && g.players[i].y==MF_ARCADE_ENTRY_Y*256);
+    }
+    for(int t=0;t<MF_VICTORY_FADE_TICKS-1;t++)
+        mf_game_step_inputs(&g,manual,manual,survivors);
+    assert(!g.victory_state && !g.paused && g.score==1234 && g.fuel[0].amount==fuel);
+    assert(g.players[0].health==43 && g.players[1].health==57 && g.stage_kills==26);
+    assert((unsigned)(g.players[0].active+2*g.players[1].active)==survivors);
+#endif
     mf_game_step_inputs(&g,manual,pause,3);
     assert(g.paused);
     mf_dev_stage_skip(&g,skip);
@@ -552,6 +581,50 @@ static void check_victory(unsigned survivors,int x0,int x1,int y0,int y1)
     tick(&g,0,0,3);
     assert(!g.victory_state);
 }
+
+#if MF_MEGA_ARCADE
+static void explore_arcade(void)
+{
+    mf_game g;
+    mf_game_init(&g);
+    mf_section_init(&g,MF_SECTION_ARCADE);
+    mf_game_enter_arcade(&g);
+    for(int t=0;t<MF_VICTORY_FADE_TICKS;t++)tick(&g,0,0,1);
+
+    for(int t=0;t<400;t++)tick(&g,MF_RIGHT,0,1);
+    assert(g.players[0].x==MF_ARCADE_RIGHT*256 && g.camera==MF_ARCADE_CAMERA_MAX);
+    unsigned idle[]={0,0},join[]={0,MF_START},jump[]={MF_B,0};
+    mf_game_step_inputs(&g,idle,join,3);
+    assert(g.players[1].active && g.players[1].x<=MF_ARCADE_RIGHT*256);
+    assert(g.players[1].y>=mf_arcade_rear(g.players[1].x/256)*256);
+    mf_game_step_inputs(&g,idle,jump,3);
+    assert(g.players[0].height>0 && (g.events&MF_JUMP_SOUND));
+    for(int t=0;t<500;t++) {
+        tick(&g,MF_LEFT,0,3);
+        assert(abs_i(g.players[0].x-g.players[1].x)<=MF_WORLD_PAIR_SPAN*256);
+    }
+    for(int t=0;t<500;t++)tick(&g,MF_LEFT|MF_DOWN,MF_LEFT|MF_DOWN,3);
+    assert(!g.camera && !g.camera_floor && g.players[0].x==MF_ARCADE_LEFT*256);
+
+    g.camera=250;
+    g.players[0].x=450*256;
+    g.players[0].y=185*256;
+    for(int t=0;t<70;t++)tick(&g,MF_UP,0,1);
+    assert(g.players[0].y==151*256);
+    for(int t=0;t<45;t++)tick(&g,MF_RIGHT,0,1);
+    assert(g.players[0].x/256==477);
+    for(int t=0;t<50;t++)tick(&g,MF_RIGHT|MF_DOWN,0,1);
+    assert(g.players[0].x/256>478);
+    for(int t=0;t<100;t++)tick(&g,MF_DOWN,0,1);
+    assert(g.players[0].y==MF_ARCADE_FRONT*256);
+    assert(!live_enemies(&g) && !g.bruce.active && !g.vehicle_dir);
+    assert(!mf_encounter_restart(&g));
+    mf_section_init(&g,MF_SECTION_ARCADE);
+    assert(!g.in_arcade && g.victory_state==MF_VICTORY_LOAD_ARCADE);
+    mf_section_init(&g,MF_SECTION_OPENING);
+    assert(!g.in_arcade && !g.victory_state && encounter_locked(&g));
+}
+#endif
 
 static void check_drop_in_quotas(void)
 {
@@ -678,5 +751,9 @@ int main(void)
     check_victory(3,3174,2890,229,183);
     check_victory(3,2890,3000,183,229);
     check_victory(3,3150,3174,183,229);
+#if MF_MEGA_ARCADE
+    explore_arcade();
+    puts("PASS Mega Arcade: black-screen handoff, solo and co-op traversal, jump, collisions, camera tether and checkpoint reset");
+#endif
     puts("PASS P1: four encounter quotas, gates, exact credit, spawn cutoff, solo/co-op, checkpoints, vehicle, Bruce, pause handoff, variable walkable depth and victory cinematic");
 }

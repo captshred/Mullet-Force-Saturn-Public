@@ -9,6 +9,43 @@
 static int live_ready,live_error;
 #if MF_LEVEL1_WORLD_FLOW
 #include "intersection_data.h"
+#if MF_MEGA_ARCADE
+#include "mega_arcade.h"
+#define MF_ARCADE_BACKGROUND_DECODER
+#include "mega_arcade_data.h"
+#endif
+
+typedef struct {
+    unsigned tiles, blocks, packed_bytes, payload_bytes, offset_bytes, map_bytes, nodes;
+    int width, rows;
+    const short (*huffman)[2];
+    const char *pack, *offsets, *map;
+} world_background;
+
+static const world_background exterior = {
+    MF_INTERSECTION_TILES, MF_INTERSECTION_BLOCKS, MF_INTERSECTION_PACK_BYTES,
+    MF_INTERSECTION_PACK_DATA_BYTES, MF_INTERSECTION_OFFSET_BYTES, MF_INTERSECTION_MAP_BYTES,
+    MF_INTERSECTION_HUFF_NODES, MF_INTERSECTION_WIDTH, MF_INTERSECTION_ROWS,
+    mf_intersection_huffman,"IXPACK.BIN","IXOFF.BIN","IXMAP.BIN"
+};
+#if MF_MEGA_ARCADE
+static const world_background arcade = {
+    MF_ARCADE_TILES, MF_ARCADE_BLOCKS, MF_ARCADE_PACK_BYTES, MF_ARCADE_PACK_DATA_BYTES,
+    MF_ARCADE_OFFSET_BYTES, MF_ARCADE_MAP_BYTES, MF_ARCADE_HUFF_NODES,
+    MF_ARCADE_WIDTH, MF_ARCADE_ROWS, mf_arcade_huffman,"ARPACK.BIN","AROFF.BIN","ARMAP.BIN"
+};
+static unsigned short exterior_palette[255];
+static int world_arcade;
+#endif
+static const world_background *background=&exterior;
+
+static int world_camera_y(int camera)
+{
+#if MF_MEGA_ARCADE
+    if(world_arcade)return 0;
+#endif
+    return mf_world_camera_y(camera);
+}
 /* Load-time CPU source, fixed 1664-tile A0 residency. Neither SDK-owned bank
    nor the existing NBG2 skyline allocation is borrowed for facade graphics. */
 static unsigned char *world_chunks;
@@ -19,6 +56,9 @@ static unsigned char *world_packed;
 #define MF_WORLD_PACK_LIMIT 0x00300000u
 #define MF_WORLD_RAW_BYTES (MF_INTERSECTION_BLOCKS*512u)
 #define MF_WORLD_PACK_ADDRESS (MF_WORLD_PACK_LIMIT-MF_WORLD_RAW_BYTES)
+#if MF_MEGA_ARCADE && (MF_ARCADE_TILES > MF_INTERSECTION_TILES || MF_ARCADE_TILES < MF_INTERSECTION_CACHE_TILES)
+#error "Arcade tiles must fit the shared source index and cache tables"
+#endif
 #if MF_WORLD_PACK_ADDRESS < 0x00200000u || MF_INTERSECTION_PACK_BYTES > MF_WORLD_RAW_BYTES
 #error "Background tiles exceed low work RAM"
 #endif
@@ -27,7 +67,6 @@ static unsigned short *world_refs;
 static unsigned char world_decoded[512];
 #define MF_WORLD_PACK_SECTOR 2048u
 #define MF_WORLD_PACK_CHUNK 65536u
-#define MF_WORLD_PACK_STORAGE ((MF_INTERSECTION_PACK_BYTES<MF_WORLD_PACK_CHUNK?MF_INTERSECTION_PACK_BYTES:MF_WORLD_PACK_CHUNK)+4u)
 #define MF_WORLD_BACKGROUND_HEAP (MF_INTERSECTION_MAP_BYTES+4u+MF_INTERSECTION_OFFSET_BYTES+4u+MF_INTERSECTION_TILES*2u)
 #define MF_WORLD_VIEW_ROWS 32
 static void world_release(void) {
@@ -50,7 +89,8 @@ static int world_read(const char *name,void *dst,int expected) {
    The pack is one file; seek by sector before each read so a retry after
    a short transfer restarts at the same offset. */
 static int world_pack_read(unsigned char *target) {
-    int id=GFS_NameToId((Sint8 *)"IXPACK.BIN"),ok=0;
+    int id=GFS_NameToId((Sint8 *)background->pack),ok=0;
+    unsigned packed_bytes=background->packed_bytes;
     GfsHn file;
     Sint32 sector=0,count=0,last=0;
     unsigned char *staging=JO_NULL;
@@ -58,13 +98,13 @@ static int world_pack_read(unsigned char *target) {
     if(id<0 || !(file=GFS_Open(id)))return 0;
     GFS_GetFileSize(file,&sector,&count,&last);
     if(sector!=MF_WORLD_PACK_SECTOR ||
-       count!=(MF_INTERSECTION_PACK_BYTES+MF_WORLD_PACK_SECTOR-1)/MF_WORLD_PACK_SECTOR ||
-       last!=(Sint32)(MF_INTERSECTION_PACK_BYTES-(count-1)*MF_WORLD_PACK_SECTOR))goto done;
-    staging=jo_malloc_with_behaviour(MF_WORLD_PACK_STORAGE,JO_MALLOC_TRY_REUSE_BLOCK);
+       count!=(Sint32)((packed_bytes+MF_WORLD_PACK_SECTOR-1)/MF_WORLD_PACK_SECTOR) ||
+       last!=(Sint32)(packed_bytes-(count-1)*MF_WORLD_PACK_SECTOR))goto done;
+    staging=jo_malloc_with_behaviour(MF_WORLD_PACK_CHUNK+4u,JO_MALLOC_TRY_REUSE_BLOCK);
     if(!staging)goto done;
-    for(offset=0;offset<MF_INTERSECTION_PACK_BYTES;offset+=bytes) {
+    for(offset=0;offset<packed_bytes;offset+=bytes) {
         unsigned i,retry,sectors;
-        bytes=MF_INTERSECTION_PACK_BYTES-offset;
+        bytes=packed_bytes-offset;
         if(bytes>MF_WORLD_PACK_CHUNK)bytes=MF_WORLD_PACK_CHUNK;
         sectors=(bytes+MF_WORLD_PACK_SECTOR-1)/MF_WORLD_PACK_SECTOR;
         for(retry=0;retry<3;retry++)
@@ -80,16 +120,19 @@ done:
     return ok;
 }
 static int world_pack_load(void) {
-    unsigned char *packed=(unsigned char *)MF_WORLD_PACK_ADDRESS;
-    world_release();
-    if(!world_pack_read(packed))return 0;
+    unsigned raw_bytes=background->blocks*512u;
+    unsigned heap_bytes=background->map_bytes+background->offset_bytes+8u+background->tiles*2u;
+    unsigned char *packed=(unsigned char *)(MF_WORLD_PACK_LIMIT-raw_bytes);
+    if(raw_bytes>MF_WORLD_RAW_BYTES || background->packed_bytes>raw_bytes ||
+       heap_bytes>MF_WORLD_BACKGROUND_HEAP || !world_pack_read(packed))return 0;
     world_packed=packed;
-    world_heap=jo_malloc_with_behaviour(MF_WORLD_BACKGROUND_HEAP,JO_MALLOC_TRY_REUSE_BLOCK);
+    if(!world_heap)
+        world_heap=jo_malloc_with_behaviour(MF_WORLD_BACKGROUND_HEAP,JO_MALLOC_TRY_REUSE_BLOCK);
     if(!world_heap)return 0;
     if((unsigned long)world_heap+MF_WORLD_BACKGROUND_HEAP>0x060c0000u)return 0;
     world_chunks=world_heap;
-    world_offsets=world_chunks+MF_INTERSECTION_MAP_BYTES+4u;
-    world_refs=(unsigned short *)(world_offsets+MF_INTERSECTION_OFFSET_BYTES+4u);
+    world_offsets=world_chunks+background->map_bytes+4u;
+    world_refs=(unsigned short *)(world_offsets+background->offset_bytes+4u);
     return 1;
 }
 
@@ -100,14 +143,14 @@ static unsigned world_offset(unsigned group) {
 }
 static int world_decode(unsigned group) {
     unsigned at,end,bit=0,out=0;
-    if(group>=MF_INTERSECTION_BLOCKS)return 0;
+    if(group>=background->blocks)return 0;
     at=world_offset(group);end=world_offset(group+1);
-    if(at>=end || end>MF_INTERSECTION_PACK_DATA_BYTES)return 0;
+    if(at>=end || end>background->payload_bytes)return 0;
     while(out<512) {
         int node=0;unsigned n,d=0,i;
         while(node>=0) {
-            if((unsigned)node>=MF_INTERSECTION_HUFF_NODES || at>=end)return 0;
-            node=mf_intersection_huffman[node][(world_packed[at]>>(7-bit))&1];
+            if((unsigned)node>=background->nodes || at>=end)return 0;
+            node=background->huffman[node][(world_packed[at]>>(7-bit))&1];
             if(++bit==8){bit=0;++at;}
         }
         n=(unsigned)(-node-1);
@@ -127,8 +170,8 @@ static int world_decode(unsigned group) {
 static int world_expand(void)
 {
     unsigned group,i;
-    if(world_offset(0)!=0 || world_offset(MF_INTERSECTION_BLOCKS)!=MF_INTERSECTION_PACK_DATA_BYTES)return 0;
-    for(group=MF_INTERSECTION_BLOCKS;group--;) {
+    if(world_offset(0)!=0 || world_offset(background->blocks)!=background->payload_bytes)return 0;
+    for(group=background->blocks;group--;) {
         /* The output cannot overwrite bytes needed by an earlier block.
            Decode through scratch because this block's ranges may overlap. */
         if(world_offset(group)>group*512u || !world_decode(group))return 0;
@@ -149,11 +192,11 @@ enum { WORLD_GUARD_COLUMNS=43, WORLD_PREFETCH_TILES=8, WORLD_PREFETCH_CELLS=48 }
 
 static world_rect world_window(int camera)
 {
-    int scroll=mf_world_camera_y(camera);
+    int scroll=world_camera_y(camera);
     int top=scroll>0?(scroll-1)/8:0;
     int bottom=top+MF_WORLD_VIEW_ROWS;
     world_rect result={camera/8-1,camera/8-1+WORLD_GUARD_COLUMNS,top,
-        bottom<MF_INTERSECTION_ROWS?bottom:MF_INTERSECTION_ROWS};
+        bottom<background->rows?bottom:background->rows};
     return result;
 }
 
@@ -166,13 +209,16 @@ static unsigned world_pattern(int column,int y)
 {
     int at;
     if(column<0)column=0;
-    if(column>=MF_INTERSECTION_WIDTH/8)column=MF_INTERSECTION_WIDTH/8-1;
-    at=((column/16*MF_INTERSECTION_ROWS+y)*16+column%16)*2;
+    if(column>=background->width/8)column=background->width/8-1;
+    at=((column/16*background->rows+y)*16+column%16)*2;
     return (unsigned)(world_chunks[at]<<8)|world_chunks[at+1];
 }
 
 static unsigned world_render_pattern(int column,int y)
 {
+#if MF_MEGA_ARCADE
+    if(world_arcade)return world_pattern(column,y);
+#endif
     if(column<160 && y<7)return MF_INTERSECTION_BLANK;
     return world_pattern(column,y);
 }
@@ -180,7 +226,7 @@ static unsigned world_render_pattern(int column,int y)
 static void world_cache_reset(void)
 {
     unsigned i;
-    for(i=0;i<MF_INTERSECTION_TILES;i++){world_slot[i]=-1;world_refs[i]=0;}
+    for(i=0;i<background->tiles;i++){world_slot[i]=-1;world_refs[i]=0;}
     for(i=0;i<MF_INTERSECTION_CACHE_TILES;i++){world_source[i]=i;world_slot[i]=(short)i;}
     world_ring=world_previous=world_ahead=(world_rect){0,0,0,0};
     world_victim=world_ahead_cursor=0;
@@ -267,7 +313,8 @@ static void world_prefetch(int camera)
     unsigned cells=0,uploads=0;
     int follow=camera+8*world_scroll_dir;
     if(follow<0)follow=0;
-    if(follow>MF_WORLD_CAMERA_MAX)follow=MF_WORLD_CAMERA_MAX;
+    int camera_max=background->width-320;
+    if(follow>camera_max)follow=camera_max;
     next=world_window(follow);
     if(!world_same_window(next,world_ahead)) {
         world_ahead=next;
@@ -339,6 +386,46 @@ static void world_map_update(int camera)
     }
     world_prefetch(camera);
 }
+
+static int world_install(void)
+{
+    unsigned i;
+    if(!world_pack_load() ||
+       !world_read(background->offsets,world_offsets,background->offset_bytes) ||
+       !world_read(background->map,world_chunks,background->map_bytes))return 0;
+    for(i=0;i<background->map_bytes;i+=2)
+        if(((unsigned)(world_chunks[i]<<8)|world_chunks[i+1])>=background->tiles)return 0;
+    if(!world_expand())return 0;
+    for(i=0;i<MF_INTERSECTION_CACHE_TILES;i++)world_upload(i,i);
+    world_cache_reset();
+    return 1;
+}
+
+#if MF_MEGA_ARCADE
+int mf_parallax_set_arcade(int interior, unsigned short *palette)
+{
+    unsigned int colors[129]; /* Aligned, with room for Jo's trailing NUL. */
+    int ok;
+    if(world_arcade==interior)return live_ready;
+    if(interior && GFS_NameToId((Sint8 *)"COMBAT")<0)return 0;
+    slTVOff();
+    background=interior?&arcade:&exterior;
+    if(interior)jo_fs_cd("COMBAT");
+    ok=(!interior || world_read("ARPAL.BIN",colors,512)) && world_install();
+    if(interior)jo_fs_cd(JO_PARENT_DIR);
+    if(!ok || slScrAutoDisp(NBG0ON|NBG1ON|(interior?0:NBG2ON))<0) {
+        live_ready=0;live_error=861;slTVOn();return 0;
+    }
+    if(interior) {
+        for(unsigned i=0;i<255;i++)exterior_palette[i]=palette[i];
+        jo_palette_to_cram((unsigned short *)colors+1,palette,255);
+    }else jo_palette_to_cram(exterior_palette,palette,255);
+    world_arcade=interior;
+    world_map_update(0);
+    slTVOn();
+    return 1;
+}
+#endif
 #endif
 static int live_copy(const char *name,void *dst,int bytes)
 {
@@ -360,17 +447,7 @@ int mf_parallax_load(void)
     slScrWindow1(1,1,319,55);slScrWindowModeNbg2(win1_IN);
     if(slScrAutoDisp(NBG0ON|NBG1ON|NBG2ON)<0)goto failed;
 #if MF_LEVEL1_WORLD_FLOW
-    if(!world_pack_load() ||
-       !world_read("IXOFF.BIN",world_offsets,MF_INTERSECTION_OFFSET_BYTES) ||
-       !world_read("IXMAP.BIN",world_chunks,MF_INTERSECTION_MAP_BYTES))goto failed;
-    {
-        unsigned i;
-        for(i=0;i<MF_INTERSECTION_MAP_BYTES;i+=2)
-            if(((unsigned)(world_chunks[i]<<8)|world_chunks[i+1])>=MF_INTERSECTION_TILES)goto failed;
-        if(!world_expand())goto failed;
-        for(i=0;i<MF_INTERSECTION_CACHE_TILES;i++)world_upload(i,i);
-    }
-    world_cache_reset();
+    if(!world_install())goto failed;
 #endif
     live_ready=1;slTVOn();return 1;
 failed:
@@ -390,8 +467,12 @@ void mf_parallax_game_draw(int camera)
     /* Same +1 raster registration and border culling as the approved street.
        Fractional quarter-speed fixed point avoids integer-camera stepping. */
 #if MF_LEVEL1_WORLD_FLOW
-    slScrPosNbg1((camera-1)*65536,(mf_world_camera_y(camera)-1)*65536);
-    slScrWindow0(camera%128==0?1:0,mf_world_camera_y(camera)==0?1:0,319,239);
+    int camera_y=world_camera_y(camera);
+    slScrPosNbg1((camera-1)*65536,(camera_y-1)*65536);
+    slScrWindow0(camera%128==0?1:0,camera_y==0?1:0,319,239);
+#if MF_MEGA_ARCADE
+    if(world_arcade)return;
+#endif
 #else
     slScrPosNbg1((camera-1)*65536,-65536);
     slScrWindow0(camera%128==0?1:0,1,319,239);

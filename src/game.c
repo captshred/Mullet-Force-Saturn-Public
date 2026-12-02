@@ -165,7 +165,11 @@ static const mf_encounter_definition *encounter(const mf_game *g)
 
 static int encounter_locked(const mf_game *g)
 {
-    return g->stage == MF_STAGE_LEVEL1 && !g->bruce.active && !g->encounter_cleared;
+    return g->stage == MF_STAGE_LEVEL1 && !g->bruce.active && !g->encounter_cleared
+#if MF_MEGA_ARCADE
+        && !g->in_arcade
+#endif
+        ;
 }
 
 static int encounter_left(const mf_game *g)
@@ -189,7 +193,11 @@ int mf_encounter_quota(const mf_game *g)
 int mf_encounter_go(const mf_game *g)
 {
     return g->started && !g->paused && g->stage == MF_STAGE_LEVEL1 &&
-           !g->bruce.active && !g->bruce.approach && g->encounter_cleared;
+           !g->bruce.active && !g->bruce.approach && g->encounter_cleared
+#if MF_MEGA_ARCADE
+           && !g->in_arcade
+#endif
+           ;
 }
 
 int mf_encounter_garage_cleared(const mf_game *g)
@@ -392,9 +400,13 @@ static void recover_player(mf_game *g,int index,int joining)
 #if MF_LEVEL1_WORLD_FLOW
     x+=g->camera;
 #endif
-    if((joining || g->players[1].active) && living(other)) {x=clamp(other->x/256+(index?40:-40),MF_WORLD_LEFT,MF_WORLD_RIGHT);y=other->y/256;}
+    int left=MF_WORLD_LEFT,right=MF_WORLD_RIGHT;
+#if MF_MEGA_ARCADE
+    if(g->in_arcade) {left=MF_ARCADE_LEFT;right=MF_ARCADE_RIGHT;}
+#endif
+    if((joining || g->players[1].active) && living(other)) {x=clamp(other->x/256+(index?40:-40),left,right);y=other->y/256;}
     if(joining) {
-        int lo=clamp(g->camera+32,MF_WORLD_LEFT,MF_WORLD_RIGHT),hi=clamp(g->camera+288,MF_WORLD_LEFT,MF_WORLD_RIGHT);
+        int lo=clamp(g->camera+32,left,right),hi=clamp(g->camera+288,left,right);
         if(x>hi && living(other))x=other->x/256-40;
         x=clamp(x,lo,hi);
         if(living(other))y=other->y/256+(other->y>200*256?-20:20);
@@ -411,6 +423,9 @@ static void recover_player(mf_game *g,int index,int joining)
     g->heavy[index]=(mf_heavy_knockback){0};
 #endif
     *p=(mf_player){0};p->active=1;p->health=MF_PLAYER_MAX_HEALTH;p->x=x*256;p->y=mf_world_clamp_y(p->x,y*256);
+#if MF_MEGA_ARCADE
+    if(g->in_arcade)p->y=mf_arcade_clamp_y(p->x,y*256);
+#endif
     p->facing=1;p->invulnerable=120;p->a_blocked=1;
 #if MF_BRUCE_RUNTIME
     if(bruce_arena_active(g))contain_arena_player(p);
@@ -560,7 +575,11 @@ static void move_player_world(mf_game *g,int index,int delta)
     mf_player *p=&g->players[index];
     int lo=(g->camera+26)*256,hi=(g->camera+294)*256;
     const mf_player *other=&g->players[1-index];
-    if(hi>MF_WORLD_RIGHT*256)hi=MF_WORLD_RIGHT*256;
+    int limit=MF_WORLD_RIGHT;
+#if MF_MEGA_ARCADE
+    if(g->in_arcade)limit=MF_ARCADE_RIGHT;
+#endif
+    if(hi>limit*256)hi=limit*256;
 #if MF_LEVEL1_PROGRESSION
     if(encounter_locked(g)) {
         lo=encounter_left(g)*256;
@@ -571,7 +590,11 @@ static void move_player_world(mf_game *g,int index,int delta)
         if(p->x>=other->x && delta>0 && other->x+MF_WORLD_PAIR_SPAN*256<hi)hi=other->x+MF_WORLD_PAIR_SPAN*256<p->x?p->x:other->x+MF_WORLD_PAIR_SPAN*256;
         if(p->x<other->x && delta<0 && other->x-MF_WORLD_PAIR_SPAN*256>lo)lo=other->x-MF_WORLD_PAIR_SPAN*256>p->x?p->x:other->x-MF_WORLD_PAIR_SPAN*256;
     }
-    p->x=clamp(p->x+delta,lo,hi);
+    int x=clamp(p->x+delta,lo,hi);
+#if MF_MEGA_ARCADE
+    if(g->in_arcade && p->y<mf_arcade_rear(x/256)*256)return;
+#endif
+    p->x=x;
 }
 #endif
 
@@ -1450,7 +1473,10 @@ static const mf_section_definition sections[MF_SECTION_COUNT] = {
     {"VEHICLE AMBUSH", MF_VEHICLE_TRIGGER_X, MF_VEHICLE_TRIGGER_X, 2098},
     {"PARKING GARAGE", MF_WORLD_SLOPE_END, MF_BRUCE_LOT_RETURN, 2498},
     {"BRUCE MINI-BOSS", MF_BRUCE_LOT_FIRST, MF_BRUCE_LOT_FIRST, MF_BRUCE_REVEAL_CAMERA},
-    {"MEGA ARCADE APRON", MF_BRUCE_ARCADE_DOORS, MF_BRUCE_ARCADE_DOORS, MF_WORLD_CAMERA_MAX}
+    {"MEGA ARCADE APRON", MF_BRUCE_ARCADE_DOORS, MF_BRUCE_ARCADE_DOORS, MF_WORLD_CAMERA_MAX},
+#if MF_MEGA_ARCADE
+    {"MEGA ARCADE INTERIOR", 0, MF_ARCADE_ENTRY_X, 0}
+#endif
 };
 
 const char *mf_section_name(mf_section section)
@@ -1467,6 +1493,9 @@ mf_section mf_section_current(const mf_game *g, mf_section previous)
         if (g->players[i].x / 256 > lead) lead = g->players[i].x / 256;
     }
 #if MF_LEVEL1_PROGRESSION
+#if MF_MEGA_ARCADE
+    if (g->in_arcade) return MF_SECTION_ARCADE;
+#endif
     if (g->victory_state) return MF_SECTION_BRUCE;
 #endif
     if (!living_players) return previous;
@@ -1496,6 +1525,14 @@ void mf_section_init(mf_game *g, mf_section section)
     g->god_mode = god_mode;
     g->started = 1;
     g->debug = debug;
+#if MF_MEGA_ARCADE
+    if(section==MF_SECTION_ARCADE) {
+        if(coop)recover_player(g,1,1);
+        g->victory_right_player=1;
+        g->victory_state=MF_VICTORY_LOAD_ARCADE;
+        return;
+    }
+#endif
     g->camera = def->camera;
     g->camera_floor = mf_world_checkpoint(g->camera);
     g->players[0].x = def->entry * 256;
@@ -1546,6 +1583,9 @@ void mf_section_init(mf_game *g, mf_section section)
 #if MF_LEVEL1_PROGRESSION
 int mf_encounter_restart(mf_game *g)
 {
+#if MF_MEGA_ARCADE
+    if(g->in_arcade || g->victory_state)return 0;
+#endif
     if(g->bruce.active || g->players[0].x>=MF_BRUCE_LOT_FIRST*256 ||
        (living(&g->players[1]) && g->players[1].x>=MF_BRUCE_LOT_FIRST*256))return 0;
     unsigned index=g->encounter_index;
@@ -1770,7 +1810,11 @@ static void player_step(mf_game *g,int index,unsigned held,unsigned pressed)
 #else
     p->x=clamp(p->x+dx*horizontal_speed,MF_WORLD_LEFT*256,MF_WORLD_RIGHT*256);
 #endif
-    p->y=mf_world_clamp_y(p->x,p->y+dy*speed*3/4);
+#if MF_MEGA_ARCADE
+    if(g->in_arcade)p->y=mf_arcade_clamp_y(p->x,p->y+dy*speed*3/4);
+    else
+#endif
+        p->y=mf_world_clamp_y(p->x,p->y+dy*speed*3/4);
     p->moving=dx||dy;if(p->moving)++p->walk;else p->walk=0;
 #if MF_DASH_ENABLED
     if(g->dash[index].dir)g->dash[index].anim=(g->dash[index].anim+MF_DASH_ANIM_NUM)%
@@ -1975,11 +2019,17 @@ static void update_camera(mf_game *g)
             int camera_max=MF_WORLD_CAMERA_MAX;
 #if MF_LEVEL1_PROGRESSION
             if(encounter_locked(g))camera_max=mf_encounter_camera_cap(encounter(g));
+#if MF_MEGA_ARCADE
+            if(g->in_arcade)camera_max=MF_ARCADE_CAMERA_MAX;
+#endif
 #endif
             target=clamp(target,camera_min,camera_max);
             delta=clamp(target-g->camera,-MF_WORLD_CAMERA_STEP,MF_WORLD_CAMERA_STEP);
             g->camera+=delta;
-            if(mf_world_checkpoint(g->camera)>g->camera_floor)g->camera_floor=mf_world_checkpoint(g->camera);
+#if MF_MEGA_ARCADE
+            if(!g->in_arcade)
+#endif
+                if(mf_world_checkpoint(g->camera)>g->camera_floor)g->camera_floor=mf_world_checkpoint(g->camera);
         }
     }
 #else
@@ -2012,9 +2062,43 @@ static void victory_begin(mf_game *g)
     }
 }
 
+#if MF_MEGA_ARCADE
+void mf_game_enter_arcade(mf_game *g)
+{
+    int coop=g->players[0].active && g->players[1].active;
+    g->in_arcade=1;
+    g->victory_state=MF_VICTORY_FADE_IN;
+    g->victory_tick=MF_VICTORY_FADE_TICKS-1;
+    g->camera=g->camera_floor=0;
+    g->bruce=(mf_bruce){0};
+    g->vehicle_tick=VEHICLE_END+1;
+    g->vehicle_dir=0;
+    g->street_spawns_suspended=0;
+    retire_juice_cans(g);
+    for(int i=0;i<MF_ENEMIES;i++)g->enemies[i]=(mf_enemy){0};
+    for(int i=0;i<MF_PLAYERS;i++) {
+        mf_player *p=&g->players[i];
+        if(!p->active)continue;
+        int offset=coop?(i==g->victory_right_player?1:-1)*MF_ARCADE_ENTRY_SPACING/2:0;
+        p->x=(MF_ARCADE_ENTRY_X+offset)*256;
+        p->y=MF_ARCADE_ENTRY_Y*256;
+        p->height=p->vz=p->moving=p->walk=0;
+        g->hud_target[i]=0;
+    }
+}
+#endif
+
 static void victory_step(mf_game *g)
 {
+#if MF_MEGA_ARCADE
+    if(g->victory_state==MF_VICTORY_LOAD_ARCADE)return;
+    if(g->victory_state==MF_VICTORY_FADE_IN) {
+        if(--g->victory_tick==0)g->victory_state=MF_VICTORY_INACTIVE;
+        return;
+    }
+#else
     if(g->victory_state==MF_VICTORY_INTERIOR)return;
+#endif
     torch_fuel_step(g,0);
     ++g->ticks;
     for(int i=0;i<MF_PLAYERS;i++) {
@@ -2079,7 +2163,11 @@ static void victory_step(mf_game *g)
         if(ready && (lead>=MF_VICTORY_FADE_X || lead==MF_WORLD_LEFT))
             g->victory_state=MF_VICTORY_FADE;
     }else if(++g->victory_tick>=MF_VICTORY_FADE_TICKS) {
+#if MF_MEGA_ARCADE
+        g->victory_state=MF_VICTORY_LOAD_ARCADE;
+#else
         g->victory_state=MF_VICTORY_INTERIOR;
+#endif
     }
 }
 #endif
@@ -2101,7 +2189,10 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
            g->bruce.state!=MF_BRUCE_DEFEATED)victory_begin(g);
         if(g->victory_state) {
             /* Keep the existing pause menu and pause-only developer skip. */
-            if(pressed[0]&MF_START)g->paused^=1;
+#if MF_MEGA_ARCADE
+            if(g->victory_state<MF_VICTORY_LOAD_ARCADE)
+#endif
+                if(pressed[0]&MF_START)g->paused^=1;
             if(!g->paused)victory_step(g);
             return;
         }
@@ -2215,11 +2306,20 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
     }
     ++g->ticks;if(g->spark)--g->spark;
 #if MF_LEVEL1_PROGRESSION
-    encounter_solo_limit(g);
+#if MF_MEGA_ARCADE
+    if(!g->in_arcade)
+#endif
+        encounter_solo_limit(g);
 #endif
     for(i=0;i<MF_PLAYERS;i++)player_step(g,i,held[i],pressed[i]);
 #if MF_LEVEL1_PROGRESSION
-    encounter_advance(g);
+#if MF_MEGA_ARCADE
+    if(!g->in_arcade)
+#endif
+        encounter_advance(g);
+#endif
+#if MF_MEGA_ARCADE
+    if(!g->in_arcade) {
 #endif
 #if MF_BRUCE_RUNTIME
     if(bruce_arena_active(g)) {
@@ -2312,6 +2412,12 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
 #if MF_LEVEL1_STAGE_CLEAR
     stage_spawns(g);
 #endif
+#if MF_MEGA_ARCADE
+    }
+    else {
+        for(i=0;i<MF_PLAYERS;i++)if(mf_torch_active(&g->players[i]))emitting|=1u<<i;
+    }
+#endif
     for(i=0;i<MF_PLAYERS;i++){
         mf_player *p=&g->players[i];
 #if MF_FAST_RUNNING_BAT
@@ -2336,10 +2442,16 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
     torch_events(g);
 #endif
 #if MF_VEHICLE_AMBUSH
+#if MF_MEGA_ARCADE
+    if(!g->in_arcade) {
+#endif
     vehicle_step(g);
 #if MF_LEVEL1_PROGRESSION
     encounter_clear(g);
     update_juice_drops(g);
+#if MF_MEGA_ARCADE
+    }
+#endif
     torch_events(g);
 #endif
     if(g->vehicle_tick>0 && g->vehicle_tick<=VEHICLE_END)return;

@@ -1,15 +1,27 @@
 #include <assert.h>
 #include <stdio.h>
 #define MF_LEVEL1_PROGRESSION 1
+#define MF_MEGA_ARCADE 1
 #define MF_BRUCE_RUNTIME 1
 #define MF_VEHICLE_AMBUSH 1
 #define MF_RICKY_ENEMY 1
 #define MF_LEVEL1_STAGE_CLEAR 1
+typedef signed char Sint8;
+#define JO_PARENT_DIR ".."
+int GFS_NameToId(Sint8 *);
+void jo_fs_cd(const char *);
 char *jo_fs_read_file_in_dir(const char *,const char *,int *);
 int SND_CtrlDirMidi(int,int,int,int,int,int);
 #include "../src/music.c"
 
 static int reject_stop, reject_start, starts[2], stops;
+static int driver_mode;
+
+void SND_GetSeqStat(SndSeqStat *status,int port)
+{
+    assert(port==0);
+    status->mode=driver_mode;
+}
 
 int SND_SetSeqVl(int port,int volume,int fade)
 {
@@ -69,6 +81,22 @@ int main(void)
     update_music(0,0);
     update_music(1,0);
     assert(starts[0]==3 && music_state==MUSIC_STREET);
-    puts("PASS Bruce music: port 0 handoffs, victory stop retry, no placeholder playback, reset");
+    ready=1;
+    driver_mode=SND_MD_PLAY;
+    audio_tick=40;
+    update_music(0,0);
+    assert(!mf_music_arcade_stopped(40) && !mf_music_arcade_stopped(41));
+    driver_mode=SND_MD_STOP;
+    assert(mf_music_arcade_stopped(41) && !mf_music_start_arcade());
+    arcade_sequence=1;
+    reject_start=1;
+    assert(!mf_music_start_arcade() && starts[0]==3);
+    reject_start=0;
+    assert(mf_music_start_arcade() && starts[0]==4 && music_state==MUSIC_ARCADE);
+    assert(mf_music_start_arcade() && starts[0]==4);
+    update_music(1,0);
+    update_music(1,MF_BRUCE_ENTRANCE_JUMP|MF_BRUCE_VICTORY_MUSIC);
+    assert(starts[0]==4 && starts[1]==2 && music_state==MUSIC_ARCADE);
+    puts("PASS Bruce and arcade music: port 0 handoffs, blackout drain, start retry and one accepted arcade start");
     return 0;
 }

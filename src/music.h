@@ -3,6 +3,11 @@
 int mf_music_init(void);
 void mf_music_update(int started,int paused,int events,unsigned int vblank);
 int mf_music_ready(void);
+#if MF_MEGA_ARCADE
+int mf_music_set_arcade(int interior);
+int mf_music_arcade_stopped(unsigned now);
+int mf_music_start_arcade(void);
+#endif
 #if MF_DEV_MODE
 int mf_music_section_reset(unsigned now, int post_bruce);
 #endif

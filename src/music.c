@@ -4,6 +4,9 @@
 #include "game.h"
 #include "music.h"
 #include "music_data.h"
+#if MF_MEGA_ARCADE
+#include "mega_arcade_data.h"
+#endif
 #if MF_BRUCE_RUNTIME && MF_VEHICLE_AMBUSH
 #include "bruce_sfx_data.h"
 #endif
@@ -14,6 +17,9 @@ enum {
     MUSIC_IDLE, MUSIC_STREET, MUSIC_STOPPING, MUSIC_STARTING_BRUCE, MUSIC_BRUCE
 #if MF_LEVEL1_PROGRESSION
     , MUSIC_STOPPING_VICTORY, MUSIC_STARTING_VICTORY, MUSIC_VICTORY
+#if MF_MEGA_ARCADE
+    , MUSIC_ARCADE
+#endif
 #endif
 };
 #if MF_LEVEL1_PROGRESSION
@@ -452,12 +458,53 @@ static int start_music(int song)
            SND_StartSeq(0,1,song,MF_MUSIC_PRIORITY)==SND_RET_SET;
 }
 
+#if MF_MEGA_ARCADE
+static int arcade_sequence;
+static unsigned music_stop_tick;
+typedef char arcade_sequence_fits[MF_ARCADE_SEQ_BYTES<=MF_STAGE_SEQ_BYTES?1:-1];
+
+int mf_music_set_arcade(int interior)
+{
+    int ok;
+    if(!ready)return 0;
+    if(arcade_sequence==interior)return 1;
+    if(interior) {
+        if(GFS_NameToId((Sint8 *)"COMBAT")<0)return 0;
+        jo_fs_cd("COMBAT");
+        ok=upload("ARCADE.SEQ",MF_ARCADE_SEQ_BYTES,MF_STAGE_SEQ_ADDR);
+        jo_fs_cd(JO_PARENT_DIR);
+    }else ok=upload("STAGE.SEQ",MF_STAGE_SEQ_BYTES,MF_STAGE_SEQ_ADDR);
+    if(ok)arcade_sequence=interior;
+    return ok;
+}
+
+int mf_music_arcade_stopped(unsigned now)
+{
+    SndSeqStat status;
+    if(!ready || music_state!=MUSIC_IDLE || now==music_stop_tick)return 0;
+    SND_GetSeqStat(&status,0);
+    return SND_SEQ_STAT_MODE(status)==SND_MD_STOP;
+}
+
+int mf_music_start_arcade(void)
+{
+    if(music_state==MUSIC_ARCADE)return 1;
+    if(!arcade_sequence || music_state!=MUSIC_IDLE || !start_music(0))return 0;
+    music_state=MUSIC_ARCADE;
+    return 1;
+}
+#endif
+
 static void update_music(int started,int events)
 {
     /* Player respawn keeps the current encounter. A new stage starts idle. */
     if(!started) {
-        if(music_state!=MUSIC_IDLE && SND_StopSeq(0)==SND_RET_SET)
+        if(music_state!=MUSIC_IDLE && SND_StopSeq(0)==SND_RET_SET) {
             music_state=MUSIC_IDLE;
+#if MF_MEGA_ARCADE
+            music_stop_tick=audio_tick;
+#endif
+        }
         return;
     }
 #if MF_LEVEL1_PROGRESSION
