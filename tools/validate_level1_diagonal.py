@@ -181,13 +181,32 @@ def bruce_scope():
     return BRUCE_RUNTIME_DELTA | assets | NOAH_RUN_DELTA
 
 
+# Only the new paths introduced by the Mega Arcade enemy bank. Keep this
+# separate from the earlier diagonal phase and its artwork allowlist.
+ARCADE_ENEMY_BANK_PHASE_B_DELTA = {
+    "src/ricky_animation.h",
+    "src/roxie_data.h",
+    "src/roxie.c",
+    "src/roxie.h",
+    "assets/roxie/ROXIE0.BIN",
+    "assets/roxie/ROXIE1.BIN",
+    "tools/pack-roxie.py",
+    "tests/arcade_bank/lifecycle.c",
+    "docs/arcade-enemy-bank-phase-b.md",
+    "tools/test-arcade-enemy-bank.py",
+}
+
+
 def validate_hq_scope():
     if subprocess.run(["git", "cat-file", "-e", APPROVED_HILL], cwd=ROOT, capture_output=True).returncode:
         git("fetch", "--no-tags", "--depth=1", "origin", APPROVED_HILL)
     changed = set(git("diff", "--name-only", APPROVED_HILL, "--").decode().splitlines())
     import drop_zone_sequence
     import level1_housekeeping
-    scope = HQ_DELTA | bruce_scope() | drop_zone_sequence.SCOPE | level1_housekeeping.SCOPE
+    scope = (
+        HQ_DELTA | bruce_scope() | drop_zone_sequence.SCOPE
+        | level1_housekeeping.SCOPE | ARCADE_ENEMY_BANK_PHASE_B_DELTA
+    )
     assert changed <= scope, changed - scope
     return scope
 
