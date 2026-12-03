@@ -21,6 +21,7 @@ static volatile int stage2_owned;
 #include "corporate_animation.h"
 #include "enemy_sprite_bank.h"
 #include "ricky_animation.h"
+#include "roxie.h"
 #endif
 #if MF_ANIMATION_PREVIEW
 #include "animation_preview.h"
@@ -406,11 +407,36 @@ static int load_rat_textures(void)
 
 #endif
 
+static const char *const drum_names[]={"DR0.TGA","DR1.TGA","DR2.TGA"};
+
+#if MF_ARCADE_ENEMY_BANK
+int mf_area_exterior_load(void)
+{
+    int size=0,id=-1;
+    jo_set_tga_default_palette(JO_NULL);
+    for(int i=0;i<3;i++) {
+        drum[i]=load(drum_names[i]);
+        if(drum[i]!=MF_SHARED_DEFS+i || jo_sprite_get_width(drum[i])!=32 ||
+           jo_sprite_get_height(drum[i])!=48)return 0;
+    }
+    vehicle_sprite=load_indexed("MF88.TGA",0);
+    if(vehicle_sprite!=MF_SHARED_DEFS+3 || jo_sprite_get_width(vehicle_sprite)*
+       jo_sprite_get_height(vehicle_sprite)!=15360 || __jo_sprite_pic[vehicle_sprite].color_mode!=COL_256)return 0;
+    char *pixels=jo_fs_read_file_in_dir("MJUICE.BIN","COMBAT",&size);
+    if(pixels && size==MF_MULLET_JUICE_BYTES) {
+        jo_img image={.width=MF_MULLET_JUICE_WIDTH,.height=MF_MULLET_JUICE_HEIGHT,.data=(jo_color *)pixels};
+        id=jo_sprite_add(&image);
+        slDMAWait();
+    }
+    if(pixels)jo_free(pixels);
+    return id==MF_MULLET_JUICE_ID && load_rat_textures();
+}
+#endif
+
 static void load_assets(void)
 {
     int i;
     static const char *bu[]={"BU00.TGA","BU01.TGA","BU02.TGA","BU03.TGA","BU04.TGA","BU05.TGA","BU06.TGA","BU07.TGA","BU08.TGA","BU09.TGA","BU10.TGA","BU11.TGA","BU12.TGA","BU13.TGA","BU14.TGA"};
-    static const char *dr[]={"DR0.TGA","DR1.TGA","DR2.TGA"};
     jo_color *pixels;
     jo_img img;
 #if MF_LEVEL1_PROGRESSION
@@ -568,7 +594,9 @@ static void load_assets(void)
 
     jo_set_tga_default_palette(JO_NULL);
     asset_stage=600;
-    for(i=0;i<3;i++) drum[i]=load(dr[i]);
+#if !MF_ARCADE_ENEMY_BANK
+    for(i=0;i<3;i++) drum[i]=load(drum_names[i]);
+#endif
     shadow=load("SHADOW.TGA"); spark=load("HIT.TGA");
     /* Share one scratch allocation between the two sequential uploads. */
     enum {
@@ -614,11 +642,17 @@ static void load_assets(void)
 #if MF_PUNCH_COMBO
     if(!asset_error && !mf_cross_load())asset_failure(730,"CROSS",0);
 #if MF_ARCADE_FX
-    if(!asset_error && (jo_get_last_sprite_id()+1!=MF_FX_DEFINITIONS-MF_RICKY_EXTRA_DEFS-(MF_ENEMY_SPRITE_BANKS?MF_ENEMY_CP_DEFS:0) ||
-                       mf_animation_texture_bytes()!=MF_FX_TEXTURE_BYTES-MF_RICKY_EXTRA_BYTES-MF_ENEMY_DEFERRED_BYTES))
+    if(!asset_error && (jo_get_last_sprite_id()+1!=MF_FX_DEFINITIONS-MF_RICKY_EXTRA_DEFS-3*MF_ARCADE_ENEMY_BANK-(MF_ENEMY_SPRITE_BANKS?MF_ENEMY_CP_DEFS:0) ||
+                       mf_animation_texture_bytes()!=MF_FX_TEXTURE_BYTES-MF_RICKY_EXTRA_BYTES-MF_ENEMY_DEFERRED_BYTES-MF_DEFERRED_DRUM_BYTES))
         asset_failure(731,"FX BUDGET",0);
 #endif
 #endif
+#if MF_ARCADE_ENEMY_BANK
+    if(!asset_error && (!load_heavy_textures() || jo_get_last_sprite_id()+1!=MF_SHARED_DEFS ||
+       mf_animation_texture_bytes()!=MF_SHARED_BYTES || !mf_area_exterior_load()))
+        asset_failure(738,"AREA PREFIX",0);
+    mf_roxie_palette(&buck_palette,&chuck_palette);
+#else
 #if MF_VEHICLE_AMBUSH
     if(!asset_error){
         asset_stage=736;
@@ -644,6 +678,7 @@ static void load_assets(void)
     if(!asset_error && !load_heavy_textures())asset_failure(738,"HEAVY KNOCKBACK",0);
 #if MF_RAT_BIRDS
     if(!asset_error && !load_rat_textures())asset_failure(739,"RAT-BIRDS",0);
+#endif
 #endif
 #endif
 #if MF_ENEMY_SPRITE_BANKS
@@ -845,6 +880,10 @@ static void draw_game(void)
 #endif
 #if MF_MEGA_ARCADE
     }
+#endif
+#if MF_ARCADE_ENEMY_BANK
+    if(game.in_arcade && mf_enemy_bank_current()==&mf_arcade_bank_spec)
+        mf_roxie_draw(game.ticks,camera,game.debug && game.ticks%120u<4);
 #endif
     for(j=0;j<MF_PLAYERS;j++) {
         mf_player *p=&game.players[j];int frame=mf_player_frame(&game,j);
@@ -1145,6 +1184,25 @@ static void update(void)
         dev_discard_menu_buttons(menu_held);
         pending[0] = pending[1] = 0;
         last_vblank = now;
+#if MF_ARCADE_ENEMY_BANK
+        if(dev_target!=MF_SECTION_ARCADE) {
+            const mf_enemy_bank_spec *target=dev_target>=MF_SECTION_BRUCE?&mf_bruce_bank_spec:&mf_ricky_bank_spec;
+            if(mf_enemy_bank_diagnostics()->state==MF_BANK_DRAIN)mf_enemy_bank_service(now);
+            if(mf_enemy_bank_diagnostics()->state==MF_BANK_FAILED) {
+                asset_failure(864,"CHECKPOINT VDP1",mf_enemy_bank_diagnostics()->error);
+                dev_target=-1;
+                return;
+            }
+            if(!mf_enemy_bank_ready())return;
+            if(mf_enemy_bank_current()!=target) {
+                if(!mf_enemy_bank_checkpoint(target,now)) {
+                    asset_failure(864,"CHECKPOINT VDP1",mf_enemy_bank_diagnostics()->error);
+                    dev_target=-1;
+                }
+                return;
+            }
+        }
+#endif
         if (mf_music_section_reset(now, dev_target == MF_SECTION_APRON)) {
             current_section = (mf_section)dev_target;
 #if MF_MEGA_ARCADE
@@ -1167,7 +1225,11 @@ static void update(void)
             dev_selecting = 0;
             dev_target = -1;
         }
+#if MF_ARCADE_ENEMY_BANK
+        if(dev_target<0)draw_game();
+#else
         draw_game();
+#endif
         return;
     }
 #endif
@@ -1240,8 +1302,13 @@ static void update(void)
             return;
         }
         mf_music_update(0,0,0,now);
+#if MF_ARCADE_ENEMY_BANK
+        if(mf_enemy_bank_current()!=&mf_arcade_bank_spec) {
+            if(!mf_enemy_bank_prepare(&mf_arcade_bank_spec,&game,now))asset_failure(864,"ARCADE VDP1",0);
+#else
         if(mf_enemy_bank_current()) {
             if(!mf_enemy_bank_prepare(JO_NULL,&game,now))asset_failure(864,"ARCADE VDP1",0);
+#endif
         }else if(mf_music_arcade_stopped(now)) {
             if(!arcade_background) {
                 arcade_background=1; /* Suspend the exterior CRAM animator. */

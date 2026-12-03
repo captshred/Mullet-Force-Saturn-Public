@@ -12,6 +12,7 @@ on:
         required: true
         default: arcade-impact-fx
         options:
+          - arcade-enemy-bank-phase-b
           - dev-toolkit-phase1a
           - level1-human-death-combat-sfx
           - level1-ugh-protected-sfx
@@ -75,6 +76,7 @@ jobs:
         run: |
           export MF_BUILD_BRANCH="$REQUESTED_REF"
           case "$BUILD_PROFILE" in
+            arcade-enemy-bank-phase-b) MF_ARCADE_ENEMY_BANK=1 MF_DEV_MODE=1 bash tools/build-source-complete.sh ;;
             dev-toolkit-phase1a|fix/level1-bruce-arena-lock|fix/level1-bruce-arena-audio-polish|art/noah-buck-chuck-run-integration) MF_DEV_MODE=1 bash tools/build-source-complete.sh ;;
             level1-ugh-protected-sfx) bash tools/build-source-complete.sh ;;
             level1-human-death-combat-sfx) bash tools/build-source-complete.sh ;;
@@ -95,6 +97,9 @@ jobs:
           export MF_BUILD_BRANCH="$REQUESTED_REF"
           make check
           make test
+          if [[ "$BUILD_PROFILE" == arcade-enemy-bank-phase-b ]]; then
+            python3 tools/test-arcade-enemy-bank.py
+          fi
           if [[ "$BUILD_PROFILE" == dev-toolkit-phase1a || "$BUILD_PROFILE" == fix/level1-bruce-arena-* || "$BUILD_PROFILE" == art/noah-buck-chuck-run-integration ]]; then
             grep -Fx 'Developer mode: 1' build/BUILD-INFO.txt
           fi

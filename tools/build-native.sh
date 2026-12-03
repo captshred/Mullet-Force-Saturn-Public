@@ -217,6 +217,9 @@ if [[ $wingsuit == 1 && ( $stage_clear != 1 || $live != 1 || $arcade_fx != 1 || 
 printf '#define MF_LEVEL2_WINGSUIT %s\n' "$wingsuit" >> build/build-info.h
 printf '%s\n' "$wingsuit" > build/wingsuit-mode.txt
 printf '#define MF_VEHICLE_AMBUSH %s\n' "${MF_VEHICLE_AMBUSH:-0}" >> build/build-info.h
+arcade_enemy_bank=${MF_ARCADE_ENEMY_BANK:-0}
+[[ $arcade_enemy_bank == 0 || $arcade_enemy_bank == 1 ]]
+printf '#define MF_ARCADE_ENEMY_BANK %s\n' "$arcade_enemy_bank" >> build/build-info.h
 printf '#define MF_RICKY_ENEMY %s\n' "$ricky" >> build/build-info.h
 printf '#define MF_ENEMY_SPRITE_BANKS %s\n' "$enemy_banks" >> build/build-info.h
 printf '#define MF_HUD_PANEL_MEMORY %s\n' "$hud_panel" >> build/build-info.h
@@ -520,8 +523,13 @@ if [[ ${MF_NOAH_RUN:-0} == 1 ]]; then
         rm -f build/cd/{STCELLS,STMAP,STPAL}.BIN
     fi
     cp assets/mega-arcade/*.BIN assets/mega-arcade/ARCADE.SEQ build/cd/COMBAT/
+    arcade_bank_args=()
+    if [[ $arcade_enemy_bank == 1 ]]; then
+        cp assets/roxie/ROXIE[01].BIN build/cd/COMBAT/
+        arcade_bank_args+=(--arcade-enemy-bank)
+    fi
     printf 'Mega Arcade Interior Phase 1A: enabled\n' >> build/BUILD-INFO.txt
-    python3 tools/validate-noah-disc-e1.py --stage build/cd --mega-arcade
+    python3 tools/validate-noah-disc-e1.py --stage build/cd --mega-arcade "${arcade_bank_args[@]}"
 fi
 if [[ $performance_audit == 1 ]]; then printf "Performance audit diagnostics: enabled (P1 Y)\n" >> build/BUILD-INFO.txt; fi
 make -C build -f ../make/saturn.mk MAKEFILE=../make/saturn.mk -j2 MF_DEV_MODE="$dev_mode" MF_PERFORMANCE_AUDIT="$performance_audit" MF_BRUCE_RUNTIME="${MF_BRUCE_RUNTIME:-0}" MF_VEHICLE_AMBUSH="${MF_VEHICLE_AMBUSH:-0}" MF_RICKY_ENEMY="$ricky" MF_DEV_STAGE_SKIP="$dev_skip" MF_LEVEL2_WINGSUIT="$wingsuit" MF_LEVEL1_STAGE_CLEAR="$stage_clear" MF_PUNCH_COMBO="$combo" MF_FAST_RUNNING_BAT="$fast_bat" MF_JAB_COHESION="$jab" MF_ATTACK_SEQUENCE="$sequence" MF_BAT_MOMENTUM="$momentum" MF_COMBAT_ANIMATION="$combat" MF_RUNNING_BAT_VISUALS="$visual" MF_RUN_BAT="$run_bat" MF_DASH_ENABLED="$dash" MF_DASH_PRESET="$dash_num" game.iso

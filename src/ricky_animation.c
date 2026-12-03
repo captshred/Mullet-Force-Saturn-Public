@@ -12,20 +12,29 @@ static unsigned hash(void) {
     for(i=0;i<255;i++){h=(h^colors->data[i])*16777619u;h=(h^burn_colors->data[i])*16777619u;}
     return h;
 }
-int mf_ricky_palette(jo_palette *p,jo_palette *burn) {
+#if !MF_ARCADE_ENEMY_BANK
+static
+#endif
+void mf_ricky_restore_palette(void)
+{
     unsigned i;
-    if(colors || !p || p->id!=2 || !p->data || !burn || burn->id!=3 || !burn->data)return 0;
-    colors=p;for(i=0;i<255;i++)p->data[i]=mf_ricky_colors[i];
-    /* Reclaim dormant legacy Chuck slot 3; no palette allocation or base writes
-       after boot. Exact corporate punk RGB555 warm-red transformation. */
-    burn_colors=burn;
+    jo_palette *p=colors,*burn=burn_colors;
+    for(i=0;i<255;i++)p->data[i]=mf_ricky_colors[i];
     for(i=0;i<255;i++) {
         unsigned c=p->data[i];unsigned r=(c&31)+10,g=((c>>5)&31)+3,b=((c>>10)&31)/2;
         if(r>31)r=31;
         if(g>31)g=31;
         burn->data[i]=0x8000|r|(g<<5)|(b<<10);
     }
-    color_hash=hash();return 1;
+}
+int mf_ricky_palette(jo_palette *p,jo_palette *burn)
+{
+    if(colors || !p || p->id!=2 || !p->data || !burn || burn->id!=3 || !burn->data)return 0;
+    colors=p;
+    burn_colors=burn;
+    mf_ricky_restore_palette();
+    color_hash=hash();
+    return 1;
 }
 static void invalidate(void) {
     int i;resident=0;for(i=0;i<MF_RICKY_RESIDENT_DEFS;i++)ids[i]=-1;

@@ -15,7 +15,12 @@ typedef struct {
 enum { MF_BANK_COLD,MF_BANK_READY,MF_BANK_DRAIN,MF_BANK_LOADING,MF_BANK_FAILED,MF_BANK_RETIRED };
 enum { MF_BANK_OK,MF_BANK_PREFIX,MF_BANK_PALETTE,MF_BANK_CAPACITY,MF_BANK_LOAD,MF_BANK_HANDLES,MF_BANK_VDP1 };
 typedef struct {unsigned state,error,generation,swaps,peak_bytes,drains;} mf_enemy_bank_info;
-enum { MF_ENEMY_BANK_CORPORATE=1 };
+enum { MF_ENEMY_BANK_CORPORATE=1, MF_ENEMY_BANK_ARCADE=4 };
+#if MF_ARCADE_ENEMY_BANK
+extern const mf_enemy_bank_spec mf_arcade_bank_spec;
+int mf_area_exterior_load(void);
+int mf_enemy_bank_checkpoint(const mf_enemy_bank_spec *,unsigned now);
+#endif
 extern const mf_enemy_bank_spec mf_corporate_bank_spec;
 /* Boot only, before the core render callback is installed. */
 int mf_enemy_bank_boot(const mf_enemy_bank_spec *,jo_palette *shared_palette);

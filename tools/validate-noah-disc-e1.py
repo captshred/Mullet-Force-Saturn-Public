@@ -58,7 +58,18 @@ def arcade_payloads():
             for name, meta in manifest["files"].items()}
 
 
-def validate_payloads(files, mega_arcade=False):
+def roxie_payloads():
+    root = ARCADE_ASSETS.parent / "roxie"
+    return {f"COMBAT/{path.name}": path.read_bytes() for path in root.glob("ROXIE[01].BIN")}
+
+
+def validate_payloads(files, mega_arcade=False, arcade_enemy_bank=False):
+    if arcade_enemy_bank:
+        roxie = roxie_payloads()
+        assert len(roxie) == 2
+        for name, data in roxie.items():
+            assert files[name] == data, name
+        files = {name: data for name, data in files.items() if name not in roxie}
     if mega_arcade:
         payloads = arcade_payloads()
         for name, (size, digest) in payloads.items():
@@ -79,12 +90,12 @@ def validate_payloads(files, mega_arcade=False):
     assert payload_digest(previous) == APPROVED_PAYLOADS, "Approved disc payload inventory differs"
 
 
-def validate_stage(stage, mega_arcade=False):
+def validate_stage(stage, mega_arcade=False, arcade_enemy_bank=False):
     files = {
         path.relative_to(stage).as_posix(): path.read_bytes()
         for path in stage.rglob("*") if path.is_file() and path != stage / "0.bin"
     }
-    validate_payloads(files, mega_arcade)
+    validate_payloads(files, mega_arcade, arcade_enemy_bank)
 
 
 def inspect_disc(image, removed=()):
@@ -131,12 +142,15 @@ def inspect_disc(image, removed=()):
     return files, metadata, root_names, word(root, 10)
 
 
-def validate_disc(image, mega_arcade=False):
+def validate_disc(image, mega_arcade=False, arcade_enemy_bank=False):
     files, metadata, names, root_bytes = inspect_disc(image)
     assert len(names) <= GFS_LIMIT, "Root directory exceeds the GFS window"
     if mega_arcade:
         arcade_rows = tuple(f"{name}\t" for name in arcade_payloads())
         metadata = [row for row in metadata if not row.startswith(arcade_rows)]
+    if arcade_enemy_bank:
+        roxie_rows = tuple(f"{name}\t" for name in roxie_payloads())
+        metadata = [row for row in metadata if not row.startswith(roxie_rows)]
     assert len(names) == 234 and root_bytes == ROOT_BYTES, "Root directory geometry changed"
     for name, index in ROOT_LOOKUPS.items():
         assert index < GFS_LIMIT and names[index] == name, (name, index)
@@ -148,7 +162,7 @@ def validate_disc(image, mega_arcade=False):
     assert rat_records == [f"{RAT}\t46\t0\t{b'RATBIRD.BIN;1'.hex()}\n"], rat_records
     previous = [row for row in metadata if not row.startswith((PICKUP + "\t", HEAVY + "\t", RAT + "\t"))]
     assert sha256("".join(previous).encode()).hexdigest() == APPROVED_RECORDS, "ISO directory records or order changed"
-    validate_payloads(files, mega_arcade)
+    validate_payloads(files, mega_arcade, arcade_enemy_bank)
 
 
 if __name__ == "__main__":
@@ -157,10 +171,11 @@ if __name__ == "__main__":
     source.add_argument("--stage", type=Path)
     source.add_argument("--disc", type=Path)
     parser.add_argument("--mega-arcade", action="store_true")
+    parser.add_argument("--arcade-enemy-bank", action="store_true")
     args = parser.parse_args()
     if args.stage:
-        validate_stage(args.stage, args.mega_arcade)
+        validate_stage(args.stage, args.mega_arcade, args.arcade_enemy_bank)
         print("PASS Noah production staging: exactly the approved legacy RUN and street exclusions")
     else:
-        validate_disc(args.disc.read_bytes(), args.mega_arcade)
+        validate_disc(args.disc.read_bytes(), args.mega_arcade, args.arcade_enemy_bank)
         print("PASS Noah production disc: exact assets and directory records, required lookups within GFS window")

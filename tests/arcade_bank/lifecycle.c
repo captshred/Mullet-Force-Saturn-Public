@@ -1,0 +1,154 @@
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "build-info.h"
+#include "enemy_sprite_bank.h"
+#include "roxie.h"
+
+jo_texture_definition __jo_sprite_def[255];
+jo_picture_definition __jo_sprite_pic[255];
+volatile unsigned short bank_mock_ptmr,bank_mock_edsr=2,bank_mock_fbcr;
+static int last=-1, draws, frees, palette_id, uploads, fail_upload;
+static unsigned end=0x10000;
+static jo_color colors[3][255];
+static jo_palette base={2,colors[0]},flash={3,colors[1]},weapons={4,colors[2]};
+
+static int push(unsigned width,unsigned height,int mode)
+{
+    int id=++last;
+    assert(id<255 && end<=0x7fef8);
+    __jo_sprite_def[id]=(jo_texture_definition){width,height,end/8,(width/8<<8)|height};
+    __jo_sprite_pic[id]=(jo_picture_definition){(void *)(JO_VDP1_VRAM+end),id,mode};
+    end+=(width*height*(mode==COL_256?1:2)+31u)&~31u;
+    return id;
+}
+
+static void allocate(unsigned defs,unsigned bytes)
+{
+    assert(defs && bytes>=defs*32 && !(bytes&31));
+    for(unsigned i=0;i<defs;i++) {
+        unsigned units=(bytes/32)/(defs-i);
+        push(32,units,COL_256);
+        bytes-=units*32;
+    }
+    assert(!bytes);
+}
+
+void *jo_sprite_get_raw_data(int id){return __jo_sprite_pic[id].data;}
+int jo_get_last_sprite_id(void){return last;}
+int jo_sprite_get_width(int id){return __jo_sprite_def[id].width;}
+int jo_sprite_get_height(int id){return __jo_sprite_def[id].height;}
+void jo_sprite_free_from(int id)
+{
+    assert(!bank_mock_ptmr && id>0 && id<=last);
+    end=__jo_sprite_def[id].adr*8;
+    last=id-1;
+    frees++;
+}
+char *jo_fs_read_file_in_dir(const char *name,const char *dir,int *size)
+{
+    char path[80];
+    assert(!strcmp(dir,"COMBAT"));
+    snprintf(path,sizeof(path),"assets/roxie/%s",name);
+    FILE *f=fopen(path,"rb");
+    assert(f && fseek(f,0,SEEK_END)==0);
+    *size=ftell(f);
+    rewind(f);
+    char *data=malloc(*size);
+    assert(data && fread(data,1,*size,f)==(unsigned)*size);
+    fclose(f);
+    return data;
+}
+void jo_free(void *data){free(data);}
+void slDMAWait(void){}
+int jo_sprite_add_8bits_image(const jo_img_8bits *im)
+{
+    if(fail_upload && ++uploads==fail_upload)return -1;
+    return push(im->width,im->height,COL_256);
+}
+void jo_sprite_set_palette(int id){palette_id=id;}
+void jo_sprite_restore_sprite_scale(void){}
+void jo_sprite_disable_horizontal_flip(void){}
+void jo_sprite_enable_horizontal_flip(void){}
+void jo_sprite_draw3D2(int id,int x,int y,int z)
+{
+    (void)x;(void)y;(void)z;
+    assert(palette_id==2 || palette_id==3);
+    assert(id>=MF_SHARED_DEFS && id<=last);
+    draws++;
+}
+void mf_bruce_restore_palette(void){colors[0][0]=0x1111;}
+void mf_ricky_restore_palette(void){colors[0][0]=0x1111;colors[1][0]=0x2222;}
+int mf_area_exterior_load(void)
+{
+    assert(last==MF_SHARED_DEFS-1 && !bank_mock_ptmr);
+    allocate(MF_ENEMY_PREFIX_DEFS-MF_SHARED_DEFS,MF_ENEMY_PREFIX_BYTES-MF_SHARED_BYTES);
+    return 1;
+}
+
+static int street_load(jo_palette *shared)
+{
+    assert(!shared || shared==&weapons);
+    assert(colors[0][0]==0x1111 && colors[1][0]==0x2222);
+    allocate(37,139136);
+    return 1;
+}
+static int boss_load(jo_palette *shared)
+{
+    assert(!shared && colors[0][0]==0x1111);
+    colors[0][0]=0x3333;
+    allocate(20,162240);
+    return 1;
+}
+static void invalidate(void){}
+static int validate(int id){return id==MF_ENEMY_PREFIX_DEFS;}
+static const mf_enemy_bank_spec street={2,37,139136,street_load,invalidate,validate};
+static const mf_enemy_bank_spec boss={3,20,162240,boss_load,invalidate,validate};
+
+static unsigned tick;
+static void swap(const mf_enemy_bank_spec *target)
+{
+    int previous=frees,submitted=draws;
+    assert(mf_enemy_bank_checkpoint(target,tick));
+    assert(mf_enemy_bank_service(tick)==MF_BANK_DRAIN);
+    assert(mf_enemy_bank_service(++tick)==MF_BANK_DRAIN);
+    assert(mf_enemy_bank_service(tick)==MF_BANK_DRAIN);
+    assert(mf_enemy_bank_service(++tick)==MF_BANK_DRAIN && frees==previous);
+    mf_roxie_draw(0,0,0);
+    assert(draws==submitted);
+    assert(mf_enemy_bank_service(++tick)==MF_BANK_READY);
+    assert(mf_enemy_bank_current()==target && frees==previous+1);
+}
+
+int main(void)
+{
+    jo_texture_definition preserved[MF_SHARED_DEFS];
+    colors[2][0]=0x4444;
+    mf_ricky_restore_palette();
+    mf_roxie_palette(&base,&flash);
+    allocate(MF_SHARED_DEFS,MF_SHARED_BYTES);
+    memcpy(preserved,__jo_sprite_def,sizeof(preserved));
+    assert(mf_area_exterior_load());
+    assert(mf_enemy_bank_boot(&street,&weapons));
+    assert(last+1==189 && end-0x10000==433536);
+    for(int i=0;i<16;i++) {
+        swap(&boss);
+        assert(last+1==172 && end-0x10000==456640);
+        swap(&mf_arcade_bank_spec);
+        assert(last+1==182 && end-0x10000==337600);
+        assert(MF_SHARED_BYTES+mf_enemy_bank_bytes()==337600);
+        for(unsigned t=0;t<480;t++)mf_roxie_draw(t,0,t==0);
+        assert(draws>0 && colors[1][1]!=colors[0][1]);
+        swap(&street);
+        assert(last+1==189 && end-0x10000==433536);
+    }
+    assert(!memcmp(preserved,__jo_sprite_def,sizeof(preserved)) && colors[2][0]==0x4444);
+    fail_upload=3;
+    assert(mf_enemy_bank_checkpoint(&mf_arcade_bank_spec,tick));
+    assert(mf_enemy_bank_service(++tick)==MF_BANK_DRAIN);
+    assert(mf_enemy_bank_service(++tick)==MF_BANK_DRAIN);
+    assert(mf_enemy_bank_service(++tick)==MF_BANK_FAILED);
+    assert(last+1==MF_SHARED_DEFS && end-0x10000==MF_SHARED_BYTES);
+    puts("PASS 48 swaps, 337600 arcade bytes / 182 definitions, fence and failure rollback");
+}
