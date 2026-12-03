@@ -52,6 +52,33 @@ exit restores Ricky's base and flash palettes before exterior enemy
 installation. Eugene will require a flash treatment that does not evict
 either active enemy palette. Slot 4 remains shared with hero weapons.
 
+## Startup allocation check
+
+The original Phase B startup passed the definition check at 189 but compared
+433,536 accounted bytes against 418,176. The older expectation omitted the
+15,360-byte MF-88 because the historical animation query did not include
+that upload. Phase B counts the MF-88 in the exterior bank. Startup now
+checks the complete exterior prefix plus the selected street bank. E733
+shows actual and expected definitions and bytes on separate lines.
+
+| Boot uploads in order | Definitions | Aligned bytes |
+| --- | ---: | ---: |
+| Shared hero, HUD, weapon, and effects textures and views | 135 | 217,280 |
+| Shared heavy knockback | 6 | 48,640 |
+| Exterior destructible states | 3 | 9,216 |
+| MF-88 car | 1 | 15,360 |
+| Mullet Juice pickup | 1 | 1,536 |
+| Rat-bird poses and lookup table | 6 | 2,368 |
+| Corporate Punk textures | 14 | 33,024 |
+| Ricky textures | 23 | 106,112 |
+| **Startup total** | **189** | **433,536** |
+
+Run `python3 tools/audit-sprite-memory.py` after staging a native Phase B
+build. It runs the actual startup loader and registers the staged
+textures in a host VDP1 allocation mock. It checks each group above,
+the sprite cursor, the runtime accounting query and successful boot.
+The Phase B manual workflow runs this check alongside the lifecycle test.
+
 ## Validation and manual build
 
 `python3 tools/test-arcade-enemy-bank.py` exercises the production swap manager

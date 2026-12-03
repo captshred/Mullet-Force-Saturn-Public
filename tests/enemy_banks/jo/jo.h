@@ -13,4 +13,14 @@ char *jo_fs_read_file_in_dir(const char *, const char *, int *);
 void slDMACopy(void *, void *, unsigned);
 void slDMAWait(void);
 #endif
+#if MF_ARCADE_ENEMY_BANK
+#define JO_TV_WIDTH_2 160
+#define JO_TV_HEIGHT_2 120
+typedef int FIXED;
+typedef struct {int dir;} SPR_ATTR;
+#define SPR_ATTRIBUTE(...) ((SPR_ATTR){0})
+#define jo_int2fixed(value) ((value)*65536)
+void slDispSprite4P(FIXED *,FIXED,SPR_ATTR *);
+void jo_clear_screen(void);
+#endif
 #endif

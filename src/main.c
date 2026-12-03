@@ -254,6 +254,9 @@ static int vehicle_sprite;
 #endif
 static jo_palette street_palette,buck_palette,chuck_palette,enemy_palette,burn_palette,fire_palette;
 static int asset_error,asset_stage,asset_index;
+#if MF_ENEMY_SPRITE_BANKS
+static unsigned bank_actual_defs,bank_expected_defs,bank_actual_bytes,bank_expected_bytes;
+#endif
 #if MF_SPRITE_GALLERY
 static int asset_diagnostic_view;
 #endif
@@ -296,6 +299,12 @@ static void draw_asset_diagnostics(void)
     jo_printf(1,21,"SHA 1/2 %.20s",MF_BUILD_COMMIT);
     jo_printf(1,22,"SHA 2/2 %.20s",sizeof(MF_BUILD_COMMIT)>20?MF_BUILD_COMMIT+20:"");
     jo_printf(1,23,"SRC %.12s",MF_BUILD_SOURCE);
+#if MF_ENEMY_SPRITE_BANKS
+    if(asset_error==733) {
+        jo_printf(1,24,"DEFS ACT %u EXP %u",bank_actual_defs,bank_expected_defs);
+        jo_printf(1,25,"BYTES ACT %u EXP %u",bank_actual_bytes,bank_expected_bytes);
+    }
+#endif
     if(!asset_error)jo_print(1,25,"C RETURN TO GALLERY");
 }
 static volatile unsigned int vblanks;
@@ -687,10 +696,11 @@ static void load_assets(void)
 #if MF_BRUCE_RUNTIME
     mf_bruce_use_palette(&buck_palette);
 #endif
-    if(!asset_error && !mf_enemy_bank_boot(&mf_ricky_bank_spec,&enemy_palette))
+    const mf_enemy_bank_spec *boot_bank=&mf_ricky_bank_spec;
 #else
-    if(!asset_error && !mf_enemy_bank_boot(&mf_corporate_bank_spec,&enemy_palette))
+    const mf_enemy_bank_spec *boot_bank=&mf_corporate_bank_spec;
 #endif
+    if(!asset_error && !mf_enemy_bank_boot(boot_bank,&enemy_palette))
         asset_failure(732,"ENEMY BANK",mf_enemy_bank_diagnostics()->error);
     if(!asset_error) {
     for(i=0;i<255;i++) {
@@ -699,8 +709,24 @@ static void load_assets(void)
         if(g>31)g=31;
         burn_palette.data[i]=0x8000|r|(g<<5)|(b<<10);
     }
-        if(jo_get_last_sprite_id()+1!=MF_FX_DEFINITIONS+MF_VEHICLE_AMBUSH+MF_PICKUP_DEFS+MF_HEAVY_PREFIX_DEFS+MF_RAT_PREFIX_DEFS || mf_animation_texture_bytes()!=MF_FX_TEXTURE_BYTES+MF_PICKUP_BYTES+MF_HEAVY_PREFIX_BYTES+MF_RAT_PREFIX_BYTES)
+        unsigned actual_defs=jo_get_last_sprite_id()+1;
+        unsigned actual_bytes=mf_animation_texture_bytes();
+#if MF_ARCADE_ENEMY_BANK
+        /* The accounting query includes the entire exterior prefix, including
+           the area-owned car, plus the installed street enemy bank. */
+        unsigned expected_defs=MF_ENEMY_PREFIX_DEFS+boot_bank->definitions;
+        unsigned expected_bytes=MF_ENEMY_PREFIX_BYTES+boot_bank->bytes;
+#else
+        unsigned expected_defs=MF_FX_DEFINITIONS+MF_VEHICLE_AMBUSH+MF_PICKUP_DEFS+MF_HEAVY_PREFIX_DEFS+MF_RAT_PREFIX_DEFS;
+        unsigned expected_bytes=MF_FX_TEXTURE_BYTES+MF_PICKUP_BYTES+MF_HEAVY_PREFIX_BYTES+MF_RAT_PREFIX_BYTES;
+#endif
+        if(actual_defs!=expected_defs || actual_bytes!=expected_bytes) {
+            bank_actual_defs=actual_defs;
+            bank_expected_defs=expected_defs;
+            bank_actual_bytes=actual_bytes;
+            bank_expected_bytes=expected_bytes;
             asset_failure(733,"BANK BUDGET",0);
+        }
     }
 #endif
 #if MF_PARALLAX_DEMO

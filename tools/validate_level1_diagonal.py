@@ -184,6 +184,8 @@ def bruce_scope():
 # Only the new paths introduced by the Mega Arcade enemy bank. Keep this
 # separate from the earlier diagonal phase and its artwork allowlist.
 ARCADE_ENEMY_BANK_PHASE_B_DELTA = {
+    "tests/enemy_banks/audit.c",
+    "tests/sprite_audit/stubs.c",
     "src/ricky_animation.h",
     "src/roxie_data.h",
     "src/roxie.c",

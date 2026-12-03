@@ -98,6 +98,7 @@ jobs:
           make check
           make test
           if [[ "$BUILD_PROFILE" == arcade-enemy-bank-phase-b ]]; then
+            python3 tools/audit-sprite-memory.py > build/sprite-memory.csv
             python3 tools/test-arcade-enemy-bank.py
           fi
           if [[ "$BUILD_PROFILE" == dev-toolkit-phase1a || "$BUILD_PROFILE" == fix/level1-bruce-arena-* || "$BUILD_PROFILE" == art/noah-buck-chuck-run-integration ]]; then

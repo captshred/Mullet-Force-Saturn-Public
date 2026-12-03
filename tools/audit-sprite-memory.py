@@ -19,6 +19,14 @@ root=Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory(prefix='mf-sprite-audit-') as temp:
     work=Path(temp)
     info=(root/'build/build-info.h').read_text()
+    phase_b = '#define MF_ARCADE_ENEMY_BANK 1' in info
+    if phase_b:
+        if any(vars(args).values()):
+            parser.error('Historical comparisons require their corresponding non-Phase-B build')
+        # These feature flags come from make/saturn.mk in the native build.
+        info += '\n#define MF_LEVEL1_PROGRESSION 1\n#define MF_RAT_BIRDS 1\n'
+        info += '#define MF_BRUCE_RUNTIME 1\n#define MF_BRUCE_SATURN 1\n#define MF_MEGA_ARCADE 1\n'
+        info += 'extern volatile unsigned short bank_mock_fbcr;\n#define JO_VDP1_FBCR bank_mock_fbcr\n'
     dual='#define MF_ARCADE_FX 1' in info and not args.legacy_fx
     if args.legacy_bat or args.legacy_fx:
         info=info.replace('#define MF_LEGACY_SPRITE_CLEANUP 1','#define MF_LEGACY_SPRITE_CLEANUP 0')
@@ -48,17 +56,54 @@ with tempfile.TemporaryDirectory(prefix='mf-sprite-audit-') as temp:
     (work/'build-info.h').write_text(info)
     source=(root/'src/main.c').read_text().split('static int depth_key')[0]
     source='#include <assert.h>\n#include <stdio.h>\nvoid audit_finish(void);\n'+source
+    if phase_b:
+        source += '''
+void startup_totals(void)
+{
+    fprintf(stderr,"startup definitions=%d accounted bytes=%u\\n",
+            jo_get_last_sprite_id()+1,mf_animation_texture_bytes());
+}
+'''
     source+='\nint main(void){load_assets();if(asset_error){fprintf(stderr,"Asset E%d %s %d\\n",asset_error,asset_item,asset_index);return 1;}audit_finish();return 0;}\n'
+    if phase_b:
+        source = source.replace('load_assets();if', 'load_assets();startup_totals();if')
     (work/'loader.c').write_text(source)
     subprocess.run(['cc','-std=c99','-ffunction-sections','-fdata-sections',
         '-include',str(work/'build-info.h'),'-I'+str(work),'-I'+str(root/'tests/enemy_banks'),
         '-I'+str(root/'src'),'-I'+str(root/'build'),str(work/'loader.c'),
         *[str(root/p) for p in ['tests/enemy_banks/audit.c','src/animation_preview.c',
                                  'src/corporate_animation.c','src/ricky_animation.c','src/gallery.c','src/enemy_sprite_bank.c']],
+        *([str(root/'src/roxie.c'),str(root/'src/game.c')] if phase_b else []),
         '-Wl,--gc-sections','-o',str(work/'audit')],check=True,cwd=root)
     result=subprocess.run([str(work/'audit')],check=False,cwd=root,capture_output=True,text=True)
     if result.returncode: raise SystemExit(result.stderr)
     rows=list(csv.DictReader(result.stdout.splitlines()))
+    if phase_b:
+        expected = [
+            (rows[:135], 135, 217280),
+            (rows[135:141], 6, 48640),
+            (rows[141:144], 3, 9216),
+            (rows[144:145], 1, 15360),
+            (rows[145:146], 1, 1536),
+            (rows[146:152], 6, 2368),
+            (rows[152:166], 14, 33024),
+            (rows[166:], 23, 106112),
+        ]
+        for group, definitions, size in expected:
+            assert len(group) == definitions, group
+            assert sum(int(row['allocated_bytes']) for row in group) == size, group
+        assert [row['path'] for row in rows[135:146]] == (
+            ['COMBAT/HEAVY.BIN'] * 6 + ['DR0.TGA', 'DR1.TGA', 'DR2.TGA',
+                                      'MF88.TGA', 'COMBAT/MJUICE.BIN'])
+        assert [row['format'] for row in rows[146:152]] == ['indexed4'] * 5 + ['indexed8']
+        assert [row['path'] for row in rows[152:166]] == [
+            f'{prefix}{i:02}.TGA' for prefix, count in [('CP', 10), ('CQ', 4)] for i in range(count)]
+        assert [row['path'] for row in rows[166:]] == [f'RICKY/RK{i:02}.TGA' for i in range(23)]
+        assert int(rows[-1]['vdp1_offset']) + int(rows[-1]['allocated_bytes']) - 0x10000 == 433536
+        assert 'startup definitions=189 accounted bytes=433536' in result.stderr
+        sys.stdout.write(result.stdout)
+        sys.stderr.write(result.stderr)
+        raise SystemExit(0)
     assert len(rows)==vehicle+(253 if args.without_combo else 255)-removed+(25 if ricky else 0)
     assert sum(int(r['allocated_bytes']) for r in rows)==15360*vehicle+(446304 if args.without_combo else 452800 if dual else 453344)-saved+(114048 if ricky else 0)
     assert sum(r['path']=='EXPLODE.TGA' for r in rows)==int(dual)
