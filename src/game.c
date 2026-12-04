@@ -2703,10 +2703,13 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
     vehicle_step(g);
 #if MF_LEVEL1_PROGRESSION
     encounter_clear(g);
-    update_juice_drops(g);
 #if MF_MEGA_ARCADE
     }
 #endif
+#if !MF_EUGENE_COMBAT && MF_MEGA_ARCADE
+    if(!g->in_arcade)
+#endif
+        update_juice_drops(g);
     torch_events(g);
 #endif
     if(g->vehicle_tick>0 && g->vehicle_tick<=VEHICLE_END)return;

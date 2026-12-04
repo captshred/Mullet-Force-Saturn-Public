@@ -256,17 +256,18 @@ static void restroom_pickups(int join_before,int join_after)
     assert(g.juice_cans[1].state==(join_before?MF_JUICE_REVEALED:MF_JUICE_CAN_BROKEN));
     restroom_can(&g,1);
     assert(g.juice_cans[0].state==MF_JUICE_REVEALED);
-    for(int t=0;t<MF_JUICE_POP_TICKS;t++)update_juice_drops(&g);
+    for(int t=0;t<MF_JUICE_POP_TICKS+MF_HIT_STOP_TICKS;t++)mf_game_step_coop(&g,(unsigned[2]){0},(unsigned[2]){0});
+    assert(!g.juice_cans[0].pop_ticks);
     mf_player *recipient=&g.players[join_before || join_after?1:0];
     for(int i=0;i<=join_before;i++) {
         recipient->x=g.drums[i+1].x;recipient->y=g.drums[i+1].y;
         recipient->health=10;recipient->height=9*MF_SCALE;
-        update_juice_drops(&g);
+        mf_game_step_coop(&g,(unsigned[2]){0},(unsigned[2]){0});
         assert(recipient->health==10);
         recipient->height=0;
-        update_juice_drops(&g);
+        mf_game_step_coop(&g,(unsigned[2]){0},(unsigned[2]){0});
         assert(recipient->health==60 && g.juice_cans[i].state==MF_JUICE_COLLECTED);
-        update_juice_drops(&g);
+        mf_game_step_coop(&g,(unsigned[2]){0},(unsigned[2]){0});
         assert(recipient->health==60);
     }
     for(int t=0;t<260;t++)mf_game_step(&g,0,0);
