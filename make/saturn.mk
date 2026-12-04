@@ -49,6 +49,12 @@ CCFLAGS += -DMF_LEVEL2_WINGSUIT=$(MF_LEVEL2_WINGSUIT)
 
 MF_ROXIE_COMBAT ?= 0
 CCFLAGS += -DMF_ROXIE_COMBAT=$(MF_ROXIE_COMBAT)
+MF_EUGENE_COMBAT ?= 0
+CCFLAGS += -DMF_EUGENE_COMBAT=$(MF_EUGENE_COMBAT)
+ifeq ($(MF_EUGENE_COMBAT),1)
+# Keep the mixed arcade renderer and HUD below the SGL high-WRAM boundary.
+roxie.o arcade_hud.o: CCFLAGS += -Os
+endif
 
 MF_DEV_MODE ?= 0
 CCFLAGS += -DMF_DEV_MODE=$(MF_DEV_MODE)

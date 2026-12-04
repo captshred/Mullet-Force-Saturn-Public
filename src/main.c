@@ -108,6 +108,9 @@ static void hud_draw(void)
                 state.target[p]=game.enemy_class[slot]==MF_ENEMY_RICKY?2:1;
 #if MF_ROXIE_COMBAT
                 if(game.enemy_class[slot]==MF_ENEMY_ROXIE)state.target[p]=4;
+#if MF_EUGENE_COMBAT
+                if(game.enemy_class[slot]==MF_ENEMY_EUGENE)state.target[p]=5;
+#endif
 #endif
                 state.target_hp[p]=game.enemies[slot].hp;
             }
@@ -917,6 +920,9 @@ static void draw_game(void)
     if(game.in_arcade && mf_enemy_bank_current()==&mf_arcade_bank_spec)
 #if MF_ROXIE_COMBAT
         mf_roxie_draw_combat(&game,camera);
+#if MF_EUGENE_COMBAT
+        mf_eugene_draw_combat(&game,camera);
+#endif
 #else
         mf_roxie_draw(game.ticks,camera,game.debug && game.ticks%120u<4);
 #endif

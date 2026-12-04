@@ -12,6 +12,7 @@ on:
         required: true
         default: arcade-impact-fx
         options:
+          - eugene-combat-phase-b
           - roxie-combat-phase-c
           - arcade-enemy-bank-phase-b
           - dev-toolkit-phase1a
@@ -77,6 +78,7 @@ jobs:
         run: |
           export MF_BUILD_BRANCH="$REQUESTED_REF"
           case "$BUILD_PROFILE" in
+            eugene-combat-phase-b) MF_EUGENE_COMBAT=1 MF_ROXIE_COMBAT=1 MF_ARCADE_ENEMY_BANK=1 MF_DEV_MODE=1 bash tools/build-source-complete.sh ;;
             roxie-combat-phase-c) MF_ROXIE_COMBAT=1 MF_ARCADE_ENEMY_BANK=1 MF_DEV_MODE=1 bash tools/build-source-complete.sh ;;
             arcade-enemy-bank-phase-b) MF_ARCADE_ENEMY_BANK=1 MF_DEV_MODE=1 bash tools/build-source-complete.sh ;;
             dev-toolkit-phase1a|fix/level1-bruce-arena-lock|fix/level1-bruce-arena-audio-polish|art/noah-buck-chuck-run-integration) MF_DEV_MODE=1 bash tools/build-source-complete.sh ;;
@@ -99,10 +101,14 @@ jobs:
           export MF_BUILD_BRANCH="$REQUESTED_REF"
           make check
           make test
-          if [[ "$BUILD_PROFILE" == arcade-enemy-bank-phase-b || "$BUILD_PROFILE" == roxie-combat-phase-c ]]; then
+          if [[ "$BUILD_PROFILE" == arcade-enemy-bank-phase-b || "$BUILD_PROFILE" == roxie-combat-phase-c || "$BUILD_PROFILE" == eugene-combat-phase-b ]]; then
             python3 tools/audit-sprite-memory.py > build/sprite-memory.csv
             python3 tools/test-arcade-enemy-bank.py
-            if [[ "$BUILD_PROFILE" == roxie-combat-phase-c ]]; then python3 tools/test-roxie-combat.py; fi
+            if [[ "$BUILD_PROFILE" == roxie-combat-phase-c || "$BUILD_PROFILE" == eugene-combat-phase-b ]]; then python3 tools/test-roxie-combat.py; fi
+            if [[ "$BUILD_PROFILE" == eugene-combat-phase-b ]]; then
+              python3 tools/test-arcade-enemy-bank.py --eugene
+              python3 tools/test-eugene-combat.py
+            fi
           fi
           if [[ "$BUILD_PROFILE" == dev-toolkit-phase1a || "$BUILD_PROFILE" == fix/level1-bruce-arena-* || "$BUILD_PROFILE" == art/noah-buck-chuck-run-integration ]]; then
             grep -Fx 'Developer mode: 1' build/BUILD-INFO.txt

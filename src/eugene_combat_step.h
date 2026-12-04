@@ -1,0 +1,183 @@
+/* Included by game.c to use the same targeting, damage and arena rules as Roxie. */
+static __attribute__((optimize("Os"),noinline)) void eugene_spawn(mf_game *g,int slot,int lane,int delay)
+{
+    const int x=(g->camera+358+slot*20)*256;
+    g->enemies[slot]=(mf_enemy){.x=x,.y=mf_arcade_clamp_y(x,lane*256),
+        .hp=MF_EUGENE_HP,.facing=-1,.state=MF_ENEMY_WALK,.grace=delay,.target=-1};
+    g->enemy_class[slot]=MF_ENEMY_EUGENE;
+    g->eugene[slot]=(mf_eugene_actor){.entering=1};
+    g->burn_owner[slot]=0;
+    for(int p=0;p<MF_PLAYERS;p++)if(g->hud_target[p]==slot+1)g->hud_target[p]=0;
+}
+
+static __attribute__((optimize("Os"),noinline)) void eugene_wave(mf_game *g,int wave)
+{
+    g->roxie_wave=wave;
+    for(int i=0;i<MF_EUGENE_SHOTS;i++)g->eugene_shots[i]=(mf_eugene_shot){0};
+    for(int i=0;i<MF_ROXIE_GUM_SLOTS;i++)g->roxie_gum[i]=(mf_roxie_gum){0};
+    eugene_spawn(g,0,218,0);
+    if(wave>=2)roxie_spawn(g,1,205,30);
+    if(wave==3)eugene_spawn(g,2,225,62);
+}
+
+static __attribute__((optimize("Os"),noinline)) void eugene_hurt(mf_game *g,int slot,int heavy)
+{
+    mf_enemy *e=&g->enemies[slot];
+    mf_eugene_actor *actor=&g->eugene[slot];
+    actor->move=0;
+    actor->strong_hurt=heavy;
+    g->eugene_events|=e->hp?MF_EUGENE_SFX_HURT:MF_EUGENE_SFX_DEFEAT;
+    if(e->hp)e->timer=heavy?20:13;
+}
+
+static int eugene_shot_slot(const mf_game *g,int owner)
+{
+    int free=-1;
+    for(int i=0;i<MF_EUGENE_SHOTS;i++) {
+        const mf_eugene_shot *shot=&g->eugene_shots[i];
+        if(shot->life || shot->splat) {
+            if(shot->owner==owner)return -1;
+        } else free=i;
+    }
+    return free;
+}
+
+static __attribute__((optimize("Os"),noinline)) void eugene_launch(mf_game *g,int slot)
+{
+    const mf_enemy *e=&g->enemies[slot];
+    int free=eugene_shot_slot(g,slot);
+    if(free<0)return;
+    /* Sweep the first segment as well, even if a player closed during windup. */
+    g->eugene_shots[free]=(mf_eugene_shot){
+        e->x+e->facing*MF_EUGENE_SHOT_X*256,e->y,e->facing,MF_EUGENE_SHOT_LIFE,0,slot};
+    g->eugene_events|=MF_EUGENE_SFX_FLING;
+    g->events|=MF_SWOOSH;
+}
+
+static __attribute__((optimize("Os"),noinline)) void eugene_projectiles(mf_game *g)
+{
+    for(int i=0;i<MF_EUGENE_SHOTS;i++) {
+        mf_eugene_shot *shot=&g->eugene_shots[i];
+        if(shot->splat){--shot->splat;continue;}
+        if(!shot->life)continue;
+        int first=shot->life==MF_EUGENE_SHOT_LIFE;
+        int from=shot->x/256;
+        if(first)from-=shot->facing*(MF_EUGENE_SHOT_X-19);
+        else shot->x+=shot->facing*MF_EUGENE_SHOT_SPEED;
+        --shot->life;
+        int x=shot->x/256,y=shot->y/256;
+        if(x<MF_ARCADE_LEFT || x>MF_ARCADE_RIGHT || y<mf_arcade_rear(x)) {
+            shot->life=0;
+            continue;
+        }
+        mf_hitbox beam={from<x?from-3:x-3,from>x?from+3:x+3,y-3,y+3,
+                        MF_EUGENE_SHOT_Z-3,MF_EUGENE_SHOT_Z+3};
+        for(int p=0;p<MF_PLAYERS;p++) {
+            mf_player *target=&g->players[p];
+            /* Explicit airborne clearance makes jumping a usable dodge. */
+            if(!living(target) || target->invulnerable || target->height>=16*256 ||
+               abs_i(target->y-shot->y)>9*256 ||
+               !mf_boxes_overlap(beam,mf_player_hurtbox(target)))continue;
+            shot->x=target->x;
+            player_take_hit(g,p,MF_EUGENE_FLING_DAMAGE,shot->facing);
+            hud_contact(g,p,shot->owner);
+            shot->life=0;shot->splat=MF_EUGENE_SPLAT;
+            g->eugene_events|=MF_EUGENE_SFX_SPLAT;
+            break;
+        }
+    }
+}
+
+static __attribute__((optimize("Os"),noinline)) void eugene_step(mf_game *g,int slot)
+{
+    mf_enemy *e=&g->enemies[slot];
+    mf_eugene_actor *actor=&g->eugene[slot];
+    if(actor->cooldown)--actor->cooldown;
+    if(e->state==MF_ENEMY_DYING || e->state==MF_ENEMY_HURT || e->state==MF_ENEMY_RECOVER) {
+        roxie_move(e,0,e->y);
+        if(--e->timer<=0) {
+            if(e->state==MF_ENEMY_DYING)e->state=MF_ENEMY_ABSENT;
+            else {e->state=MF_ENEMY_IDLE;e->grace=14+slot*8;}
+        }
+        return;
+    }
+    if(actor->entering) {
+        if(e->grace){--e->grace;return;}
+        roxie_move(e,-MF_EUGENE_WALK,e->y);
+        if(e->x>MF_ARCADE_RIGHT*256 || e->x>(g->camera+296)*256)return;
+        actor->entering=0;
+        e->grace=slot*9;
+    }
+    if(e->state==MF_ENEMY_WINDUP) {
+        if(--e->timer>0)return;
+        e->state=MF_ENEMY_ACTIVE;e->hit_done=0;
+        if(actor->move==MF_EUGENE_FLING) {
+            eugene_launch(g,slot);
+            e->timer=MF_EUGENE_FLING_ACTIVE;
+        } else {
+            e->timer=MF_EUGENE_SNEEZE_ACTIVE;
+            g->eugene_events|=MF_EUGENE_SFX_SNEEZE;
+            g->events|=MF_SWOOSH;
+        }
+        return;
+    }
+    if(e->state==MF_ENEMY_ACTIVE) {
+        if(actor->move==MF_EUGENE_SNEEZE && !e->hit_done) {
+            mf_hitbox strike=attackbox(e->x/256,e->y/256,0,e->facing,8,56,31,65);
+            for(int p=0;p<MF_PLAYERS;p++) {
+                mf_player *target=&g->players[p];
+                if(!living(target) || target->invulnerable ||
+                   !mf_boxes_overlap(strike,mf_player_hurtbox(target)))continue;
+                e->hit_done=1;
+                player_take_hit(g,p,MF_EUGENE_SNEEZE_DAMAGE,e->facing);
+                hud_contact(g,p,slot);
+                break;
+            }
+        }
+        if(--e->timer<=0){e->state=MF_ENEMY_RECOVER;e->timer=MF_EUGENE_RECOVERY;}
+        return;
+    }
+
+    choose_target(g,e,slot);
+    if(e->target<0){e->vx=0;e->state=MF_ENEMY_IDLE;return;}
+    const mf_player *p=&g->players[e->target];
+    int dx=p->x-e->x, range=abs_i(dx)/256, dir=dx?sign(dx):e->facing;
+    int x=e->x/256, lane=abs_i(p->y-e->y)/256;
+    int left=clamp(g->camera+13,MF_ARCADE_LEFT,MF_ARCADE_RIGHT);
+    int right=clamp(g->camera+307,MF_ARCADE_LEFT,MF_ARCADE_RIGHT);
+    int room=dir>0?x-left:right-x;
+    if(e->grace)--e->grace;
+    int close=range<=MF_EUGENE_SNEEZE_RANGE && lane<=10;
+    int fling=range>=MF_EUGENE_FLING_MIN && range<=MF_EUGENE_FLING_MAX &&
+        lane<=5 && eugene_shot_slot(g,slot)>=0;
+    /* Favor ranged attacks; proximity and room determine defensive exceptions. */
+    int sneeze=close && (room<24 || (actor->attempts && actor->attempts%3==2));
+    if(!actor->cooldown && !e->grace && x>=left && x<=right && (fling || sneeze) &&
+       (!enemy_engaged(g,slot,e->target) || (sneeze && room<12))) {
+        actor->move=sneeze?MF_EUGENE_SNEEZE:MF_EUGENE_FLING;
+        ++actor->attempts;
+        actor->cooldown=MF_EUGENE_COOLDOWN+slot*9;
+        e->vx=0;e->facing=dir;e->state=MF_ENEMY_WINDUP;
+        e->timer=sneeze?MF_EUGENE_SNEEZE_WINDUP:MF_EUGENE_FLING_WINDUP;
+        g->eugene_events|=sneeze?MF_EUGENE_SFX_INHALE:MF_EUGENE_SFX_PICK;
+        return;
+    }
+    int retreat=range<75;
+    int speed=retreat?-dir*MF_EUGENE_RETREAT:range>134?dir*MF_EUGENE_WALK:0;
+    int goal=p->y;
+    if(x<left || x>right) speed=x<left?MF_EUGENE_WALK:-MF_EUGENE_WALK;
+    else if(retreat && room<15) {
+        /* Leave the corner by passing on a different lane when possible. */
+        int rear=mf_arcade_rear(x)*256;
+        goal=p->y-rear>(MF_ARCADE_FRONT*256-p->y)?rear:MF_ARCADE_FRONT*256;
+        speed=lane>=12 || room<4?dir*MF_EUGENE_WALK:0;
+    }
+    if((g->ticks+slot*17)%111<16 && range>=80 && range<=145 && lane<9) {
+        speed=0;goal=e->y;
+    }
+    int old_y=e->y;
+    roxie_move(e,speed,goal);
+    if(abs_i(e->vx)<=64 && e->y!=old_y)++e->walk;
+    e->facing=dir;
+    e->state=(abs_i(e->vx)>64 || e->y!=old_y)?MF_ENEMY_WALK:MF_ENEMY_IDLE;
+}

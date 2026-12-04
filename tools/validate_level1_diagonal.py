@@ -204,6 +204,14 @@ ARCADE_ENEMY_BANK_PHASE_B_DELTA = {
 }
 
 
+EUGENE_COMBAT_PHASE_B_DELTA = {
+    "assets/eugene/EUGENE0.BIN", "assets/eugene/EUGENE1.BIN",
+    "src/eugene_combat.h", "src/eugene_combat_step.h", "src/eugene_data.h",
+    "tools/pack-eugene.py", "tools/test-eugene-combat.py",
+    "tests/arcade_bank/eugene.c", "docs/eugene-combat-phase-b.md",
+    "tools/test-intersection.py", "tools/test-ricky-jump-render.py",
+}
+
 def validate_hq_scope():
     if subprocess.run(["git", "cat-file", "-e", APPROVED_HILL], cwd=ROOT, capture_output=True).returncode:
         git("fetch", "--no-tags", "--depth=1", "origin", APPROVED_HILL)
@@ -212,7 +220,7 @@ def validate_hq_scope():
     import level1_housekeeping
     scope = (
         HQ_DELTA | bruce_scope() | drop_zone_sequence.SCOPE
-        | level1_housekeeping.SCOPE | ARCADE_ENEMY_BANK_PHASE_B_DELTA | ROXIE_COMBAT_PHASE_C_DELTA
+        | level1_housekeeping.SCOPE | ARCADE_ENEMY_BANK_PHASE_B_DELTA | ROXIE_COMBAT_PHASE_C_DELTA | EUGENE_COMBAT_PHASE_B_DELTA
     )
     assert changed <= scope, changed - scope
     return scope
@@ -252,7 +260,7 @@ def validate_reveal_art(baseline=None):
     print("PASS approved parking panorama, indexed palette and staged production tiles")
 
 
-def validate(medium_guitar=False, mix_pass1=False):
+def validate(medium_guitar=False, mix_pass1=False, stage_only=False):
     assert not mix_pass1 or medium_guitar
     extra_scope = set()
     if medium_guitar:
@@ -350,16 +358,25 @@ def validate(medium_guitar=False, mix_pass1=False):
             assert current[protected::2560] == definitive[protected::2560], x
             if line_proposal.exists():
                 assert current[protected::2560] == geometry[protected::2560], x
-    from wingsuit_disc import directory_records
-    disc = (ROOT / "build/mullet-force.bin").read_bytes()
-    root = list(directory_records(disc, disc[16*2048+156:16*2048+190]))
-    # Count both ISO directory records for "." and "..", as GFS does.
-    visible = {name for name, _ in root[:256]}
-    audio = {"CUSTOM.MAP", "FX.SEQ", "FX.TON", "STAGE.SEQ", "STAGE.TON"}
-    if (ROOT / "build/cd/CARPASS.TON").exists():
-        audio.add("CARPASS.TON")
-    assert audio <= visible, f"Level 1 audio outside GFS root table: {sorted(audio-visible)}"
-    print("PASS Level 1 audio files fit the 256-record GFS root lookup")
+    if stage_only:
+        from importlib import import_module
+        profile = (ROOT / "build/build-info.h").read_text()
+        import_module("validate-noah-disc-e1").validate_stage(
+            ROOT / "build/cd", mega_arcade=True,
+            arcade_enemy_bank="#define MF_ARCADE_ENEMY_BANK 1" in profile,
+            eugene="#define MF_EUGENE_COMBAT 1" in profile)
+        print("PASS exact staged payloads for the selected Noah profile")
+    else:
+        from wingsuit_disc import directory_records
+        disc = (ROOT / "build/mullet-force.bin").read_bytes()
+        root = list(directory_records(disc, disc[16*2048+156:16*2048+190]))
+        # Count both ISO directory records for "." and "..", as GFS does.
+        visible = {name for name, _ in root[:256]}
+        audio = {"CUSTOM.MAP", "FX.SEQ", "FX.TON", "STAGE.SEQ", "STAGE.TON"}
+        if (ROOT / "build/cd/CARPASS.TON").exists():
+            audio.add("CARPASS.TON")
+        assert audio <= visible, f"Level 1 audio outside GFS root table: {sorted(audio-visible)}"
+        print("PASS Level 1 audio files fit the 256-record GFS root lookup")
 
     palette = ROOT / "build/cd/NSPAL.BIN"
     assert hashlib.sha256(palette.read_bytes()).hexdigest() == manifest["palette_sha256"]
@@ -382,8 +399,9 @@ if __name__ == "__main__":
     parser.add_argument("--medium-guitar", action="store_true")
     parser.add_argument("--mix-pass1", action="store_true")
     parser.add_argument("--reveal-art", action="store_true", help="validate the approved preview and staged assets without an ISO")
+    parser.add_argument("--stage-only", action="store_true", help="validate an unpackaged Noah staging tree")
     args = parser.parse_args()
     if args.reveal_art:
         validate_reveal_art()
     else:
-        validate(args.medium_guitar, args.mix_pass1)
+        validate(args.medium_guitar, args.mix_pass1, args.stage_only)

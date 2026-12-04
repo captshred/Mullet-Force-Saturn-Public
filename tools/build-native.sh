@@ -223,6 +223,9 @@ printf '#define MF_ARCADE_ENEMY_BANK %s\n' "$arcade_enemy_bank" >> build/build-i
 roxie_combat=${MF_ROXIE_COMBAT:-0}
 [[ $roxie_combat == 0 || ( $roxie_combat == 1 && $arcade_enemy_bank == 1 ) ]]
 printf '#define MF_ROXIE_COMBAT %s\n' "$roxie_combat" >> build/build-info.h
+eugene_combat=${MF_EUGENE_COMBAT:-0}
+[[ $eugene_combat == 0 || ( $eugene_combat == 1 && $roxie_combat == 1 && ${MF_NOAH_RUN:-0} == 1 ) ]]
+printf '#define MF_EUGENE_COMBAT %s\n' "$eugene_combat" >> build/build-info.h
 printf '#define MF_RICKY_ENEMY %s\n' "$ricky" >> build/build-info.h
 printf '#define MF_ENEMY_SPRITE_BANKS %s\n' "$enemy_banks" >> build/build-info.h
 printf '#define MF_HUD_PANEL_MEMORY %s\n' "$hud_panel" >> build/build-info.h
@@ -530,13 +533,26 @@ if [[ ${MF_NOAH_RUN:-0} == 1 ]]; then
     if [[ $arcade_enemy_bank == 1 ]]; then
         cp assets/roxie/ROXIE[01].BIN build/cd/COMBAT/
         arcade_bank_args+=(--arcade-enemy-bank)
+        if [[ $eugene_combat == 1 ]]; then
+            cp assets/eugene/EUGENE[01].BIN build/cd/COMBAT/
+            arcade_bank_args+=(--eugene)
+            printf 'Eugene Combat Phase B: enabled\n' >> build/BUILD-INFO.txt
+        fi
     fi
     printf 'Mega Arcade Interior Phase 1A: enabled\n' >> build/BUILD-INFO.txt
     if [[ $roxie_combat == 1 ]]; then printf 'Roxie Combat Phase C: enabled\n' >> build/BUILD-INFO.txt; fi
     python3 tools/validate-noah-disc-e1.py --stage build/cd --mega-arcade "${arcade_bank_args[@]}"
 fi
 if [[ $performance_audit == 1 ]]; then printf "Performance audit diagnostics: enabled (P1 Y)\n" >> build/BUILD-INFO.txt; fi
-make -C build -f ../make/saturn.mk MAKEFILE=../make/saturn.mk -j2 MF_DEV_MODE="$dev_mode" MF_PERFORMANCE_AUDIT="$performance_audit" MF_BRUCE_RUNTIME="${MF_BRUCE_RUNTIME:-0}" MF_VEHICLE_AMBUSH="${MF_VEHICLE_AMBUSH:-0}" MF_RICKY_ENEMY="$ricky" MF_DEV_STAGE_SKIP="$dev_skip" MF_LEVEL2_WINGSUIT="$wingsuit" MF_LEVEL1_STAGE_CLEAR="$stage_clear" MF_PUNCH_COMBO="$combo" MF_FAST_RUNNING_BAT="$fast_bat" MF_JAB_COHESION="$jab" MF_ATTACK_SEQUENCE="$sequence" MF_BAT_MOMENTUM="$momentum" MF_COMBAT_ANIMATION="$combat" MF_RUNNING_BAT_VISUALS="$visual" MF_RUN_BAT="$run_bat" MF_DASH_ENABLED="$dash" MF_DASH_PRESET="$dash_num" game.iso
+# Compile/link and stage for validation without authoring a playable disc.
+native_target=game.iso
+if [[ ${MF_LINK_ONLY:-0} == 1 ]]; then native_target=game.raw; fi
+make -C build -f ../make/saturn.mk MAKEFILE=../make/saturn.mk -j2 MF_DEV_MODE="$dev_mode" MF_ROXIE_COMBAT="$roxie_combat" MF_EUGENE_COMBAT="$eugene_combat" MF_PERFORMANCE_AUDIT="$performance_audit" MF_BRUCE_RUNTIME="${MF_BRUCE_RUNTIME:-0}" MF_VEHICLE_AMBUSH="${MF_VEHICLE_AMBUSH:-0}" MF_RICKY_ENEMY="$ricky" MF_DEV_STAGE_SKIP="$dev_skip" MF_LEVEL2_WINGSUIT="$wingsuit" MF_LEVEL1_STAGE_CLEAR="$stage_clear" MF_PUNCH_COMBO="$combo" MF_FAST_RUNNING_BAT="$fast_bat" MF_JAB_COHESION="$jab" MF_ATTACK_SEQUENCE="$sequence" MF_BAT_MOMENTUM="$momentum" MF_COMBAT_ANIMATION="$combat" MF_RUNNING_BAT_VISUALS="$visual" MF_RUN_BAT="$run_bat" MF_DASH_ENABLED="$dash" MF_DASH_PRESET="$dash_num" "$native_target"
+if [[ $native_target == game.raw ]]; then
+    test -s build/game.elf
+    cp build/game.raw build/cd/0.bin
+    exit 0
+fi
 cp build/game.iso build/mullet-force.bin
 cat > build/mullet-force.cue <<'CUE'
 FILE "mullet-force.bin" BINARY

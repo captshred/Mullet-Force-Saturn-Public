@@ -50,7 +50,7 @@ char *jo_fs_read_file_in_dir(const char *name,const char *dir,int *size)
 {
     char path[80];
     assert(!strcmp(dir,"COMBAT"));
-    snprintf(path,sizeof(path),"assets/roxie/%s",name);
+    snprintf(path,sizeof(path),"assets/%s/%s",name[0]=='E'?"eugene":"roxie",name);
     FILE *f=fopen(path,"rb");
     assert(f && fseek(f,0,SEEK_END)==0);
     *size=ftell(f);
@@ -106,6 +106,33 @@ static int validate(int id){return id==MF_ENEMY_PREFIX_DEFS;}
 static const mf_enemy_bank_spec street={2,37,139136,street_load,invalidate,validate};
 static const mf_enemy_bank_spec boss={3,20,162240,boss_load,invalidate,validate};
 
+#if MF_EUGENE_COMBAT
+static void draw_mixed(int stress)
+{
+    mf_game game={0};
+    for(int i=0;i<3;i++) {
+        game.enemies[i]=(mf_enemy){.x=(100+i*40)*256,.y=215*256,.state=MF_ENEMY_IDLE,.facing=1};
+        game.enemy_class[i]=i==1?MF_ENEMY_ROXIE:MF_ENEMY_EUGENE;
+    }
+    if(stress) {
+        for(int i=0;i<3;i++) {
+            game.enemies[i].state=MF_ENEMY_ACTIVE;
+            game.enemies[i].timer=10;
+            game.eugene[i].move=MF_EUGENE_FLING;
+        }
+        game.roxie[1].move=MF_ROXIE_ROLL;
+        for(int i=0;i<MF_ROXIE_GUM_SLOTS;i++)
+            game.roxie_gum[i]=(mf_roxie_gum){160*256,215*256,1,1,0,1};
+        for(int i=0;i<MF_EUGENE_SHOTS;i++)
+            game.eugene_shots[i]=(mf_eugene_shot){180*256,215*256,1,1,0,i};
+    }
+    mf_roxie_draw_combat(&game,0);
+    mf_eugene_draw_combat(&game,0);
+}
+static void draw_fixture(void){draw_mixed(0);}
+#else
+static void draw_fixture(void){mf_roxie_draw(0,0,0);}
+#endif
 static unsigned tick;
 static void swap(const mf_enemy_bank_spec *target)
 {
@@ -115,7 +142,7 @@ static void swap(const mf_enemy_bank_spec *target)
     assert(mf_enemy_bank_service(++tick)==MF_BANK_DRAIN);
     assert(mf_enemy_bank_service(tick)==MF_BANK_DRAIN);
     assert(mf_enemy_bank_service(++tick)==MF_BANK_DRAIN && frees==previous);
-    mf_roxie_draw(0,0,0);
+    draw_fixture();
     assert(draws==submitted);
     assert(mf_enemy_bank_service(++tick)==MF_BANK_READY);
     assert(mf_enemy_bank_current()==target && frees==previous+1);
@@ -136,19 +163,40 @@ int main(void)
         swap(&boss);
         assert(last+1==172 && end-0x10000==456640);
         swap(&mf_arcade_bank_spec);
+#if MF_EUGENE_COMBAT
+        assert(last+1==214 && end-0x10000==409056);
+        assert(MF_SHARED_BYTES+mf_enemy_bank_bytes()==409056);
+        int previous_draws=draws;
+        draw_fixture();
+        assert(draws-previous_draws==3 && palette_id==3);
+        previous_draws=draws;
+        draw_mixed(1);
+        assert(draws-previous_draws==13);
+        assert(colors[0][0]!=0x1111 && colors[1][0]!=0x2222);
+#else
         assert(last+1==182 && end-0x10000==337600);
         assert(MF_SHARED_BYTES+mf_enemy_bank_bytes()==337600);
         for(unsigned t=0;t<480;t++)mf_roxie_draw(t,0,t==0);
         assert(draws>0 && colors[1][1]!=colors[0][1]);
+#endif
         swap(&street);
         assert(last+1==189 && end-0x10000==433536);
     }
     assert(!memcmp(preserved,__jo_sprite_def,sizeof(preserved)) && colors[2][0]==0x4444);
+#if MF_EUGENE_COMBAT
+    fail_upload=44; /* Fail in Eugene after Roxie and slot-3 palette install. */
+#else
     fail_upload=3;
+#endif
     assert(mf_enemy_bank_checkpoint(&mf_arcade_bank_spec,tick));
     assert(mf_enemy_bank_service(++tick)==MF_BANK_DRAIN);
     assert(mf_enemy_bank_service(++tick)==MF_BANK_DRAIN);
     assert(mf_enemy_bank_service(++tick)==MF_BANK_FAILED);
     assert(last+1==MF_SHARED_DEFS && end-0x10000==MF_SHARED_BYTES);
+#if MF_EUGENE_COMBAT
+    assert(colors[0][0]==0x1111 && colors[1][0]==0x2222 && colors[2][0]==0x4444);
+    puts("PASS 48 swaps, 409056 mixed arcade bytes / 214 definitions, mixed draws, palette and failure rollback");
+#else
     puts("PASS 48 swaps, 337600 arcade bytes / 182 definitions, fence and failure rollback");
+#endif
 }

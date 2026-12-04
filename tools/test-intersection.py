@@ -13,7 +13,8 @@ with tempfile.TemporaryDirectory(prefix='intersection-tests-') as d:
  build_info = R/'build/build-info.h'
  fixture_info = Path(d)/'build-info.h'
  fixture_info.write_text(build_info.read_text().replace(
-     '#define MF_ROXIE_COMBAT 1\n', '#define MF_ROXIE_COMBAT 0\n'))
+     '#define MF_ROXIE_COMBAT 1\n', '#define MF_ROXIE_COMBAT 0\n').replace(
+     '#define MF_EUGENE_COMBAT 1\n', '#define MF_EUGENE_COMBAT 0\n'))
  common=['cc','-std=c99','-g','-fsanitize=undefined','-fno-sanitize-recover=all','-ffunction-sections','-fdata-sections','-include',str(fixture_info),'-I'+d,'-I'+str(R/'src'),'-I'+str(R/'build'),'-Wl,--gc-sections']
  for path in ['tests/intersection/cache.c','tests/intersection/world.c','tests/intersection/vehicle.c','tests/coop_balance/combat.c','tests/ricky/balance.c','tests/ricky/polish-charge.c','tests/ricky/combat.c','tests/ricky/jump-chain.c','tests/ricky/jump-chain-frequency.c','tests/punch_combo_test.c','tests/bat_command_buffer_test.c']:
   source=(R/path).read_text();unit=Path(d)/Path(path).name;unit.write_text(source);exe=str(Path(d)/('run-'+Path(path).stem))

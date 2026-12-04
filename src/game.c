@@ -113,6 +113,10 @@ static mf_hitbox enemy_slot_hurtbox(const mf_game *g,int slot)
     const mf_enemy *e=&g->enemies[slot];
     if(g->in_arcade && g->enemy_class[slot]==MF_ENEMY_ROXIE)
         return hurtbox(e->x/256,e->y/256,g->roxie[slot].height,13,8,84);
+#if MF_EUGENE_COMBAT
+    if(g->in_arcade && g->enemy_class[slot]==MF_ENEMY_EUGENE)
+        return hurtbox(e->x/256,e->y/256,0,13,8,78);
+#endif
     return mf_enemy_hurtbox(e);
 }
 #else
@@ -286,6 +290,9 @@ static void hud_contact(mf_game *g,int player,int slot)
     if(g->enemy_class[slot]!=MF_ENEMY_CORPORATE_PUNK && g->enemy_class[slot]!=MF_ENEMY_RICKY
 #if MF_ROXIE_COMBAT
        && g->enemy_class[slot]!=MF_ENEMY_ROXIE
+#if MF_EUGENE_COMBAT
+       && g->enemy_class[slot]!=MF_ENEMY_EUGENE
+#endif
 #endif
        )return;
     g->hud_target[player]=slot+1;
@@ -482,7 +489,11 @@ static void stage_defeat(mf_game *g,int index)
 {
     /* Called only at the live-HP -> DYING edge, never from despawn/respawn. */
 #if MF_ROXIE_COMBAT
-    if(g->in_arcade && g->enemy_class[index]==MF_ENEMY_ROXIE) {
+    if(g->in_arcade && (g->enemy_class[index]==MF_ENEMY_ROXIE
+#if MF_EUGENE_COMBAT
+       || g->enemy_class[index]==MF_ENEMY_EUGENE
+#endif
+       )) {
         ++g->stage_kills;
         return;
     }
@@ -1061,6 +1072,27 @@ static void vehicle_step(mf_game *g)
 
 #if MF_ROXIE_COMBAT
 #include "roxie_combat_step.h"
+#if MF_EUGENE_COMBAT
+#include "eugene_combat_step.h"
+#endif
+
+static int arcade_enemy_hp(const mf_game *g,int slot)
+{
+    (void)slot;
+#if MF_EUGENE_COMBAT
+    if(g->in_arcade && g->enemy_class[slot]==MF_ENEMY_EUGENE)return MF_EUGENE_HP;
+#endif
+    return g->in_arcade?MF_ROXIE_HP:MF_ENEMY_MAX_HP;
+}
+
+static int arcade_enemy_audio(const mf_game *g,int slot)
+{
+    return g->in_arcade && (g->enemy_class[slot]==MF_ENEMY_ROXIE
+#if MF_EUGENE_COMBAT
+        || g->enemy_class[slot]==MF_ENEMY_EUGENE
+#endif
+        );
+}
 #endif
 
 static void fire_damage(mf_game *g,mf_enemy *e,int ignite,int owner)
@@ -1070,9 +1102,11 @@ static void fire_damage(mf_game *g,mf_enemy *e,int ignite,int owner)
 #endif
     if(e->hp<=0 || e->state==MF_ENEMY_ABSENT || e->state==MF_ENEMY_DYING)return;
     if(ignite)g->burn_owner[e-g->enemies]=owner;
-    e->hp=clamp(e->hp-(ignite?MF_TORCH_DAMAGE:MF_BURN_DAMAGE),0,MF_ENEMY_MAX_HP
+    e->hp=clamp(e->hp-(ignite?MF_TORCH_DAMAGE:MF_BURN_DAMAGE),0,
 #if MF_ROXIE_COMBAT
-        + (g->in_arcade ? MF_ROXIE_HP-MF_ENEMY_MAX_HP : 0)
+        arcade_enemy_hp(g,(int)(e-g->enemies))
+#else
+        MF_ENEMY_MAX_HP
 #endif
         );e->fire_flash=4;
 #if MF_LEVEL1_PROGRESSION
@@ -1080,7 +1114,7 @@ static void fire_damage(mf_game *g,mf_enemy *e,int ignite,int owner)
 #endif
     hit_sound(g,owner,e->hp,0);
 #if MF_ROXIE_COMBAT
-    if(!g->in_arcade || g->enemy_class[e-g->enemies]!=MF_ENEMY_ROXIE)
+    if(!arcade_enemy_audio(g,(int)(e-g->enemies)))
 #endif
         if(!e->hp)g->events|=MF_COMBAT_HUMAN_DEATH(owner);
     if(ignite){if(!e->burn)e->burn_clock=MF_BURN_DAMAGE_TICKS;e->burn=MF_BURN_TICKS;}
@@ -1097,6 +1131,12 @@ static void fire_damage(mf_game *g,mf_enemy *e,int ignite,int owner)
         if(e->hp)e->state=MF_ENEMY_HURT;
         roxie_hurt(g,slot,0);
     }
+#if MF_EUGENE_COMBAT
+    if(g->in_arcade && g->enemy_class[slot]==MF_ENEMY_EUGENE && (!e->hp || ignite)) {
+        if(e->hp)e->state=MF_ENEMY_HURT;
+        eugene_hurt(g,slot,0);
+    }
+#endif
 #endif
     /* Lingering burn damage adds no HURT timer; live contact gates AI below. */
 }
@@ -1302,6 +1342,12 @@ static void enemy_step(mf_game *g,int index)
         roxie_step(g,index);
         return;
     }
+#if MF_EUGENE_COMBAT
+    if(g->in_arcade && g->enemy_class[index]==MF_ENEMY_EUGENE) {
+        eugene_step(g,index);
+        return;
+    }
+#endif
 #endif
     if(e->state==MF_ENEMY_DYING){
         e->x=clamp(e->x+e->vx,MF_ENEMY_WORLD_LEFT*256,MF_ENEMY_WORLD_RIGHT*256);e->vx=e->vx*3/4;
@@ -1968,9 +2014,11 @@ static void player_hits(mf_game *g,mf_player *p)
                 }
             }
             /* Enemy bat damage differs from the unchanged drum damage. */
-            e->hp=clamp(e->hp-(p->bat?3:(p->attack_air?2:1)),0,MF_ENEMY_MAX_HP
+            e->hp=clamp(e->hp-(p->bat?3:(p->attack_air?2:1)),0,
 #if MF_ROXIE_COMBAT
-                + (g->in_arcade ? MF_ROXIE_HP-MF_ENEMY_MAX_HP : 0)
+                arcade_enemy_hp(g,i)
+#else
+                MF_ENEMY_MAX_HP
 #endif
                 );
             hit_sound(g,(int)(p-g->players),e->hp,0);
@@ -1979,7 +2027,7 @@ static void player_hits(mf_game *g,mf_player *p)
 #endif
             /* Audio classification only; the existing hit mask owns suppression. */
 #if MF_ROXIE_COMBAT
-            if(!g->in_arcade || g->enemy_class[i]!=MF_ENEMY_ROXIE)
+            if(!arcade_enemy_audio(g,i))
 #endif
                 if(!e->hp)g->events|=MF_COMBAT_HUMAN_DEATH((int)(p-g->players));
             heavy_hit_sound(g,p,e->hp);
@@ -1990,6 +2038,10 @@ static void player_hits(mf_game *g,mf_player *p)
 #if MF_ROXIE_COMBAT
             if(g->in_arcade && g->enemy_class[i]==MF_ENEMY_ROXIE)
                 roxie_hurt(g,i,p->bat || p->attack_air);
+#if MF_EUGENE_COMBAT
+            if(g->in_arcade && g->enemy_class[i]==MF_ENEMY_EUGENE)
+                eugene_hurt(g,i,p->bat || p->attack_air);
+#endif
 #endif
             impact(g,e->x/256,e->y/256,p->bat?contact_height(p,84):48);if(!e->hp){
                 g->score+=MF_ENEMY_DEFEAT_SCORE;
@@ -2145,8 +2197,12 @@ void mf_game_enter_arcade(mf_game *g)
 #endif
     for(int i=0;i<MF_ROXIE_GUM_SLOTS;i++)g->roxie_gum[i]=(mf_roxie_gum){0};
     for(int i=0;i<MF_PLAYERS;i++)g->roxie_slow[i]=0;
+#if MF_EUGENE_COMBAT
+    eugene_wave(g,1);
+#else
     g->roxie_wave=1;
     roxie_spawn(g,0,214,0);
+#endif
 #endif
     for(int i=0;i<MF_PLAYERS;i++) {
         mf_player *p=&g->players[i];
@@ -2253,6 +2309,9 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
     g->events=0;
 #if MF_ROXIE_COMBAT
     g->roxie_events=0;
+#if MF_EUGENE_COMBAT
+    g->eugene_events=0;
+#endif
 #endif
 #if MF_LEVEL1_PROGRESSION
     unsigned emitting=0;
@@ -2499,12 +2558,19 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
         }
         for(i=0;i<MF_ENEMIES;i++)if(g->enemies[i].state!=MF_ENEMY_ABSENT)enemy_step(g,i);
         roxie_projectiles(g);
+#if MF_EUGENE_COMBAT
+        eugene_projectiles(g);
+        int remaining=0;
+        for(i=0;i<MF_ENEMIES;i++)remaining|=g->enemies[i].state!=MF_ENEMY_ABSENT;
+        if(!remaining && g->roxie_wave<3)eugene_wave(g,g->roxie_wave+1);
+#else
         if(g->roxie_wave==1 && g->enemies[0].state==MF_ENEMY_ABSENT) {
             g->roxie_wave=2;
             for(int j=0;j<MF_ROXIE_GUM_SLOTS;j++)g->roxie_gum[j]=(mf_roxie_gum){0};
             roxie_spawn(g,0,216,0);
             roxie_spawn(g,1,206,14);
         }
+#endif
 #else
         for(i=0;i<MF_PLAYERS;i++)if(mf_torch_active(&g->players[i]))emitting|=1u<<i;
 #endif

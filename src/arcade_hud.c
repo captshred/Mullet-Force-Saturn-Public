@@ -61,6 +61,21 @@ void mf_hud_upload(volatile uint16_t *character_vram, volatile uint16_t *cram)
                 character_vram[(HUD_TILE_COUNT+letter)*32+row*4+pair]=(left<<8)|right;
             }
 #endif
+#if MF_EUGENE_COMBAT
+    static const uint8_t eugene_glyphs[4][6]={
+        {31,24,30,24,24,31}, {27,27,27,27,27,14},
+        {15,24,24,27,27,15}, {27,31,31,27,27,27}
+    };
+    _Static_assert(HUD_TILE_COUNT+9<=128,"Eugene glyphs overlap stock font");
+    for(unsigned letter=0;letter<4;letter++)
+        for(unsigned row=0;row<8;row++)
+            for(unsigned pair=0;pair<4;pair++) {
+                unsigned mask=row<6?eugene_glyphs[letter][row]<<2:0;
+                unsigned left=mask&(128u>>(pair*2))?MF_HUD_EUGENE_INK:0;
+                unsigned right=mask&(64u>>(pair*2))?MF_HUD_EUGENE_INK:0;
+                character_vram[(HUD_TILE_COUNT+5+letter)*32+row*4+pair]=(left<<8)|right;
+            }
+#endif
     const uint8_t *src = packed_patterns;
     uint8_t history[256];
     unsigned pos = 0;
@@ -94,6 +109,9 @@ void mf_hud_upload(volatile uint16_t *character_vram, volatile uint16_t *cram)
     }
     for (pos = 0; pos < sizeof(palette) / sizeof(*palette); ++pos)
         cram[MF_HUD_PALETTE_FIRST + pos] = palette[pos];
+#if MF_EUGENE_COMBAT
+    cram[MF_HUD_EUGENE_INK]=0x8000u | 16u | (31u<<5) | (5u<<10);
+#endif
 }
 
 static uint16_t pattern_name(unsigned tile)
@@ -209,6 +227,14 @@ void mf_hud_prepare(mf_hud_cache *cache, const mf_hud_view *view)
                 if(kind==3) {
                     for(unsigned i=0;i<5;i++)cache->combat_next[6+p*24+i]=HUD_TILE_COUNT+i;
                     combat_bar(cache->combat_next+41,p*24,12,0,view->target_hp[p],8);
+                    continue;
+                }
+#endif
+#if MF_EUGENE_COMBAT
+                if(kind==4) {
+                    static const uint8_t name[]={0,1,2,0,3,0};
+                    for(unsigned i=0;i<sizeof(name);i++)cache->combat_next[6+p*24+i]=HUD_TILE_COUNT+5+name[i];
+                    combat_bar(cache->combat_next+41,p*24,12,0,view->target_hp[p],5);
                     continue;
                 }
 #endif

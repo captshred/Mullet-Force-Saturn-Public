@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """Host test of real bank control and Roxie registration against VDP1 mocks."""
 from pathlib import Path
+import argparse
 import subprocess
 import tempfile
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--eugene', action='store_true')
+args = parser.parse_args()
 
 ROOT = Path(__file__).resolve().parents[1]
 FLAGS = '''
@@ -15,6 +20,8 @@ MF_RUN_BAT MF_RUNNING_BAT_VISUALS MF_COMBAT_ANIMATION MF_ATTACK_SEQUENCE MF_JAB_
 MF_ARCADE_FX MF_PLAYABLE_ANIMATION MF_ANIMATION_PREVIEW MF_ORIGINAL_THREE_WALK
 MF_HQ_TORCH MF_HQ_JUMP MF_PLAYER_HURT MF_PLAYER_DEATH MF_LIVE_CITY_PARALLAX MF_CITY_CLEANUP MF_DASH_ENABLED
 '''.split()
+if args.eugene:
+    FLAGS += ['MF_ROXIE_COMBAT', 'MF_EUGENE_COMBAT']
 with tempfile.TemporaryDirectory(prefix='mf-arcade-bank-') as directory:
     work = Path(directory)
     header = work / 'build-info.h'

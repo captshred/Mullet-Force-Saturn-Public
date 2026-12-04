@@ -11,7 +11,8 @@ with tempfile.TemporaryDirectory(prefix='jump-render-') as d:
  fixture_info=w/'build-info.h'
  fixture_info.write_text(build_info.replace(
      '#define MF_ARCADE_ENEMY_BANK 1\n', '#define MF_ARCADE_ENEMY_BANK 0\n').replace(
-     '#define MF_ROXIE_COMBAT 1\n', '#define MF_ROXIE_COMBAT 0\n'))
+     '#define MF_ROXIE_COMBAT 1\n', '#define MF_ROXIE_COMBAT 0\n').replace(
+     '#define MF_EUGENE_COMBAT 1\n', '#define MF_EUGENE_COMBAT 0\n'))
  if noah:
   for name in ("RK23.TGA", "RK24.TGA"):
    assert (R/"build/cd/RICKY"/name).is_file(), name

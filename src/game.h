@@ -11,6 +11,9 @@
 #if MF_ROXIE_COMBAT
 #include "roxie_combat.h"
 #endif
+#if MF_EUGENE_COMBAT
+#include "eugene_combat.h"
+#endif
 #include "dash_config.h"
 #include "run_bat_config.h"
 #include "stage_config.h"
@@ -82,7 +85,7 @@ typedef struct {
     int dir,tap_dir,window,released,ready,anim;
     unsigned previous;
 } mf_dash_state;
-enum { MF_ENEMY_CORPORATE_PUNK, MF_ENEMY_SPECIAL, MF_ENEMY_RICKY, MF_ENEMY_ROXIE };
+enum { MF_ENEMY_CORPORATE_PUNK, MF_ENEMY_SPECIAL, MF_ENEMY_RICKY, MF_ENEMY_ROXIE, MF_ENEMY_EUGENE };
 enum { MF_PUNK_BRAWLER, MF_PUNK_FLANKER, MF_PUNK_AMBUSHER, MF_PUNK_OPPORTUNIST };
 enum { MF_PUNK_APPROACH, MF_PUNK_PREP, MF_PUNK_RUSH, MF_PUNK_CLOSE };
 typedef struct {
@@ -175,6 +178,11 @@ typedef struct {
     unsigned char roxie_wave,roxie_events,roxie_slow[MF_PLAYERS];
     mf_roxie_actor roxie[MF_ENEMIES];
     mf_roxie_gum roxie_gum[MF_ROXIE_GUM_SLOTS];
+#if MF_EUGENE_COMBAT
+    unsigned char eugene_events;
+    mf_eugene_actor eugene[MF_ENEMIES];
+    mf_eugene_shot eugene_shots[MF_EUGENE_SHOTS];
+#endif
 #endif
 #endif
     unsigned short victory_tick;
