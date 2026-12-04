@@ -160,6 +160,19 @@ static void drum_reset(mf_drum *d,int i)
     *d=(mf_drum){0};d->x=xs[i]*256;d->y=ys[i]*256;d->hp=3;
 }
 #if MF_EUGENE_COMBAT
+enum { ARCADE_MAIN=1, ARCADE_OPEN, ARCADE_EXTENDED, ARCADE_CLEARED,
+       ARCADE_SEAM=720, ARCADE_GATE=694, ARCADE_RESPAWN=100 };
+
+static int arcade_right(const mf_game *g)
+{
+    return g->roxie_wave==ARCADE_MAIN?ARCADE_GATE:MF_ARCADE_RIGHT;
+}
+
+static int arcade_quota(const mf_game *g)
+{
+    return g->arcade_coop?14:8;
+}
+
 static void arcade_can_reset(mf_drum *can,int i)
 {
     static const short x[]={179,938,1154};
@@ -431,7 +444,14 @@ static void recover_player(mf_game *g,int index,int joining)
 #endif
     int left=MF_WORLD_LEFT,right=MF_WORLD_RIGHT;
 #if MF_MEGA_ARCADE
-    if(g->in_arcade) {left=MF_ARCADE_LEFT;right=MF_ARCADE_RIGHT;}
+    if(g->in_arcade) {
+        left=MF_ARCADE_LEFT;
+#if MF_EUGENE_COMBAT
+        right=arcade_right(g);
+#else
+        right=MF_ARCADE_RIGHT;
+#endif
+    }
 #endif
     if((joining || g->players[1].active) && living(other)) {x=clamp(other->x/256+(index?40:-40),left,right);y=other->y/256;}
     if(joining) {
@@ -453,7 +473,13 @@ static void recover_player(mf_game *g,int index,int joining)
 #endif
     *p=(mf_player){0};p->active=1;p->health=MF_PLAYER_MAX_HEALTH;p->x=x*256;p->y=mf_world_clamp_y(p->x,y*256);
 #if MF_MEGA_ARCADE
-    if(g->in_arcade)p->y=mf_arcade_clamp_y(p->x,y*256);
+    if(g->in_arcade) {
+        p->y=mf_arcade_clamp_y(p->x,y*256);
+#if MF_EUGENE_COMBAT
+        if(index==1 && joining && (g->roxie_wave==ARCADE_MAIN || g->roxie_wave==ARCADE_EXTENDED))
+            g->arcade_coop=1;
+#endif
+    }
 #endif
     p->facing=1;p->invulnerable=120;p->a_blocked=1;
 #if MF_BRUCE_RUNTIME
@@ -502,6 +528,12 @@ static void stage_defeat(mf_game *g,int index)
 #endif
        )) {
         ++g->stage_kills;
+#if MF_EUGENE_COMBAT
+        if(g->roxie_wave==ARCADE_MAIN || g->roxie_wave==ARCADE_EXTENDED) {
+            ++g->arcade_kos;
+            g->arcade_spawn_wait=ARCADE_RESPAWN;
+        }
+#endif
         return;
     }
 #endif
@@ -616,7 +648,11 @@ static void move_player_world(mf_game *g,int index,int delta)
     const mf_player *other=&g->players[1-index];
     int limit=MF_WORLD_RIGHT;
 #if MF_MEGA_ARCADE
+#if MF_EUGENE_COMBAT
+    if(g->in_arcade)limit=arcade_right(g);
+#else
     if(g->in_arcade)limit=MF_ARCADE_RIGHT;
+#endif
 #endif
     if(hi>limit*256)hi=limit*256;
 #if MF_LEVEL1_PROGRESSION
@@ -1816,9 +1852,16 @@ static void player_step(mf_game *g,int index,unsigned held,unsigned pressed)
             hi=encounter_right(g);
         }
 #endif
+#if MF_EUGENE_COMBAT
+        if(g->in_arcade){lo=MF_ARCADE_LEFT;hi=arcade_right(g);}
+#endif
         --p->hurt;p->x=clamp(p->x+p->knockback,lo*256,hi*256);p->knockback=p->knockback*3/4;
 #if MF_LEVEL1_PROGRESSION
-        p->y=mf_world_clamp_y(p->x,p->y);
+#if MF_EUGENE_COMBAT
+        if(g->in_arcade)p->y=mf_arcade_clamp_y(p->x,p->y);
+        else
+#endif
+            p->y=mf_world_clamp_y(p->x,p->y);
 #endif
     }
     else{
@@ -2142,6 +2185,10 @@ static void update_camera(mf_game *g)
             if(encounter_locked(g))camera_max=mf_encounter_camera_cap(encounter(g));
 #if MF_MEGA_ARCADE
             if(g->in_arcade)camera_max=MF_ARCADE_CAMERA_MAX;
+#if MF_EUGENE_COMBAT
+            if(g->in_arcade && g->roxie_wave==ARCADE_MAIN)
+                camera_max=ARCADE_GATE-294;
+#endif
 #endif
 #endif
             target=clamp(target,camera_min,camera_max);
@@ -2205,8 +2252,7 @@ void mf_game_enter_arcade(mf_game *g)
     for(int i=0;i<MF_ROXIE_GUM_SLOTS;i++)g->roxie_gum[i]=(mf_roxie_gum){0};
     for(int i=0;i<MF_PLAYERS;i++)g->roxie_slow[i]=0;
 #if MF_EUGENE_COMBAT
-    eugene_wave(g,1);
-    g->arcade_spawn_mix=g->arcade_spawn_wait=0;
+    arcade_begin(g,ARCADE_MAIN);
     for(int i=0;i<MF_DRUMS;i++)arcade_can_reset(&g->drums[i],i);
 #else
     g->roxie_wave=1;
@@ -2449,7 +2495,7 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
     }
     ++g->ticks;if(g->spark)--g->spark;
 #if MF_LEVEL1_PROGRESSION
-#if MF_MEGA_ARCADE
+#if MF_MEGA_ARCADE && !MF_EUGENE_COMBAT
     if(!g->in_arcade)
 #endif
         encounter_solo_limit(g);

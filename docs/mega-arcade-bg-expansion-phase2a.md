@@ -58,3 +58,27 @@ textures are loaded with the arcade bank and take 9,216 bytes from the
 allocation and palette ownership stay the same. The mixed profile
 compiles the simulation for size. Check Saturn frame pacing and can
 placement during playtesting.
+
+## Phase 2C combat pacing
+
+The main arcade gate sits at world X 694, with a camera maximum of X 400
+until the first encounter clears. That keeps the right edge of the viewport
+at the art seam. A living player crossing X 720 then starts the extended
+arcade encounter. Backtracking preserves that encounter's progress and
+suspends new spawns until a living player returns to the second section.
+The camera retains the normal arcade bounds after the first gate opens.
+
+Each encounter requires eight solo KOs or fourteen co-op KOs. The live
+enemy cap uses the existing two-enemy solo or three-enemy co-op rule and the
+outdoor farthest-enemy retirement policy on a controller departure. A P2
+join latches the active encounter's co-op quota without resetting its KOs;
+the next encounter samples the active ports again. The arcade developer
+checkpoint restarts the entry encounter, using the current co-op status.
+
+There are at least 100 simulation ticks between successful entrances. A KO
+also starts a 100-tick wait before replenishment. The available quota includes already-defeated foes
+and live reservations. Corpses still occupy their slots through cleanup.
+The first zone favors Eugene and the second favors Roxie. Each eight-spawn
+solo run has five of its favored enemy; each fourteen-spawn co-op run has
+nine. On the final KO the main gate releases, or, in the second zone, the
+scheduler stops. The normal score and cumulative KO counters still apply.

@@ -13,45 +13,11 @@ static void boot(mf_game *g,int coop)
     for(int p=0;p<MF_PLAYERS;p++)g->players[p].invulnerable=0;
 }
 
-static void waves(int coop)
-{
-    mf_game g;
-    boot(&g,coop);
-    assert(g.roxie_wave==1 && g.enemy_class[0]==MF_ENEMY_EUGENE);
-    assert(g.enemies[0].x>(g.camera+320)*256);
-    int opening=0;
-    for(int t=0;t<500 && !opening;t++) {
-        mf_game_step(&g,0,0);
-        if(g.enemies[0].state==MF_ENEMY_WINDUP)opening=g.eugene[0].move;
-    }
-    assert(opening==MF_EUGENE_FLING);
-    for(int wave=2;wave<=3;wave++) {
-        for(int i=0;i<MF_ENEMIES;i++)g.enemies[i].state=MF_ENEMY_ABSENT;
-        g.eugene_shots[0].life=20;
-        mf_game_step(&g,0,0);
-        assert(g.roxie_wave==wave && !g.eugene_shots[0].life);
-        assert(g.enemy_class[0]==MF_ENEMY_EUGENE && g.enemy_class[1]==MF_ENEMY_ROXIE);
-        assert(g.enemies[0].x>(g.camera+320)*256 && g.enemies[1].grace>g.enemies[0].grace);
-        if(wave==3) {
-            assert(g.enemy_class[2]==MF_ENEMY_EUGENE && g.enemies[2].grace>g.enemies[1].grace);
-            int entered=0;
-            for(int t=0;t<300 && !entered;t++) {
-                for(int p=0;p<=coop;p++) {
-                    g.players[p].health=MF_PLAYER_MAX_HEALTH;
-                    g.players[p].invulnerable=0;
-                }
-                mf_game_step(&g,0,0);
-                entered=!g.eugene[0].entering && !g.roxie[1].entering && !g.eugene[2].entering;
-            }
-            assert(entered && mf_enemy_count(&g)==3);
-        }
-    }
-}
-
 static void combat(void)
 {
     mf_game g;
     boot(&g,1);
+    eugene_spawn(&g,0,218,0);
     mf_enemy *e=&g.enemies[0];
     mf_player *p=&g.players[0];
     g.eugene[0].entering=0;
@@ -114,6 +80,7 @@ static void player_contacts(void)
     mf_game g;
     for(int attack=0;attack<4;attack++) {
         boot(&g,0);
+        eugene_spawn(&g,0,218,0);
         mf_enemy *e=&g.enemies[0];
         mf_player *p=&g.players[0];
         e->x=150*256;e->y=218*256;
@@ -143,55 +110,113 @@ static void player_contacts(void)
     assert(cache.combat_next[6]==121 && cache.combat_next[11]==121);
 }
 
-static void sandbox(int coop)
+static void defeat(mf_game *g,int slot)
+{
+    mf_enemy *e=&g->enemies[slot];
+    e->hp=1;
+    int ko=g->arcade_kos, score=g->score, global=g->stage_kills;
+    fire_damage(g,e,1,0);
+    fire_damage(g,e,1,0);
+    assert(g->arcade_kos==ko+1 && g->stage_kills==global+1);
+    assert(g->score==score+MF_ENEMY_DEFEAT_SCORE && e->state==MF_ENEMY_DYING);
+    for(int t=0;t<30;t++)enemy_step(g,slot);
+    assert(e->state==MF_ENEMY_ABSENT);
+}
+
+static void quota_zone(mf_game *g,int zone,int quota,int cap)
+{
+    int max_live=0, favored=0, clock=0, last=-ARCADE_RESPAWN;
+    for(;clock<4000 && g->roxie_wave==zone;clock++) {
+        int before=live_enemies(g);
+        arcade_replenish(g);
+        int live=live_enemies(g);
+        if(live>max_live)max_live=live;
+        assert(live<=cap && g->arcade_kos+live<=quota);
+        if(live>before) {
+            assert(clock-last>=90 && (last<0 || clock-last<=120));
+            last=clock;
+            int slot=0;
+            while(g->enemies[slot].state!=MF_ENEMY_WALK)++slot;
+            mf_enemy *e=&g->enemies[slot];
+            int x=e->x/256;
+            assert((x<g->camera-32 || x>g->camera+352) && x>=MF_ARCADE_LEFT && x<=MF_ARCADE_RIGHT);
+            assert((x>=ARCADE_SEAM)==(zone==ARCADE_EXTENDED));
+            assert(e->y==mf_arcade_clamp_y(e->x,e->y));
+            favored+=g->enemy_class[slot]==(zone==ARCADE_MAIN?MF_ENEMY_EUGENE:MF_ENEMY_ROXIE);
+            if(zone==ARCADE_EXTENDED)assert(e->facing==1);
+            e->state=MF_ENEMY_IDLE;
+            e->x=(g->camera+100+slot*30)*256;
+        }
+        if(live==cap || g->arcade_kos+live==quota) {
+            for(int i=0;i<MF_ENEMIES;i++)
+                if(g->enemies[i].state!=MF_ENEMY_ABSENT)defeat(g,i);
+        }
+    }
+    assert(max_live==cap && g->arcade_kos==quota && g->roxie_wave==zone+1);
+    assert(favored==(quota==8?5:9));
+}
+
+static void zones(int coop)
 {
     mf_game g;
     boot(&g,coop);
+    g.camera=ARCADE_GATE-294;
+    for(int p=0;p<=coop;p++) {
+        g.players[p].x=ARCADE_GATE*256;
+        g.players[p].y=220*256;
+        move_player_world(&g,p,20*256);
+        assert(g.players[p].x==ARCADE_GATE*256);
+    }
+    update_camera(&g);
+    assert(g.camera==400);
+    quota_zone(&g,ARCADE_MAIN,coop?14:8,coop?3:2);
+    assert(arcade_right(&g)==MF_ARCADE_RIGHT && g.camera==400);
+    update_camera(&g);
+    assert(g.camera>400 && g.camera<=400+MF_WORLD_CAMERA_STEP);
+    g.players[0].x=680*256;
+    if(coop)g.players[1].x=680*256;
+    arcade_replenish(&g);
+    assert(g.roxie_wave==ARCADE_OPEN && mf_enemy_count(&g)==0);
     g.camera=MF_ARCADE_CAMERA_MAX;
-    for(int p=0;p<=coop;p++)g.players[p].x=(1300+p*15)*256;
+    for(int p=0;p<=coop;p++)g.players[p].x=(1300+p*20)*256;
     arcade_replenish(&g);
-    assert(g.roxie_wave==5);
-    int counts[2]={0};
-    for(int cycle=0;cycle<20;cycle++) {
-        for(int t=0;t<45;t++)arcade_replenish(&g);
-        int n=0;
-        for(int i=0;i<MF_ENEMIES;i++) {
-            mf_enemy *e=&g.enemies[i];
-            if(e->state==MF_ENEMY_ABSENT)continue;
-            ++n;
-            ++counts[g.enemy_class[i]==MF_ENEMY_EUGENE];
-            assert(e->x/256<g.camera-32 && e->x/256>=720 && e->facing==1);
-            assert(e->y==mf_arcade_clamp_y(e->x,e->y));
-            enemy_step(&g,i);
-            assert(e->vx>0);
-            e->state=MF_ENEMY_ABSENT;
-        }
-        assert(n==1);
+    assert(g.roxie_wave==ARCADE_EXTENDED && g.arcade_kos==0);
+    /* The activation tick can schedule its first reserved entrant. */
+    if(live_enemies(&g)) {
+        g.enemies[0].state=MF_ENEMY_ABSENT;
+        g.arcade_spawn_mix=g.arcade_spawn_wait=0;
     }
-    assert(counts[0]==13 && counts[1]==7);
-    g.camera=550;
-    for(int i=0;i<4;i++) {
-        for(int t=0;t<45;t++)arcade_replenish(&g);
-        for(int slot=0;slot<MF_ENEMIES;slot++)
-            if(g.enemies[slot].state!=MF_ENEMY_ABSENT)
-                g.enemies[slot].x+=90*256;
-    }
-    assert(mf_enemy_count(&g)==3);
-    assert(g.enemies[0].facing==-1);
-    g.camera=560;
-    g.players[0].x=700*256;
+    quota_zone(&g,ARCADE_EXTENDED,coop?14:8,coop?3:2);
+    g.players[0].x=693*256;
     arcade_replenish(&g);
-    assert(g.roxie_wave==1 && mf_enemy_count(&g)==1);
+    assert(g.roxie_wave==ARCADE_CLEARED && mf_enemy_count(&g)==0);
 
-    g.roxie_wave=3;
-    g.enemies[0].state=MF_ENEMY_ABSENT;
+    mf_section_init(&g,MF_SECTION_ARCADE);
+    assert(g.victory_state==MF_VICTORY_LOAD_ARCADE);
+    mf_game_enter_arcade(&g);
+    assert(g.roxie_wave==ARCADE_MAIN && !g.arcade_kos && arcade_quota(&g)==(coop?14:8));
+}
+
+static void joining(void)
+{
+    mf_game g;
+    boot(&g,0);
     arcade_replenish(&g);
-    assert(g.roxie_wave&ARCADE_FIRST_COMPLETE);
-    for(int i=0;i<=coop;i++)g.players[i].x=900*256;
-    arcade_replenish(&g);
-    g.players[0].x=700*256;
-    arcade_replenish(&g);
-    assert((g.roxie_wave&ARCADE_FIRST_COMPLETE) && mf_enemy_count(&g)==0);
+    assert(live_enemies(&g)==1);
+    defeat(&g,0);
+    int wait=g.arcade_spawn_wait;
+    assert(wait==ARCADE_RESPAWN);
+    g.paused=1;
+    for(int t=0;t<130;t++)mf_game_step(&g,0,0);
+    assert(g.arcade_kos==1 && g.arcade_spawn_wait==wait);
+    g.paused=0;
+    recover_player(&g,1,1);
+    assert(arcade_quota(&g)==14 && mf_enemy_limit(&g)==3);
+    assert(g.arcade_kos==1 && g.arcade_spawn_wait==wait);
+    g.players[1].active=0;
+    assert(arcade_quota(&g)==14 && mf_enemy_limit(&g)==2);
+    recover_player(&g,1,1);
+    assert(arcade_quota(&g)==14 && g.arcade_kos==1);
     mf_drum *can=&g.drums[1];
     assert(can->hp==3 && can->y==mf_arcade_clamp_y(can->x,can->y));
     mf_player *p=&g.players[0];
@@ -202,6 +227,6 @@ static void sandbox(int coop)
 
 int main(void)
 {
-    waves(0);waves(1);combat();player_contacts();sandbox(0);sandbox(1);
-    puts("PASS Eugene solo/co-op mixed waves, staggered arrivals, committed targeting, projectile bounds, dodges, interrupted sneeze, player attacks, HUD, terminal KO, sandbox mix, entrances, cap, backtrack and can hits");
+    zones(0);zones(1);joining();combat();player_contacts();
+    puts("PASS arcade quotas, solo/co-op caps, timed offscreen entrances, gates, backtracking, join/leave, checkpoint, can hits and Eugene combat");
 }
