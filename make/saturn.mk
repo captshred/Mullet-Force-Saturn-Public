@@ -84,5 +84,5 @@ endif
 ifeq ($(MF_EUGENE_COMBAT),1)
 # The expanded panorama shares the existing cache and heap. Shrink decoder code
 # in the combined arcade profile while keeping the high-WRAM guard intact.
-parallax.o: CCFLAGS += -Os
+parallax.o game.o: CCFLAGS += -Os
 endif

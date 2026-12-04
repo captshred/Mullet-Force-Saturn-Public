@@ -10,14 +10,31 @@ static __attribute__((optimize("Os"),noinline)) void eugene_spawn(mf_game *g,int
     for(int p=0;p<MF_PLAYERS;p++)if(g->hud_target[p]==slot+1)g->hud_target[p]=0;
 }
 
-static __attribute__((optimize("Os"),noinline)) void eugene_wave(mf_game *g,int wave)
+static void arcade_clear_enemies(mf_game *g)
 {
-    g->roxie_wave=wave;
+    for(int i=0;i<MF_ENEMIES;i++)g->enemies[i].state=MF_ENEMY_ABSENT;
+    for(int p=0;p<MF_PLAYERS;p++)g->hud_target[p]=0;
     for(int i=0;i<MF_EUGENE_SHOTS;i++)g->eugene_shots[i]=(mf_eugene_shot){0};
     for(int i=0;i<MF_ROXIE_GUM_SLOTS;i++)g->roxie_gum[i]=(mf_roxie_gum){0};
+}
+
+static __attribute__((optimize("Os"),noinline)) void eugene_wave(mf_game *g,int wave)
+{
+    arcade_clear_enemies(g);
+    g->roxie_wave=wave;
     eugene_spawn(g,0,218,0);
     if(wave>=2)roxie_spawn(g,1,205,30);
     if(wave==3)eugene_spawn(g,2,225,62);
+    if(g->camera+420>=720) {
+        for(int i=0;i<wave;i++) {
+            mf_enemy *e=&g->enemies[i];
+            e->x=(g->camera-38-i*30)*256;
+            e->y=mf_arcade_clamp_y(e->x,e->y);
+            e->facing=1;
+            if(i==1)g->roxie[i].entering=2;
+            else g->eugene[i].entering=2;
+        }
+    }
 }
 
 static __attribute__((optimize("Os"),noinline)) void eugene_hurt(mf_game *g,int slot,int heavy)
@@ -103,8 +120,16 @@ static __attribute__((optimize("Os"),noinline)) void eugene_step(mf_game *g,int 
     }
     if(actor->entering) {
         if(e->grace){--e->grace;return;}
-        roxie_move(e,-MF_EUGENE_WALK,e->y);
-        if(e->x>MF_ARCADE_RIGHT*256 || e->x>(g->camera+296)*256)return;
+#if MF_EUGENE_COMBAT
+        if(actor->entering==2) {
+            roxie_move(e,MF_EUGENE_WALK,e->y);
+            if(e->x<(g->camera+22)*256)return;
+        } else
+#endif
+        {
+            roxie_move(e,-MF_EUGENE_WALK,e->y);
+            if(e->x>MF_ARCADE_RIGHT*256 || e->x>(g->camera+296)*256)return;
+        }
         actor->entering=0;
         e->grace=slot*9;
     }
@@ -180,4 +205,67 @@ static __attribute__((optimize("Os"),noinline)) void eugene_step(mf_game *g,int 
     if(abs_i(e->vx)<=64 && e->y!=old_y)++e->walk;
     e->facing=dir;
     e->state=(abs_i(e->vx)>64 || e->y!=old_y)?MF_ENEMY_WALK:MF_ENEMY_IDLE;
+}
+
+/* Keep the original wave number while the second area's pool is active. */
+enum { ARCADE_SECOND_AREA=4, ARCADE_FIRST_COMPLETE=8 };
+static __attribute__((optimize("Os"),noinline)) void arcade_replenish(mf_game *g)
+{
+    int area=g->roxie_wave&ARCADE_SECOND_AREA, second=0, slot=-1;
+    for(int p=0;p<MF_PLAYERS;p++)if(living(&g->players[p])) {
+        if(g->players[p].x<(area?720:752)*256){second=0;break;}
+        second=ARCADE_SECOND_AREA;
+    }
+    if(area!=second) {
+        int wave=g->roxie_wave&3;
+        int complete=g->roxie_wave&ARCADE_FIRST_COMPLETE;
+        if(second || complete) {
+            arcade_clear_enemies(g);
+            g->roxie_wave=wave|second|complete;
+        } else eugene_wave(g,wave);
+        g->arcade_spawn_wait=24;
+        return;
+    }
+    for(int i=0;i<MF_ENEMIES;i++)
+        if(g->enemies[i].state==MF_ENEMY_ABSENT)slot=i;
+        else if(!area)return;
+    if(!area) {
+        if(g->roxie_wave<3)eugene_wave(g,g->roxie_wave+1);
+        else g->roxie_wave|=ARCADE_FIRST_COMPLETE;
+        return;
+    }
+    if(g->arcade_spawn_wait){--g->arcade_spawn_wait;return;}
+    if(slot<0)return;
+    int x=0,left=0;
+    for(int candidate=0;candidate<4;candidate++) {
+        left=candidate>=2;
+        x=g->camera+(left?-38:358)+(left?-1:1)*(candidate&1)*60;
+        if(x<720 || x>MF_ARCADE_RIGHT){x=0;continue;}
+        int blocked=0;
+        for(int i=0;i<MF_ENEMIES;i++) {
+            const mf_enemy *e=&g->enemies[i];
+            const mf_drum *can=&g->drums[i];
+            if((e->state!=MF_ENEMY_ABSENT && abs_i(e->x/256-x)<30) ||
+               (can->hp && abs_i(can->x/256-x)<26))blocked=1;
+        }
+        for(int p=0;p<MF_PLAYERS;p++)
+            if(living(&g->players[p]) && abs_i(g->players[p].x/256-x)<30)blocked=1;
+        if(!blocked)break;
+        x=0;
+    }
+    if(!x)return;
+    int y=mf_arcade_rear(x)+8+(slot&1)*8;
+    if(g->arcade_spawn_mix<13) {
+        roxie_spawn(g,slot,y,0);
+        g->roxie[slot].entering=1+left;
+    } else {
+        eugene_spawn(g,slot,y,0);
+        g->eugene[slot].entering=1+left;
+    }
+    g->enemies[slot].x=x*256;
+    g->enemies[slot].y=mf_arcade_clamp_y(x*256,y*256);
+    g->enemies[slot].facing=left?1:-1;
+    g->arcade_spawn_mix+=13;
+    if(g->arcade_spawn_mix>=20)g->arcade_spawn_mix-=20;
+    g->arcade_spawn_wait=44;
 }

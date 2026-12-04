@@ -143,8 +143,65 @@ static void player_contacts(void)
     assert(cache.combat_next[6]==121 && cache.combat_next[11]==121);
 }
 
+static void sandbox(int coop)
+{
+    mf_game g;
+    boot(&g,coop);
+    g.camera=MF_ARCADE_CAMERA_MAX;
+    for(int p=0;p<=coop;p++)g.players[p].x=(1300+p*15)*256;
+    arcade_replenish(&g);
+    assert(g.roxie_wave==5);
+    int counts[2]={0};
+    for(int cycle=0;cycle<20;cycle++) {
+        for(int t=0;t<45;t++)arcade_replenish(&g);
+        int n=0;
+        for(int i=0;i<MF_ENEMIES;i++) {
+            mf_enemy *e=&g.enemies[i];
+            if(e->state==MF_ENEMY_ABSENT)continue;
+            ++n;
+            ++counts[g.enemy_class[i]==MF_ENEMY_EUGENE];
+            assert(e->x/256<g.camera-32 && e->x/256>=720 && e->facing==1);
+            assert(e->y==mf_arcade_clamp_y(e->x,e->y));
+            enemy_step(&g,i);
+            assert(e->vx>0);
+            e->state=MF_ENEMY_ABSENT;
+        }
+        assert(n==1);
+    }
+    assert(counts[0]==13 && counts[1]==7);
+    g.camera=550;
+    for(int i=0;i<4;i++) {
+        for(int t=0;t<45;t++)arcade_replenish(&g);
+        for(int slot=0;slot<MF_ENEMIES;slot++)
+            if(g.enemies[slot].state!=MF_ENEMY_ABSENT)
+                g.enemies[slot].x+=90*256;
+    }
+    assert(mf_enemy_count(&g)==3);
+    assert(g.enemies[0].facing==-1);
+    g.camera=560;
+    g.players[0].x=700*256;
+    arcade_replenish(&g);
+    assert(g.roxie_wave==1 && mf_enemy_count(&g)==1);
+
+    g.roxie_wave=3;
+    g.enemies[0].state=MF_ENEMY_ABSENT;
+    arcade_replenish(&g);
+    assert(g.roxie_wave&ARCADE_FIRST_COMPLETE);
+    for(int i=0;i<=coop;i++)g.players[i].x=900*256;
+    arcade_replenish(&g);
+    g.players[0].x=700*256;
+    arcade_replenish(&g);
+    assert((g.roxie_wave&ARCADE_FIRST_COMPLETE) && mf_enemy_count(&g)==0);
+    mf_drum *can=&g.drums[1];
+    assert(can->hp==3 && can->y==mf_arcade_clamp_y(can->x,can->y));
+    mf_player *p=&g.players[0];
+    p->x=can->x-24*256;p->y=can->y;p->facing=1;p->attack=6;
+    player_hits(&g,p);
+    assert(can->hp==2);
+}
+
 int main(void)
 {
-    waves(0);waves(1);combat();player_contacts();
-    puts("PASS Eugene solo/co-op mixed waves, staggered arrivals, committed targeting, projectile bounds, dodges, interrupted sneeze, player attacks, HUD and one terminal KO");
+    waves(0);waves(1);combat();player_contacts();sandbox(0);sandbox(1);
+    puts("PASS Eugene solo/co-op mixed waves, staggered arrivals, committed targeting, projectile bounds, dodges, interrupted sneeze, player attacks, HUD, terminal KO, sandbox mix, entrances, cap, backtrack and can hits");
 }

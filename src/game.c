@@ -159,6 +159,13 @@ static void drum_reset(mf_drum *d,int i)
     static const int xs[3]={260,425,565},ys[3]={199,176,218};
     *d=(mf_drum){0};d->x=xs[i]*256;d->y=ys[i]*256;d->hp=3;
 }
+#if MF_EUGENE_COMBAT
+static void arcade_can_reset(mf_drum *can,int i)
+{
+    static const short x[]={179,938,1154};
+    *can=(mf_drum){.x=x[i]*256,.y=(mf_arcade_rear(x[i])+3)*256,.hp=3};
+}
+#endif
 static int living(const mf_player *p) {return p->active && p->health>0;}
 #if MF_BRUCE_RUNTIME
 static int bruce_arena_active(const mf_game *g)
@@ -2199,6 +2206,8 @@ void mf_game_enter_arcade(mf_game *g)
     for(int i=0;i<MF_PLAYERS;i++)g->roxie_slow[i]=0;
 #if MF_EUGENE_COMBAT
     eugene_wave(g,1);
+    g->arcade_spawn_mix=g->arcade_spawn_wait=0;
+    for(int i=0;i<MF_DRUMS;i++)arcade_can_reset(&g->drums[i],i);
 #else
     g->roxie_wave=1;
     roxie_spawn(g,0,214,0);
@@ -2560,9 +2569,18 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
         roxie_projectiles(g);
 #if MF_EUGENE_COMBAT
         eugene_projectiles(g);
-        int remaining=0;
-        for(i=0;i<MF_ENEMIES;i++)remaining|=g->enemies[i].state!=MF_ENEMY_ABSENT;
-        if(!remaining && g->roxie_wave<3)eugene_wave(g,g->roxie_wave+1);
+        arcade_replenish(g);
+        for(i=0;i<MF_DRUMS;i++) {
+            mf_drum *can=&g->drums[i];
+            if(can->flash)--can->flash;
+            if(!can->hp) {
+                if(++can->respawn>=240)arcade_can_reset(can,i);
+            } else if(can->vx) {
+                can->x=clamp(can->x+can->vx,MF_ARCADE_LEFT*256,MF_ARCADE_RIGHT*256);
+                can->y=mf_arcade_clamp_y(can->x,can->y);
+                can->vx=can->vx*7/8;
+            }
+        }
 #else
         if(g->roxie_wave==1 && g->enemies[0].state==MF_ENEMY_ABSENT) {
             g->roxie_wave=2;

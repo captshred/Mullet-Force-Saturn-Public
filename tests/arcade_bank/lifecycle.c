@@ -87,6 +87,15 @@ int mf_area_exterior_load(void)
     return 1;
 }
 
+#if MF_EUGENE_COMBAT
+int mf_load_arcade_cans(int first)
+{
+    assert(last+1==first);
+    for(int i=0;i<3;i++)push(32,48,COL_32K);
+    return 1;
+}
+#endif
+
 static int street_load(jo_palette *shared)
 {
     assert(!shared || shared==&weapons);
@@ -164,8 +173,8 @@ int main(void)
         assert(last+1==172 && end-0x10000==456640);
         swap(&mf_arcade_bank_spec);
 #if MF_EUGENE_COMBAT
-        assert(last+1==214 && end-0x10000==409056);
-        assert(MF_SHARED_BYTES+mf_enemy_bank_bytes()==409056);
+        assert(last+1==217 && end-0x10000==418272);
+        assert(MF_SHARED_BYTES+mf_enemy_bank_bytes()==418272);
         int previous_draws=draws;
         draw_fixture();
         assert(draws-previous_draws==3 && palette_id==3);
@@ -195,7 +204,7 @@ int main(void)
     assert(last+1==MF_SHARED_DEFS && end-0x10000==MF_SHARED_BYTES);
 #if MF_EUGENE_COMBAT
     assert(colors[0][0]==0x1111 && colors[1][0]==0x2222 && colors[2][0]==0x4444);
-    puts("PASS 48 swaps, 409056 mixed arcade bytes / 214 definitions, mixed draws, palette and failure rollback");
+    puts("PASS 48 swaps, 418272 mixed arcade bytes / 217 definitions, mixed draws, palette and failure rollback");
 #else
     puts("PASS 48 swaps, 337600 arcade bytes / 182 definitions, fence and failure rollback");
 #endif

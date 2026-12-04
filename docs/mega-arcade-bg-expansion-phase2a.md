@@ -35,3 +35,26 @@ verification, arcade traversal, both combat fixtures, and the 48-swap
 mixed bank lifecycle fixture passed. Native tests cover camera progression
 and collision constraints. Review the visual transitions and furniture
 alignment on Saturn, where the actual scanout and cache timing can be checked.
+
+## Phase 2B combat sandbox
+
+The second-area pool starts when all living players reach X 752 and hands
+back to the first area's current wave when a living player backtracks
+past X 720. Crossing retires the previous pool and clears its projectiles.
+Re-entering the first area starts its interrupted wave from the beginning.
+A completed first area stays cleared.
+Second-area replacements are spaced by at least 44 simulation ticks.
+A rolling 20-spawn sequence yields 13 Roxies and seven Eugenes. Up to three
+existing actor slots are used. When the right side has no valid offscreen
+space, the scheduler looks to the left inside the second area. Spawn
+candidates must clear living players, cans and occupied enemy slots.
+
+Three existing breakable trash cans occupy the rear edges at X 179, 938
+and 1154. They use the original damage, knockback, score, and respawn
+behavior and leave the traversal plane open. Their existing three damage
+textures are loaded with the arcade bank and take 9,216 bytes from the
+16,384-byte prop reserve. The mixed arcade totals 418,272 VDP1 bytes and
+217 definitions, with 7,168 prop-reserve bytes still available. VDP2
+allocation and palette ownership stay the same. The mixed profile
+compiles the simulation for size. Check Saturn frame pacing and can
+placement during playtesting.

@@ -105,8 +105,16 @@ static void roxie_step(mf_game *g,int slot)
         /* Wait offscreen to stagger the pair, then cross the viewport edge
            under ordinary skating acceleration. No targeting until visible. */
         if(e->grace){--e->grace;return;}
-        roxie_move(e,-MF_ROXIE_SKATE,e->y);
-        if(e->x>MF_ARCADE_RIGHT*256 || e->x>(g->camera+298)*256)return;
+#if MF_EUGENE_COMBAT
+        if(r->entering==2) {
+            roxie_move(e,MF_ROXIE_SKATE,e->y);
+            if(e->x<(g->camera+22)*256)return;
+        } else
+#endif
+        {
+            roxie_move(e,-MF_ROXIE_SKATE,e->y);
+            if(e->x>MF_ARCADE_RIGHT*256 || e->x>(g->camera+298)*256)return;
+        }
         r->entering=0;
     }
     if(e->state==MF_ENEMY_WINDUP) {

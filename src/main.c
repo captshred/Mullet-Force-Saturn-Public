@@ -428,15 +428,21 @@ static int load_rat_textures(void)
 static const char *const drum_names[]={"DR0.TGA","DR1.TGA","DR2.TGA"};
 
 #if MF_ARCADE_ENEMY_BANK
-int mf_area_exterior_load(void)
+int mf_load_arcade_cans(int first)
 {
-    int size=0,id=-1;
     jo_set_tga_default_palette(JO_NULL);
     for(int i=0;i<3;i++) {
         drum[i]=load(drum_names[i]);
-        if(drum[i]!=MF_SHARED_DEFS+i || jo_sprite_get_width(drum[i])!=32 ||
-           jo_sprite_get_height(drum[i])!=48)return 0;
+        if(drum[i]!=first+i || jo_sprite_get_width(drum[i])!=32 ||
+           jo_sprite_get_height(drum[i])!=48 || __jo_sprite_pic[drum[i]].color_mode!=COL_32K)return 0;
     }
+    return 1;
+}
+
+int mf_area_exterior_load(void)
+{
+    int size=0,id=-1;
+    if(!mf_load_arcade_cans(MF_SHARED_DEFS))return 0;
     vehicle_sprite=load_indexed("MF88.TGA",0);
     if(vehicle_sprite!=MF_SHARED_DEFS+3 || jo_sprite_get_width(vehicle_sprite)*
        jo_sprite_get_height(vehicle_sprite)!=15360 || __jo_sprite_pic[vehicle_sprite].color_mode!=COL_256)return 0;

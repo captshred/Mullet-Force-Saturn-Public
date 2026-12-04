@@ -179,7 +179,7 @@ typedef struct {
     mf_roxie_actor roxie[MF_ENEMIES];
     mf_roxie_gum roxie_gum[MF_ROXIE_GUM_SLOTS];
 #if MF_EUGENE_COMBAT
-    unsigned char eugene_events;
+    unsigned char eugene_events, arcade_spawn_wait, arcade_spawn_mix;
     mf_eugene_actor eugene[MF_ENEMIES];
     mf_eugene_shot eugene_shots[MF_EUGENE_SHOTS];
 #endif
