@@ -82,3 +82,17 @@ The first zone favors Eugene and the second favors Roxie. Each eight-spawn
 solo run has five of its favored enemy; each fourteen-spawn co-op run has
 nine. On the final KO the main gate releases, or, in the second zone, the
 scheduler stops. The normal score and cumulative KO counters still apply.
+
+## Restroom Mullet Juice
+
+The rear cans have moved to world bases (1303, 175) and (1337, 175),
+between the restroom doors. The left can always drops Mullet Juice.
+The right can drops one only if both player slots are active when it
+breaks. Either hero may collect either pickup under the existing 50 HP
+healing and collection rules. Both cans stay broken until a new arcade
+entry or checkpoint reset.
+
+The arcade bank loads the existing 1,536-byte Mullet Juice sprite once.
+The mixed bank now uses 419,808 VDP1 bytes and 218 definitions.
+The cans and juice consume 10,752 bytes of the 16 KiB prop reserve, leaving
+5,632 reserved bytes and 33,048 bytes outside the reserve.

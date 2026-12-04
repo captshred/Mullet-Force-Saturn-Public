@@ -175,7 +175,7 @@ static int arcade_quota(const mf_game *g)
 
 static void arcade_can_reset(mf_drum *can,int i)
 {
-    static const short x[]={179,938,1154};
+    static const short x[]={179,1303,1337};
     *can=(mf_drum){.x=x[i]*256,.y=(mf_arcade_rear(x[i])+3)*256,.hp=3};
 }
 #endif
@@ -493,7 +493,11 @@ static void recover_player(mf_game *g,int index,int joining)
     }
 #endif
 #if MF_LEVEL1_PROGRESSION
-    if(index==1 && joining && g->juice_cans[1].state==MF_JUICE_CAN_EMPTY)
+    if(index==1 && joining && g->juice_cans[1].state==MF_JUICE_CAN_EMPTY
+#if MF_EUGENE_COMBAT
+       && !g->in_arcade
+#endif
+       )
         g->juice_cans[1].state=MF_JUICE_CAN_STOCKED;
 #endif
     /* Recovery never resets another player, an enemy, barrels or the score. */
@@ -1001,6 +1005,17 @@ static void flame_juice_cans(mf_game *g)
     }
 }
 
+#if MF_EUGENE_COMBAT
+static void arcade_juice_break(mf_game *g,int drum)
+{
+    if(!g->in_arcade || !drum)return;
+    mf_juice_can *drop=&g->juice_cans[drum-1];
+    int stocked=drum==1 || (g->players[0].active && g->players[1].active);
+    drop->state=stocked?MF_JUICE_REVEALED:MF_JUICE_CAN_BROKEN;
+    drop->pop_ticks=stocked?MF_JUICE_POP_TICKS:0;
+}
+#endif
+
 /* Ground coordinates are independent of the sprite's visual bob. */
 static int collect_health_pickup(mf_game *g,int x,int lane,int heal)
 {
@@ -1028,7 +1043,14 @@ static void update_juice_drops(mf_game *g)
             --can->pop_ticks;
             continue;
         }
-        if(collect_health_pickup(g,mf_juice_can_x(i),MF_JUICE_DROP_LANE,50))
+        int x=mf_juice_can_x(i),lane=MF_JUICE_DROP_LANE;
+#if MF_EUGENE_COMBAT
+        if(g->in_arcade) {
+            x=g->drums[i+1].x/MF_SCALE;
+            lane=g->drums[i+1].y/MF_SCALE;
+        }
+#endif
+        if(collect_health_pickup(g,x,lane,50))
             can->state=MF_JUICE_COLLECTED;
     }
 }
@@ -1797,7 +1819,12 @@ static void torch_hits(mf_game *g,mf_player *p)
         mf_drum *d=&g->drums[i];
         if(d->hp && mf_torch_hits(p,hurtbox(d->x/256,d->y/256,0,12,5,46))){
             d->hp=clamp(d->hp-MF_TORCH_DAMAGE,0,3);hit_sound(g,(int)(p-g->players),d->hp,1);d->flash=4;g->score+=10;
-            if(!d->hp){++g->broken;g->score+=100;g->events|=MF_IMPACT;}
+            if(!d->hp){
+                ++g->broken;g->score+=100;g->events|=MF_IMPACT;
+#if MF_EUGENE_COMBAT
+                arcade_juice_break(g,i);
+#endif
+            }
         }
     }
 }
@@ -2045,7 +2072,12 @@ static void player_hits(mf_game *g,mf_player *p)
             hit_sound(g,(int)(p-g->players),d->hp,1);
             heavy_hit_sound(g,p,d->hp);
             d->flash=10;d->vx=p->facing*(p->bat?MF_BAT_KNOCKBACK:850);g->score+=10;
-            impact(g,d->x/256,d->y/256,p->bat?contact_height(p,46):36);if(!d->hp){++g->broken;g->score+=100;}
+            impact(g,d->x/256,d->y/256,p->bat?contact_height(p,46):36);if(!d->hp){
+                ++g->broken;g->score+=100;
+#if MF_EUGENE_COMBAT
+                arcade_juice_break(g,i);
+#endif
+            }
         }
     }
     for(i=0;i<MF_ENEMIES;i++){
@@ -2620,7 +2652,8 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
             mf_drum *can=&g->drums[i];
             if(can->flash)--can->flash;
             if(!can->hp) {
-                if(++can->respawn>=240)arcade_can_reset(can,i);
+                if(!i && ++can->respawn>=240)arcade_can_reset(can,i);
+                if(i && can->respawn<20)++can->respawn;
             } else if(can->vx) {
                 can->x=clamp(can->x+can->vx,MF_ARCADE_LEFT*256,MF_ARCADE_RIGHT*256);
                 can->y=mf_arcade_clamp_y(can->x,can->y);

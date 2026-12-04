@@ -225,8 +225,61 @@ static void joining(void)
     assert(can->hp==2);
 }
 
+static void restroom_can(mf_game *g,int slot)
+{
+    mf_drum *can=&g->drums[slot];
+    mf_player *p=&g->players[0];
+    p->x=can->x-34*256;p->y=can->y;p->facing=1;
+    p->bat=0;p->attack=6;p->hit_mask=0;
+    /* The normal punch can reach both cans, so verify one can at a time
+       by striking the outer side and facing into the pair. */
+    if(slot==2){p->x=can->x+34*256;p->facing=-1;}
+    int other=g->drums[3-slot].hp;
+    for(int hit=0;hit<3;hit++) {
+        p->hit_mask=0;
+        player_hits(g,p);
+        assert(can->hp==2-hit);
+        assert(g->drums[3-slot].hp==other);
+    }
+}
+
+static void restroom_pickups(int join_before,int join_after)
+{
+    mf_game g;
+    boot(&g,0);
+    g.roxie_wave=ARCADE_CLEARED;
+    g.camera=MF_ARCADE_CAMERA_MAX;
+    if(join_before)recover_player(&g,1,1);
+    restroom_can(&g,2);
+    assert(g.juice_cans[1].state==(join_before?MF_JUICE_REVEALED:MF_JUICE_CAN_BROKEN));
+    if(join_after)recover_player(&g,1,1);
+    assert(g.juice_cans[1].state==(join_before?MF_JUICE_REVEALED:MF_JUICE_CAN_BROKEN));
+    restroom_can(&g,1);
+    assert(g.juice_cans[0].state==MF_JUICE_REVEALED);
+    for(int t=0;t<MF_JUICE_POP_TICKS;t++)update_juice_drops(&g);
+    mf_player *recipient=&g.players[join_before || join_after?1:0];
+    for(int i=0;i<=join_before;i++) {
+        recipient->x=g.drums[i+1].x;recipient->y=g.drums[i+1].y;
+        recipient->health=10;recipient->height=9*MF_SCALE;
+        update_juice_drops(&g);
+        assert(recipient->health==10);
+        recipient->height=0;
+        update_juice_drops(&g);
+        assert(recipient->health==60 && g.juice_cans[i].state==MF_JUICE_COLLECTED);
+        update_juice_drops(&g);
+        assert(recipient->health==60);
+    }
+    for(int t=0;t<260;t++)mf_game_step(&g,0,0);
+    assert(!g.drums[1].hp && !g.drums[2].hp);
+    mf_section_init(&g,MF_SECTION_ARCADE);
+    mf_game_enter_arcade(&g);
+    assert(g.drums[1].hp==3 && g.drums[2].hp==3);
+    assert(g.juice_cans[0].state==MF_JUICE_COLLECTED && g.juice_cans[1].state==MF_JUICE_COLLECTED);
+}
+
 int main(void)
 {
     zones(0);zones(1);joining();combat();player_contacts();
+    restroom_pickups(0,0);restroom_pickups(1,0);restroom_pickups(0,1);
     puts("PASS arcade quotas, solo/co-op caps, timed offscreen entrances, gates, backtracking, join/leave, checkpoint, can hits and Eugene combat");
 }

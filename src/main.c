@@ -439,13 +439,10 @@ int mf_load_arcade_cans(int first)
     return 1;
 }
 
-int mf_area_exterior_load(void)
+static int juice_sprite_id;
+int mf_load_area_juice(int expected)
 {
     int size=0,id=-1;
-    if(!mf_load_arcade_cans(MF_SHARED_DEFS))return 0;
-    vehicle_sprite=load_indexed("MF88.TGA",0);
-    if(vehicle_sprite!=MF_SHARED_DEFS+3 || jo_sprite_get_width(vehicle_sprite)*
-       jo_sprite_get_height(vehicle_sprite)!=15360 || __jo_sprite_pic[vehicle_sprite].color_mode!=COL_256)return 0;
     char *pixels=jo_fs_read_file_in_dir("MJUICE.BIN","COMBAT",&size);
     if(pixels && size==MF_MULLET_JUICE_BYTES) {
         jo_img image={.width=MF_MULLET_JUICE_WIDTH,.height=MF_MULLET_JUICE_HEIGHT,.data=(jo_color *)pixels};
@@ -453,7 +450,17 @@ int mf_area_exterior_load(void)
         slDMAWait();
     }
     if(pixels)jo_free(pixels);
-    return id==MF_MULLET_JUICE_ID && load_rat_textures();
+    juice_sprite_id=id;
+    return id==expected;
+}
+
+int mf_area_exterior_load(void)
+{
+    if(!mf_load_arcade_cans(MF_SHARED_DEFS))return 0;
+    vehicle_sprite=load_indexed("MF88.TGA",0);
+    if(vehicle_sprite!=MF_SHARED_DEFS+3 || jo_sprite_get_width(vehicle_sprite)*
+       jo_sprite_get_height(vehicle_sprite)!=15360 || __jo_sprite_pic[vehicle_sprite].color_mode!=COL_256)return 0;
+    return mf_load_area_juice(MF_MULLET_JUICE_ID) && load_rat_textures();
 }
 #endif
 
@@ -861,7 +868,11 @@ static void draw_game(void)
     }
 #endif
 #if MF_LEVEL1_PROGRESSION
+#if MF_EUGENE_COMBAT
+    draw_mullet_juice(&game,camera,drum[0],juice_sprite_id,spark);
+#else
     draw_mullet_juice(&game,camera,drum[0],MF_MULLET_JUICE_ID,spark);
+#endif
 #if MF_RAT_BIRDS
     for(int i=0;i<MF_RAT_CAPACITY;i++) {
         const mf_rat_bird *bird=&game.flock.birds[i];

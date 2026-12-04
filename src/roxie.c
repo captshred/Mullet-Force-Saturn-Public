@@ -8,6 +8,7 @@
 static int eugene_ids[MF_EUGENE_DEFS];
 enum { CAN_DEFS=3, CAN_BYTES=3*32*48*2 };
 int mf_load_arcade_cans(int first);
+int mf_load_area_juice(int expected);
 #endif
 
 static int ids[MF_ROXIE_DEFS], resident;
@@ -72,7 +73,8 @@ static int install(jo_palette *shared)
 #if MF_EUGENE_COMBAT
     if(!load_chunk("EUGENE0.BIN",MF_EUGENE_CHUNK_0_BYTES,0,MF_EUGENE_SPLIT,1) ||
        !load_chunk("EUGENE1.BIN",MF_EUGENE_CHUNK_1_BYTES,MF_EUGENE_SPLIT,MF_EUGENE_DEFS,1) ||
-       !mf_load_arcade_cans(MF_SHARED_DEFS+MF_ROXIE_DEFS+MF_EUGENE_DEFS))return 0;
+       !mf_load_arcade_cans(MF_SHARED_DEFS+MF_ROXIE_DEFS+MF_EUGENE_DEFS) ||
+       !mf_load_area_juice(MF_SHARED_DEFS+MF_ROXIE_DEFS+MF_EUGENE_DEFS+CAN_DEFS))return 0;
 #else
     /* Slot 3 can host Eugene when he lands. This preview uses it for a
        palette-only flash, which allocates neither pixels nor definitions. */
@@ -113,7 +115,7 @@ static int validate(int first)
 
 const mf_enemy_bank_spec mf_arcade_bank_spec={
 #if MF_EUGENE_COMBAT
-    MF_ENEMY_BANK_ARCADE,MF_ROXIE_DEFS+MF_EUGENE_DEFS+CAN_DEFS,MF_ROXIE_BYTES+MF_EUGENE_BYTES+CAN_BYTES,
+    MF_ENEMY_BANK_ARCADE,MF_ROXIE_DEFS+MF_EUGENE_DEFS+CAN_DEFS+1,MF_ROXIE_BYTES+MF_EUGENE_BYTES+CAN_BYTES+MF_MULLET_JUICE_BYTES,
 #else
     MF_ENEMY_BANK_ARCADE,MF_ROXIE_DEFS,MF_ROXIE_BYTES,
 #endif
@@ -146,9 +148,9 @@ static void draw_pose(unsigned frame,int x,int y,int height,int direction,int fl
 
 #if MF_ROXIE_COMBAT
 #if MF_EUGENE_COMBAT
-_Static_assert(CAN_BYTES<=16384u,"Arcade prop reserve exceeded");
+_Static_assert(CAN_BYTES+MF_MULLET_JUICE_BYTES<=16384u,"Arcade prop reserve exceeded");
 _Static_assert(MF_EUGENE_BYTES<=71680u,"Eugene texture reserve exceeded");
-_Static_assert(MF_SHARED_DEFS+MF_ROXIE_DEFS+MF_EUGENE_DEFS+CAN_DEFS<=JO_MAX_SPRITE,
+_Static_assert(MF_SHARED_DEFS+MF_ROXIE_DEFS+MF_EUGENE_DEFS+CAN_DEFS+1<=JO_MAX_SPRITE,
                "Mixed arcade sprite definition capacity exceeded");
 
 static void draw_eugene_pose(unsigned frame,int x,int y,int height,int facing)

@@ -8,23 +8,35 @@ static void draw_mullet_juice(const mf_game *g,int camera,int can_sprite,
     if(g->stage!=MF_STAGE_LEVEL1)return;
     for(int i=0;i<MF_JUICE_CANS;i++) {
         const mf_juice_can *can=&g->juice_cans[i];
-        int world_x=mf_juice_can_x(i),x=world_x-camera;
+        int world_x=mf_juice_can_x(i),can_lane=MF_JUICE_CAN_LANE,drop_lane=MF_JUICE_DROP_LANE;
+#if MF_EUGENE_COMBAT
+        if(g->in_arcade) {
+            if(can->state!=MF_JUICE_REVEALED)continue;
+            world_x=g->drums[i+1].x/MF_SCALE;
+            can_lane=drop_lane=g->drums[i+1].y/MF_SCALE;
+        }
+#endif
+        int x=world_x-camera;
         if(x<=-16 || x>=336)continue;
         if(mf_juice_can_closed(can)) {
             int y=mf_world_screen_y(world_x,MF_JUICE_CAN_LANE,camera);
             jo_sprite_draw3D2(can_sprite,x-16,y-46,depth_key(y,0));
         }else if(can->state==MF_JUICE_REVEALED) {
-            int lane=MF_JUICE_DROP_LANE;
+            int lane=drop_lane;
             int lift;
             if(can->pop_ticks) {
                 int t=MF_JUICE_POP_TICKS-can->pop_ticks;
-                lane=MF_JUICE_CAN_LANE+(MF_JUICE_DROP_LANE-MF_JUICE_CAN_LANE)*t/MF_JUICE_POP_TICKS;
+                lane=can_lane+(drop_lane-can_lane)*t/MF_JUICE_POP_TICKS;
                 lift=72*t*can->pop_ticks/(MF_JUICE_POP_TICKS*MF_JUICE_POP_TICKS);
             }else {
                 unsigned phase=(unsigned)g->ticks/5%6;
                 lift=phase<=3?phase:6-phase;
             }
-            int y=mf_world_screen_y(world_x,lane,camera),depth=depth_key(y,0);
+            int y=mf_world_screen_y(world_x,lane,camera);
+#if MF_EUGENE_COMBAT
+            if(g->in_arcade)y=lane;
+#endif
+            int depth=depth_key(y,0);
             jo_sprite_draw3D2(juice_sprite,x-MF_MULLET_JUICE_ANCHOR_X,
                              y-MF_MULLET_JUICE_ANCHOR_Y-lift,depth);
             if(!can->pop_ticks && (unsigned)g->ticks%64<8)
