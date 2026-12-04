@@ -96,3 +96,14 @@ The arcade bank loads the existing 1,536-byte Mullet Juice sprite once.
 The mixed bank now uses 419,808 VDP1 bytes and 218 definitions.
 The cans and juice consume 10,752 bytes of the 16 KiB prop reserve, leaving
 5,632 reserved bytes and 33,048 bytes outside the reserve.
+
+### Restroom prop visibility
+
+The mixed arcade bank installed all four prop definitions, but the drum and
+juice submissions were inside the exterior-only render block. Arcade props
+now use the same drum and juice draw helpers once the arcade bank is ready.
+The helpers use camera-relative X and the arcade floor lane for Y and depth.
+The host lifecycle fixture verifies the three damage definitions, break
+effect and juice submissions, and suppresses arcade prop draws during drains.
+The mixed bank still uses 419,808 VDP1 bytes and 218 definitions. Emulator
+and Saturn scanout remain to be checked.

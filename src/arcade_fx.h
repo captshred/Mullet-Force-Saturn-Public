@@ -36,6 +36,24 @@ static inline void mf_fx_draw_drum(const mf_drum *d,int impact,int explosion,
         jo_sprite_draw3D2(sprite,x-16,y-40,depth-1);
 }
 
+static inline void mf_draw_drums(const mf_game *g,int camera,const int ids[3],
+                                 int impact,int explosion,void (*shadow_draw)(int,int,int))
+{
+    for(int i=0;i<MF_DRUMS;i++) {
+        const mf_drum *d=&g->drums[i];
+        int x=d->x/256-camera,y=d->y/256;
+        if(x<-32 || x>352)continue;
+#if MF_MEGA_ARCADE
+        if(!g->in_arcade)
+#endif
+            y=mf_world_screen_y(d->x/256,y,camera);
+        int depth=650-2*y;
+        if(d->hp || d->respawn<20)shadow_draw(x,y,0);
+        if(d->hp && !(d->flash&1))jo_sprite_draw3D2(ids[3-d->hp],x-16,y-46,depth);
+        mf_fx_draw_drum(d,impact,explosion,x,y,depth);
+    }
+}
+
 static inline void mf_fx_draw_spark_at(const mf_game *g,int impact,int explosion,
                                        int is_explosion,int depth,int camera)
 {

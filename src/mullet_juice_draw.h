@@ -46,4 +46,16 @@ static void draw_mullet_juice(const mf_game *g,int camera,int can_sprite,
     }
 }
 
+#if MF_EUGENE_COMBAT
+static void draw_arcade_props(const mf_game *g,int camera,const int cans[3],
+                              int juice,int impact,int explosion,void (*shadow_draw)(int,int,int))
+{
+    if(!g->in_arcade || mf_enemy_bank_current()!=&mf_arcade_bank_spec)return;
+    jo_sprite_restore_sprite_scale();
+    jo_sprite_disable_horizontal_flip();
+    draw_mullet_juice(g,camera,cans[0],juice,impact);
+    mf_draw_drums(g,camera,cans,impact,explosion,shadow_draw);
+}
+#endif
+
 #endif

@@ -884,13 +884,7 @@ static void draw_game(void)
     }
 #endif
 #endif
-    for(i=0;i<3;i++) {
-        mf_drum *d=&game.drums[i];x=d->x/256-camera;y=actor_screen_y(d->x/256,d->y/256,camera);depth=depth_key(y,0);
-        if(x<-32 || x>352)continue;
-        if(d->hp || d->respawn<20)draw_shadow(x,y,0);
-        if(d->hp && !(d->flash&1))jo_sprite_draw3D2(drum[3-d->hp],x-16,y-46,depth);
-        mf_fx_draw_drum(d,spark,explosion,x,y,depth);
-    }
+    mf_draw_drums(&game,camera,drum,spark,explosion,draw_shadow);
     for(j=0;j<MF_ENEMIES;j++) {
         mf_enemy *e=&game.enemies[j];int frame=mf_enemy_frame(&game,j);
         x=e->x/256-camera;y=actor_screen_y(e->x/256,e->y/256,camera);
@@ -934,7 +928,10 @@ static void draw_game(void)
     }
 #endif
 #if MF_ARCADE_ENEMY_BANK
-    if(game.in_arcade && mf_enemy_bank_current()==&mf_arcade_bank_spec)
+#if MF_EUGENE_COMBAT
+    draw_arcade_props(&game,camera,drum,juice_sprite_id,spark,explosion,draw_shadow);
+#endif
+    if(game.in_arcade && mf_enemy_bank_current()==&mf_arcade_bank_spec) {
 #if MF_ROXIE_COMBAT
         mf_roxie_draw_combat(&game,camera);
 #if MF_EUGENE_COMBAT
@@ -943,6 +940,7 @@ static void draw_game(void)
 #else
         mf_roxie_draw(game.ticks,camera,game.debug && game.ticks%120u<4);
 #endif
+    }
 #endif
     for(j=0;j<MF_PLAYERS;j++) {
         mf_player *p=&game.players[j];int frame=mf_player_frame(&game,j);

@@ -10,6 +10,10 @@ jo_texture_definition __jo_sprite_def[255];
 jo_picture_definition __jo_sprite_pic[255];
 volatile unsigned short bank_mock_ptmr,bank_mock_edsr=2,bank_mock_fbcr;
 static int last=-1, draws, frees, palette_id, uploads, fail_upload;
+#if MF_EUGENE_COMBAT
+static struct { int id,x,y,depth; } props[8];
+static int prop_count, capture_props;
+#endif
 static unsigned end=0x10000;
 static jo_color colors[3][255];
 static jo_palette base={2,colors[0]},flash={3,colors[1]},weapons={4,colors[2]};
@@ -73,6 +77,14 @@ void jo_sprite_disable_horizontal_flip(void){}
 void jo_sprite_enable_horizontal_flip(void){}
 void jo_sprite_draw3D2(int id,int x,int y,int z)
 {
+#if MF_EUGENE_COMBAT
+    if(capture_props) {
+        assert(id>=0 && id<=last && prop_count<8);
+        props[prop_count].id=id;props[prop_count].x=x;
+        props[prop_count].y=y;props[prop_count++].depth=z;
+        return;
+    }
+#endif
     (void)x;(void)y;(void)z;
     assert(palette_id==2 || palette_id==3);
     assert(id>=MF_SHARED_DEFS && id<=last);
@@ -97,6 +109,49 @@ int mf_load_arcade_cans(int first)
     assert(last+1==first);
     for(int i=0;i<3;i++)push(32,48,COL_32K);
     return 1;
+}
+#endif
+
+#if MF_EUGENE_COMBAT
+#include "arcade_fx.h"
+static int depth_key(int y,int offset){return 650-2*y+offset;}
+#include "mullet_juice_draw.h"
+static void prop_shadow(int x,int y,int height){(void)x;(void)y;(void)height;}
+
+static void check_arcade_props(int ready)
+{
+    mf_game game={.in_arcade=1,.stage=MF_STAGE_LEVEL1,.ticks=10};
+    const int camera=1120, cans[]={214,215,216}, juice=217;
+    const int impact=10, explosion=11;
+    for(int i=0;i<MF_DRUMS;i++)game.drums[i].respawn=20;
+    game.drums[1]=(mf_drum){.x=1303*256,.y=175*256,.hp=3};
+    game.drums[2]=(mf_drum){.x=1337*256,.y=175*256,.hp=3};
+    for(int i=0;i<MF_JUICE_CANS;i++)game.juice_cans[i].state=MF_JUICE_COLLECTED;
+    capture_props=1;prop_count=0;
+    draw_arcade_props(&game,camera,cans,juice,impact,explosion,prop_shadow);
+    assert(prop_count==(ready?2:0));
+    if(ready) {
+        for(int i=0;i<3;i++) {
+            assert(__jo_sprite_pic[cans[i]].color_mode==COL_32K);
+            assert(jo_sprite_get_width(cans[i])==32 && jo_sprite_get_height(cans[i])==48);
+        }
+        assert(__jo_sprite_pic[juice].color_mode==COL_32K);
+        assert(jo_sprite_get_width(juice)==24 && jo_sprite_get_height(juice)==32);
+        assert(props[0].id==214 && props[0].x==167 && props[0].y==129 && props[0].depth==300);
+        assert(props[1].id==214 && props[1].x==201 && props[1].y==129 && props[1].depth==300);
+        game.drums[1].hp=2;game.drums[2].hp=1;prop_count=0;
+        draw_arcade_props(&game,camera,cans,juice,impact,explosion,prop_shadow);
+        assert(prop_count==2 && props[0].id==215 && props[1].id==216);
+        game.drums[1].hp=0;game.juice_cans[0].state=MF_JUICE_REVEALED;prop_count=0;
+        draw_arcade_props(&game,camera,cans,juice,impact,explosion,prop_shadow);
+        assert(prop_count==3 && props[0].id==juice && props[0].x==171 &&
+               props[0].y==141 && props[0].depth==300);
+        assert(props[1].id==explosion && props[1].x==167 && props[1].depth==299);
+        game.drums[1].respawn=20;game.juice_cans[0].state=MF_JUICE_COLLECTED;prop_count=0;
+        draw_arcade_props(&game,camera,cans,juice,impact,explosion,prop_shadow);
+        assert(prop_count==1 && props[0].id==216);
+    }
+    capture_props=0;
 }
 #endif
 
@@ -157,6 +212,9 @@ static void swap(const mf_enemy_bank_spec *target)
     assert(mf_enemy_bank_service(++tick)==MF_BANK_DRAIN && frees==previous);
     draw_fixture();
     assert(draws==submitted);
+#if MF_EUGENE_COMBAT
+    check_arcade_props(0);
+#endif
     assert(mf_enemy_bank_service(++tick)==MF_BANK_READY);
     assert(mf_enemy_bank_current()==target && frees==previous+1);
 }
@@ -179,6 +237,7 @@ int main(void)
 #if MF_EUGENE_COMBAT
         assert(last+1==218 && end-0x10000==419808);
         assert(MF_SHARED_BYTES+mf_enemy_bank_bytes()==419808);
+        check_arcade_props(1);
         int previous_draws=draws;
         draw_fixture();
         assert(draws-previous_draws==3 && palette_id==3);
@@ -208,7 +267,7 @@ int main(void)
     assert(last+1==MF_SHARED_DEFS && end-0x10000==MF_SHARED_BYTES);
 #if MF_EUGENE_COMBAT
     assert(colors[0][0]==0x1111 && colors[1][0]==0x2222 && colors[2][0]==0x4444);
-    puts("PASS 48 swaps, 419808 mixed arcade bytes / 218 definitions, mixed draws, palette and failure rollback");
+    puts("PASS 48 swaps, 419808 mixed arcade bytes / 218 definitions, can damage IDs, explosion and juice draws, palette and rollback");
 #else
     puts("PASS 48 swaps, 337600 arcade bytes / 182 definitions, fence and failure rollback");
 #endif
