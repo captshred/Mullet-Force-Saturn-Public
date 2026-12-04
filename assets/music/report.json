@@ -15,12 +15,12 @@
       "sha256": "77c65cfebc1193669d9b8326dfee5272b680342ea10a97bb91551e52f4d4377a"
     },
     "FX.TON": {
-      "bytes": 134076,
-      "sha256": "bf7532c07f5f6e990b806083748cff84a6931c5f8c43d62c5b220531c772b9b3"
+      "bytes": 128344,
+      "sha256": "ebb8978e0f3a1bc4f9fd101c345b25d2d794b9b92e77d223f707e47ea2073a24"
     },
     "CUSTOM.MAP": {
       "bytes": 56,
-      "sha256": "f1e40e38c1dbff972854b8f317325c61e95721130196ef4fc68932ebb3b74f9e"
+      "sha256": "334aa284f4e5dc01c27c49d40a341b99f961df9dcfdbeb3309ea871f8633c4b1"
     },
     "CARPASS.TON": {
       "bytes": 18540,
@@ -67,24 +67,24 @@
     {
       "name": "FX.TON",
       "start": 149232,
-      "size": 134076,
-      "end": 283308
+      "size": 128344,
+      "end": 277576
     },
     {
       "name": "STAGE.SEQ",
-      "start": 283308,
+      "start": 277576,
       "size": 59516,
-      "end": 342824
+      "end": 337092
     },
     {
       "name": "STAGE.TON",
-      "start": 342824,
+      "start": 337092,
       "size": 141788,
-      "end": 484612
+      "end": 478880
     }
   ],
-  "sound_ram_high_water": 484612,
-  "sound_ram_unallocated": 39676,
+  "sound_ram_high_water": 478880,
+  "sound_ram_unallocated": 45408,
   "music_held_peak": 15,
   "drum_tail_cap": 8,
   "release_policy": "RR31; driver can retire released musical voices under pressure; physical audibility unverified",
@@ -437,7 +437,7 @@
     "original_tick": 151680,
     "ditty_ticks": 1920,
     "first_full_loop_ticks": 277920,
-    "car_profile_free_bytes": 21136
+    "car_profile_free_bytes": 26868
   },
   "level1_housekeeping": {
     "baseline": "34b82980e1bb8bef967c29a1280d427d4f7ad2f0",
@@ -475,14 +475,20 @@
       ],
       "clipped_samples": 0
     },
-    "car_profile_used_bytes": 503152,
-    "car_profile_free_bytes": 21136
+    "car_profile_used_bytes": 497420,
+    "car_profile_free_bytes": 26868
   },
   "closed_hat_reclamation": {
     "program": 5,
     "layer_alias": 6,
-    "reclaimed_bytes": 5516,
-    "reserved_high_water": 511784,
-    "globally_unreserved": 12504
+    "reclaimed_bytes": 5516
+  },
+  "player_jump_pcm8": {
+    "program": 1,
+    "frames": 5732,
+    "sample_rate": 44100,
+    "source_bits": 16,
+    "packed_bits": 8,
+    "reclaimed_bytes": 5732
   }
 }

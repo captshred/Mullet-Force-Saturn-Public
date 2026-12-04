@@ -993,7 +993,7 @@
   },
   "assets/cd/CUSTOM.MAP": {
     "bytes": 56,
-    "sha256": "f1e40e38c1dbff972854b8f317325c61e95721130196ef4fc68932ebb3b74f9e"
+    "sha256": "334aa284f4e5dc01c27c49d40a341b99f961df9dcfdbeb3309ea871f8633c4b1"
   },
   "assets/cd/TU0.TGA": {
     "sha256": "7b20bd20b1848c050ec6c5edbe387b098cd7ce207b76f24cb71791316e35ced7",
@@ -1084,8 +1084,8 @@
     "bytes": 5826
   },
   "assets/cd/FX.TON": {
-    "bytes": 134076,
-    "sha256": "bf7532c07f5f6e990b806083748cff84a6931c5f8c43d62c5b220531c772b9b3"
+    "bytes": 128344,
+    "sha256": "ebb8978e0f3a1bc4f9fd101c345b25d2d794b9b92e77d223f707e47ea2073a24"
   },
   "assets/cd/EN02.TGA": {
     "sha256": "d6b50d424a01dfdfcb1c91186e68f5c105e825588d5ebbf0f4f07d2b8b6db86e",

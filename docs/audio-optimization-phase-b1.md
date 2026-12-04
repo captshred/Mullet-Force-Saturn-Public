@@ -7,15 +7,23 @@ complete program 6 layer, including its sample bounds. All other programs
 retain their playback parameters and PCM. Programs 6 onward point to
 their relocated samples.
 
+F1 jump uses signed 8-bit PCM at the original 44,100 Hz and 5,732 frames
+(129.98 ms at reference pitch). Packing rounds to nearest at unity gain,
+preserving the layer timing, pitch metadata and score. The original PCM16
+is retained in the baseline commit's `assets/cd/FX.TON`. Peak quantization
+error is 125 PCM16 units and RMS level changes by +0.027 dB.
+
 | Allocation | Before | After |
 | --- | ---: | ---: |
+| FX TON bytes | 134,076 | 128,344 |
 | Stage TON bytes | 147,304 | 141,788 |
 | Full music SEQ reservation | 59,516 | 59,516 |
-| Stage TON base | 342,824 | 342,824 |
-| Traffic/Bruce TON base | 490,128 | 484,612 |
-| Bruce SEQ base | 517,132 | 511,616 |
-| Reserved high-water | 517,300 | 511,784 |
-| Globally unreserved | 6,988 | 12,504 |
+| Stage SEQ base | 283,308 | 277,576 |
+| Stage TON base | 342,824 | 337,092 |
+| Traffic/Bruce TON base | 490,128 | 478,880 |
+| Bruce SEQ base | 517,132 | 505,884 |
+| Reserved high-water | 517,300 | 506,052 |
+| Globally unreserved | 6,988 | 18,236 |
 
 The arcade SEQ slot is an unchanged full-size music reservation. Its
 48,200 bytes of current slack remain available for a future composition,
@@ -26,7 +34,9 @@ same TON repacker. The closed-hat authoring WAV is retained. The standalone
 read-only regression is `python3 tools/validate-closed-hat.py`. It checks
 the full native songs, retained programs and PCM, Level 2 preservation,
 the MAP and reserved high-water. The Noah payload inventory lock has
-been regenerated for the exact two altered disc payloads.
+been regenerated for the exact three altered disc payloads. The total
+reclamation is 11,248 bytes, with no alignment loss. Hardware playback
+remains pending.
 
 ## Phase B2 trim investigation
 
@@ -38,11 +48,11 @@ span while retaining each bank's required alignment and guards.
 | --- | ---: | ---: | ---: |
 | FX 5 jab/bat initiation | 5,396 | 5,396 | 122.36 ms |
 | FX 0 nonlethal impact | 2,621 | 2,620 | 118.82 ms |
-| FX 1 jump | 776 | 1,552 | 17.60 ms |
+| FX 1 jump | 776 | 776 | 17.60 ms |
 | Stage 4 snare | 526 | 524 | 23.76 ms |
 | Stage 10 high tom | 520 | 520 | 47.17 ms |
 
-The total potential is 10,612 bytes, with no B2 savings applied.
+The total potential is 9,836 bytes, with no B2 savings applied.
 FX 5 and FX 0 use independent combat-port logical timers and accepted
 stop/restart logic in `combat_update`. Their 28- and 25-tick leases can
 remain unchanged independently of PCM size. Jump uses the existing

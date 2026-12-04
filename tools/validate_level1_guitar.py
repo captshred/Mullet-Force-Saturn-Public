@@ -113,24 +113,48 @@ def outputs(pcm, mix=False, vehicle_pcm=None):
         assets[MAP] = index
     if mix:
         from closed_hat_reclamation import reclaim
+        from player_jump_pcm8 import convert
         compact = reclaim(assets[TON])
         reclaimed = len(assets[TON]) - len(compact)
         assets[TON] = compact
+        fx_path = level1_housekeeping.FX_TONE
+        jump_compact = convert(assets[fx_path])
+        jump_reclaimed = len(assets[fx_path]) - len(jump_compact)
+        assets[fx_path] = jump_compact
+
         new_map = bytearray(assets[MAP])
-        new_map[45:48] = len(compact).to_bytes(3, "big")
+        fx, stage_seq, stage_ton = report["sound_ram_regions"][-3:]
+        fx.update(size=len(jump_compact), end=fx["start"] + len(jump_compact))
+        stage_seq.update(start=fx["end"], end=fx["end"] + stage_seq["size"])
+        stage_ton.update(start=stage_seq["end"], size=len(compact),
+                         end=stage_seq["end"] + len(compact))
+        for offset, region in zip((24, 32, 40), (fx, stage_seq, stage_ton)):
+            new_map[offset+1:offset+4] = region["start"].to_bytes(3, "big")
+            new_map[offset+5:offset+8] = region["size"].to_bytes(3, "big")
         assets[MAP] = bytes(new_map)
-        header = header.replace(f"#define MF_STAGE_TON_BYTES {len(tone)}\n".encode(),
-                                f"#define MF_STAGE_TON_BYTES {len(compact)}\n".encode())
-        report["sound_ram_regions"][-1]["size"] -= reclaimed
-        report["sound_ram_regions"][-1]["end"] -= reclaimed
-        report["sound_ram_high_water"] -= reclaimed
-        report["sound_ram_unallocated"] += reclaimed
-        report["level1_housekeeping"]["car_profile_used_bytes"] -= reclaimed
-        report["level1_housekeeping"]["car_profile_free_bytes"] += reclaimed
-        report["drop_zone_bruce_entry"]["car_profile_free_bytes"] += reclaimed
+        for name, value in {
+            "MF_FX_TON_BYTES": fx["size"],
+            "MF_STAGE_SEQ_ADDR": stage_seq["start"],
+            "MF_STAGE_TON_ADDR": stage_ton["start"],
+            "MF_STAGE_TON_BYTES": stage_ton["size"],
+        }.items():
+            header, count_updated = re.subn(
+                rb"(?m)^#define " + name.encode() + rb" \d+$",
+                f"#define {name} {value}".encode(), header,
+            )
+            assert count_updated == 1, name
+        total = reclaimed + jump_reclaimed
+        report["sound_ram_high_water"] -= total
+        report["sound_ram_unallocated"] += total
+        report["level1_housekeeping"]["car_profile_used_bytes"] -= total
+        report["level1_housekeeping"]["car_profile_free_bytes"] += total
+        report["drop_zone_bruce_entry"]["car_profile_free_bytes"] += total
         report["closed_hat_reclamation"] = dict(
             program=5, layer_alias=6, reclaimed_bytes=reclaimed,
-            reserved_high_water=511784, globally_unreserved=12504,
+        )
+        report["player_jump_pcm8"] = dict(
+            program=1, frames=jump_reclaimed, sample_rate=44100,
+            source_bits=16, packed_bits=8, reclaimed_bytes=jump_reclaimed,
         )
     lock = old(LOCK)
     entries = json.loads(lock)
