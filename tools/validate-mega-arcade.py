@@ -69,17 +69,35 @@ def main():
     stride, rows = manifest['map_dimensions']
     cell_ids = [v for v, in struct.iter_unpack('>H', files['ARMAP.BIN'])]
     assert len(cell_ids) == rows * stride and set(cell_ids) == set(range(len(tiles)))
-    assert (width, height, rows) == (720, 240, 30)
+    assert (width, height, rows) == (1520, 240, 30)
     assert manifest['source_dimensions'][0] * height == manifest['source_dimensions'][1] * width
-    assert 'MF_ARCADE_WIDTH = 720' in (ROOT / 'src/mega_arcade.h').read_text()
+    assert 'MF_ARCADE_WIDTH = 1520' in (ROOT / 'src/mega_arcade.h').read_text()
 
     def visible(column):
         cols = {min(width//8-1, max(0, x)) for x in range(column-1,column+42)}
         return {cell_ids[(x//16*rows+y)*16+x%16] for x in cols for y in range(rows)}
 
+    # Keep each approved entrance tile pixel-identical, not just visually close.
+    import subprocess
+    baseline = "61070daa966fa80470ed91a09b3ec835a27c9c62"
+    def original(path):
+        return subprocess.check_output(["git", "show", f"{baseline}:{path}"], cwd=ROOT)
+    old_header = original("src/mega_arcade_data.h").decode()
+    old_table = [tuple(map(int, m)) for m in re.findall(r'\{(-?\d+),(-?\d+)\}', old_header)]
+    old_offsets = [v for v, in struct.iter_unpack('>I', original("assets/mega-arcade/AROFF.BIN"))]
+    old_pack = original("assets/mega-arcade/ARPACK.BIN")
+    old_pixels = b''.join(decode_block(old_pack[a:b], old_table) for a,b in zip(old_offsets,old_offsets[1:]))
+    old_map = [v for v, in struct.iter_unpack('>H', original("assets/mega-arcade/ARMAP.BIN"))]
+    assert files['ARPAL.BIN'] == original("assets/mega-arcade/ARPAL.BIN")
+    for x in range(90):
+        for y in range(rows):
+            at=(x//16*rows+y)*16+x%16
+            index=old_map[at]
+            assert tiles[cell_ids[at]] == old_pixels[index*64:(index+1)*64]
+
     windows = [visible(col) for col in range((width-320)//8+1)]
     max_live = max(len(a | b) for a, b in zip(windows, windows[1:]))
-    assert max_live == 1320 and max_live + 8 < 1664
+    assert max_live + 8 < 1664
 
     packer = runpy.run_path(str(ROOT / 'tools/pack-mega-arcade.py'))
     native, mapping = packer['pack_music']((ROOT / 'assets/cd/STAGE.SEQ').read_bytes())

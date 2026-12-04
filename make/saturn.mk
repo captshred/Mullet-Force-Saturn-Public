@@ -80,3 +80,9 @@ CCFLAGS += -DMF_VEHICLE_AMBUSH=$(MF_VEHICLE_AMBUSH)
 ifeq ($(MF_PERFORMANCE_AUDIT),1)
 CCFLAGS += -DMF_PERFORMANCE_AUDIT=1
 endif
+
+ifeq ($(MF_EUGENE_COMBAT),1)
+# The expanded panorama shares the existing cache and heap. Shrink decoder code
+# in the combined arcade profile while keeping the high-WRAM guard intact.
+parallax.o: CCFLAGS += -Os
+endif

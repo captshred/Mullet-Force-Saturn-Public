@@ -212,6 +212,14 @@ EUGENE_COMBAT_PHASE_B_DELTA = {
     "tools/test-intersection.py", "tools/test-ricky-jump-render.py",
 }
 
+ARCADE_EXPANSION_DELTA = {
+    "tools/expand-mega-arcade.py", "docs/mega-arcade-bg-expansion-phase2a.md",
+    *(f"art/mega-arcade-phase2a/{name}" for name in (
+      "Image 1.png", "Image 2.png", "stitched-master.png", "seam-detail.png",
+      "saturn-panorama.png", "320px-scroll.gif")),
+}
+
+
 def validate_hq_scope():
     if subprocess.run(["git", "cat-file", "-e", APPROVED_HILL], cwd=ROOT, capture_output=True).returncode:
         git("fetch", "--no-tags", "--depth=1", "origin", APPROVED_HILL)
@@ -220,7 +228,7 @@ def validate_hq_scope():
     import level1_housekeeping
     scope = (
         HQ_DELTA | bruce_scope() | drop_zone_sequence.SCOPE
-        | level1_housekeeping.SCOPE | ARCADE_ENEMY_BANK_PHASE_B_DELTA | ROXIE_COMBAT_PHASE_C_DELTA | EUGENE_COMBAT_PHASE_B_DELTA
+        | level1_housekeeping.SCOPE | ARCADE_ENEMY_BANK_PHASE_B_DELTA | ROXIE_COMBAT_PHASE_C_DELTA | EUGENE_COMBAT_PHASE_B_DELTA | ARCADE_EXPANSION_DELTA
     )
     assert changed <= scope, changed - scope
     return scope

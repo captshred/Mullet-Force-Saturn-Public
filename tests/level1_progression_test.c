@@ -591,7 +591,11 @@ static void explore_arcade(void)
     mf_game_enter_arcade(&g);
     for(int t=0;t<MF_VICTORY_FADE_TICKS;t++)tick(&g,0,0,1);
 
-    for(int t=0;t<400;t++)tick(&g,MF_RIGHT,0,1);
+    for(int t=0;t<MF_ARCADE_WIDTH;t++) {
+        int previous=g.camera;
+        tick(&g,MF_RIGHT,0,1);
+        assert(g.camera>=previous && g.camera-previous<=4);
+    }
     assert(g.players[0].x==MF_ARCADE_RIGHT*256 && g.camera==MF_ARCADE_CAMERA_MAX);
     unsigned idle[]={0,0},join[]={0,MF_START},jump[]={MF_B,0};
     mf_game_step_inputs(&g,idle,join,3);
@@ -603,7 +607,7 @@ static void explore_arcade(void)
         tick(&g,MF_LEFT,0,3);
         assert(abs_i(g.players[0].x-g.players[1].x)<=MF_WORLD_PAIR_SPAN*256);
     }
-    for(int t=0;t<500;t++)tick(&g,MF_LEFT|MF_DOWN,MF_LEFT|MF_DOWN,3);
+    for(int t=0;t<MF_ARCADE_WIDTH;t++)tick(&g,MF_LEFT|MF_DOWN,MF_LEFT|MF_DOWN,3);
     assert(!g.camera && !g.camera_floor && g.players[0].x==MF_ARCADE_LEFT*256);
 
     g.camera=250;
