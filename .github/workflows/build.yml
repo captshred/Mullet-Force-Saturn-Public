@@ -12,6 +12,7 @@ on:
         required: true
         default: arcade-impact-fx
         options:
+          - roxie-combat-phase-c
           - arcade-enemy-bank-phase-b
           - dev-toolkit-phase1a
           - level1-human-death-combat-sfx
@@ -76,6 +77,7 @@ jobs:
         run: |
           export MF_BUILD_BRANCH="$REQUESTED_REF"
           case "$BUILD_PROFILE" in
+            roxie-combat-phase-c) MF_ROXIE_COMBAT=1 MF_ARCADE_ENEMY_BANK=1 MF_DEV_MODE=1 bash tools/build-source-complete.sh ;;
             arcade-enemy-bank-phase-b) MF_ARCADE_ENEMY_BANK=1 MF_DEV_MODE=1 bash tools/build-source-complete.sh ;;
             dev-toolkit-phase1a|fix/level1-bruce-arena-lock|fix/level1-bruce-arena-audio-polish|art/noah-buck-chuck-run-integration) MF_DEV_MODE=1 bash tools/build-source-complete.sh ;;
             level1-ugh-protected-sfx) bash tools/build-source-complete.sh ;;
@@ -97,9 +99,10 @@ jobs:
           export MF_BUILD_BRANCH="$REQUESTED_REF"
           make check
           make test
-          if [[ "$BUILD_PROFILE" == arcade-enemy-bank-phase-b ]]; then
+          if [[ "$BUILD_PROFILE" == arcade-enemy-bank-phase-b || "$BUILD_PROFILE" == roxie-combat-phase-c ]]; then
             python3 tools/audit-sprite-memory.py > build/sprite-memory.csv
             python3 tools/test-arcade-enemy-bank.py
+            if [[ "$BUILD_PROFILE" == roxie-combat-phase-c ]]; then python3 tools/test-roxie-combat.py; fi
           fi
           if [[ "$BUILD_PROFILE" == dev-toolkit-phase1a || "$BUILD_PROFILE" == fix/level1-bruce-arena-* || "$BUILD_PROFILE" == art/noah-buck-chuck-run-integration ]]; then
             grep -Fx 'Developer mode: 1' build/BUILD-INFO.txt

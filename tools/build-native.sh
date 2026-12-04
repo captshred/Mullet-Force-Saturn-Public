@@ -220,6 +220,9 @@ printf '#define MF_VEHICLE_AMBUSH %s\n' "${MF_VEHICLE_AMBUSH:-0}" >> build/build
 arcade_enemy_bank=${MF_ARCADE_ENEMY_BANK:-0}
 [[ $arcade_enemy_bank == 0 || $arcade_enemy_bank == 1 ]]
 printf '#define MF_ARCADE_ENEMY_BANK %s\n' "$arcade_enemy_bank" >> build/build-info.h
+roxie_combat=${MF_ROXIE_COMBAT:-0}
+[[ $roxie_combat == 0 || ( $roxie_combat == 1 && $arcade_enemy_bank == 1 ) ]]
+printf '#define MF_ROXIE_COMBAT %s\n' "$roxie_combat" >> build/build-info.h
 printf '#define MF_RICKY_ENEMY %s\n' "$ricky" >> build/build-info.h
 printf '#define MF_ENEMY_SPRITE_BANKS %s\n' "$enemy_banks" >> build/build-info.h
 printf '#define MF_HUD_PANEL_MEMORY %s\n' "$hud_panel" >> build/build-info.h
@@ -529,6 +532,7 @@ if [[ ${MF_NOAH_RUN:-0} == 1 ]]; then
         arcade_bank_args+=(--arcade-enemy-bank)
     fi
     printf 'Mega Arcade Interior Phase 1A: enabled\n' >> build/BUILD-INFO.txt
+    if [[ $roxie_combat == 1 ]]; then printf 'Roxie Combat Phase C: enabled\n' >> build/BUILD-INFO.txt; fi
     python3 tools/validate-noah-disc-e1.py --stage build/cd --mega-arcade "${arcade_bank_args[@]}"
 fi
 if [[ $performance_audit == 1 ]]; then printf "Performance audit diagnostics: enabled (P1 Y)\n" >> build/BUILD-INFO.txt; fi

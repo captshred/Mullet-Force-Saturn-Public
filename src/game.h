@@ -8,6 +8,9 @@
 #include "mega_arcade.h"
 #endif
 #include "combat_config.h"
+#if MF_ROXIE_COMBAT
+#include "roxie_combat.h"
+#endif
 #include "dash_config.h"
 #include "run_bat_config.h"
 #include "stage_config.h"
@@ -79,7 +82,7 @@ typedef struct {
     int dir,tap_dir,window,released,ready,anim;
     unsigned previous;
 } mf_dash_state;
-enum { MF_ENEMY_CORPORATE_PUNK, MF_ENEMY_SPECIAL, MF_ENEMY_RICKY };
+enum { MF_ENEMY_CORPORATE_PUNK, MF_ENEMY_SPECIAL, MF_ENEMY_RICKY, MF_ENEMY_ROXIE };
 enum { MF_PUNK_BRAWLER, MF_PUNK_FLANKER, MF_PUNK_AMBUSHER, MF_PUNK_OPPORTUNIST };
 enum { MF_PUNK_APPROACH, MF_PUNK_PREP, MF_PUNK_RUSH, MF_PUNK_CLOSE };
 typedef struct {
@@ -168,6 +171,11 @@ typedef struct {
     unsigned char encounter_coop; /* Latched until the next encounter or restart. */
 #if MF_MEGA_ARCADE
     unsigned char in_arcade;
+#if MF_ROXIE_COMBAT
+    unsigned char roxie_wave,roxie_events,roxie_slow[MF_PLAYERS];
+    mf_roxie_actor roxie[MF_ENEMIES];
+    mf_roxie_gum roxie_gum[MF_ROXIE_GUM_SLOTS];
+#endif
 #endif
     unsigned short victory_tick;
     unsigned char victory_state, victory_right_player;

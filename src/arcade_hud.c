@@ -46,6 +46,21 @@ int mf_hud_layout_matches(const volatile uint16_t *sgl_regs, uintptr_t map_origi
 
 void mf_hud_upload(volatile uint16_t *character_vram, volatile uint16_t *cram)
 {
+#if MF_ROXIE_COMBAT
+    static const uint8_t roxie_glyphs[5][6] = {
+        {30,27,30,28,27,27}, {14,27,27,27,27,14}, {27,27,14,14,27,27},
+        {31,12,12,12,12,31}, {31,24,30,24,24,31}
+    };
+    _Static_assert(HUD_TILE_COUNT+5<=128,"Roxie glyphs overlap the stock font");
+    for(unsigned letter=0;letter<5;letter++)
+        for(unsigned row=0;row<8;row++)
+            for(unsigned pair=0;pair<4;pair++) {
+                unsigned mask=row<6?roxie_glyphs[letter][row]<<2:0;
+                unsigned left=mask&(128u>>(pair*2))?0x3b:0;
+                unsigned right=mask&(64u>>(pair*2))?0x3b:0;
+                character_vram[(HUD_TILE_COUNT+letter)*32+row*4+pair]=(left<<8)|right;
+            }
+#endif
     const uint8_t *src = packed_patterns;
     uint8_t history[256];
     unsigned pos = 0;
@@ -190,6 +205,13 @@ void mf_hud_prepare(mf_hud_cache *cache, const mf_hud_view *view)
         for(unsigned p=0;p<2;++p)
             if(view->target[p] && (!p || view->chuck_active)) {
                 unsigned kind=view->target[p]-1;
+#if MF_ROXIE_COMBAT
+                if(kind==3) {
+                    for(unsigned i=0;i<5;i++)cache->combat_next[6+p*24+i]=HUD_TILE_COUNT+i;
+                    combat_bar(cache->combat_next+41,p*24,12,0,view->target_hp[p],8);
+                    continue;
+                }
+#endif
                 memcpy(cache->combat_next+5+p*24,target_labels[kind],7);
                 combat_bar(cache->combat_next+41,p*24,12,kind,view->target_hp[p],6);
             }

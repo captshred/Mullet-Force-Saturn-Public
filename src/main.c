@@ -93,7 +93,7 @@ static void hud_draw(void)
     if(game.started && !game.paused && game.stage==MF_STAGE_LEVEL1 &&
        game.victory_state==MF_VICTORY_INACTIVE
 #if MF_MEGA_ARCADE
-       && !game.in_arcade
+       && (!game.in_arcade || MF_ROXIE_COMBAT)
 #endif
     ) {
 #if MF_BRUCE_RUNTIME
@@ -106,9 +106,15 @@ static void hud_draw(void)
                 int slot=mf_hud_enemy_slot(&game,p);
                 if(slot<0)continue;
                 state.target[p]=game.enemy_class[slot]==MF_ENEMY_RICKY?2:1;
+#if MF_ROXIE_COMBAT
+                if(game.enemy_class[slot]==MF_ENEMY_ROXIE)state.target[p]=4;
+#endif
                 state.target_hp[p]=game.enemies[slot].hp;
             }
-        state.go=mf_encounter_go(&game) && !(game.ticks & 16);
+#if MF_ROXIE_COMBAT
+        if(!game.in_arcade)
+#endif
+            state.go=mf_encounter_go(&game) && !(game.ticks & 16);
     }
     mf_hud_prepare(&arcade_hud, &state);
 }
@@ -909,7 +915,11 @@ static void draw_game(void)
 #endif
 #if MF_ARCADE_ENEMY_BANK
     if(game.in_arcade && mf_enemy_bank_current()==&mf_arcade_bank_spec)
+#if MF_ROXIE_COMBAT
+        mf_roxie_draw_combat(&game,camera);
+#else
         mf_roxie_draw(game.ticks,camera,game.debug && game.ticks%120u<4);
+#endif
 #endif
     for(j=0;j<MF_PLAYERS;j++) {
         mf_player *p=&game.players[j];int frame=mf_player_frame(&game,j);

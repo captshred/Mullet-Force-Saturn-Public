@@ -107,6 +107,17 @@ static mf_hitbox attackbox(int x,int y,int h,int facing,int near,int far,int low
 }
 mf_hitbox mf_player_hurtbox(const mf_player *p) { return hurtbox(p->x/256,p->y/256,p->height/256,12,8,84); }
 mf_hitbox mf_enemy_hurtbox(const mf_enemy *e) { return hurtbox(e->x/256,e->y/256,0,13,8,84); }
+#if MF_ROXIE_COMBAT
+static mf_hitbox enemy_slot_hurtbox(const mf_game *g,int slot)
+{
+    const mf_enemy *e=&g->enemies[slot];
+    if(g->in_arcade && g->enemy_class[slot]==MF_ENEMY_ROXIE)
+        return hurtbox(e->x/256,e->y/256,g->roxie[slot].height,13,8,84);
+    return mf_enemy_hurtbox(e);
+}
+#else
+#define enemy_slot_hurtbox(g,slot) mf_enemy_hurtbox(&(g)->enemies[slot])
+#endif
 mf_hitbox mf_player_attackbox(const mf_player *p)
 {
     if(p->bat){
@@ -272,7 +283,11 @@ static int enemy_engaged(const mf_game *g,int index,int target)
 #if MF_LEVEL1_PROGRESSION
 static void hud_contact(mf_game *g,int player,int slot)
 {
-    if(g->enemy_class[slot]!=MF_ENEMY_CORPORATE_PUNK && g->enemy_class[slot]!=MF_ENEMY_RICKY)return;
+    if(g->enemy_class[slot]!=MF_ENEMY_CORPORATE_PUNK && g->enemy_class[slot]!=MF_ENEMY_RICKY
+#if MF_ROXIE_COMBAT
+       && g->enemy_class[slot]!=MF_ENEMY_ROXIE
+#endif
+       )return;
     g->hud_target[player]=slot+1;
     g->hud_contact_tick[player]=(unsigned)g->ticks;
 }
@@ -466,6 +481,12 @@ void mf_game_init(mf_game *g)
 static void stage_defeat(mf_game *g,int index)
 {
     /* Called only at the live-HP -> DYING edge, never from despawn/respawn. */
+#if MF_ROXIE_COMBAT
+    if(g->in_arcade && g->enemy_class[index]==MF_ENEMY_ROXIE) {
+        ++g->stage_kills;
+        return;
+    }
+#endif
     if(g->stage!=MF_STAGE_LEVEL1 || (g->enemy_class[index]!=MF_ENEMY_CORPORATE_PUNK
 #if MF_RICKY_ENEMY
         && g->enemy_class[index]!=MF_ENEMY_RICKY
@@ -1038,6 +1059,10 @@ static void vehicle_step(mf_game *g)
 }
 #endif
 
+#if MF_ROXIE_COMBAT
+#include "roxie_combat_step.h"
+#endif
+
 static void fire_damage(mf_game *g,mf_enemy *e,int ignite,int owner)
 {
 #if MF_LEVEL1_STAGE_CLEAR
@@ -1045,7 +1070,11 @@ static void fire_damage(mf_game *g,mf_enemy *e,int ignite,int owner)
 #endif
     if(e->hp<=0 || e->state==MF_ENEMY_ABSENT || e->state==MF_ENEMY_DYING)return;
     if(ignite)g->burn_owner[e-g->enemies]=owner;
-    e->hp=clamp(e->hp-(ignite?MF_TORCH_DAMAGE:MF_BURN_DAMAGE),0,MF_ENEMY_MAX_HP);e->fire_flash=4;
+    e->hp=clamp(e->hp-(ignite?MF_TORCH_DAMAGE:MF_BURN_DAMAGE),0,MF_ENEMY_MAX_HP
+#if MF_ROXIE_COMBAT
+        + (g->in_arcade ? MF_ROXIE_HP-MF_ENEMY_MAX_HP : 0)
+#endif
+        );e->fire_flash=4;
 #if MF_LEVEL1_PROGRESSION
     if(ignite)hud_contact(g,owner,(int)(e-g->enemies));
 #endif
@@ -1059,6 +1088,13 @@ static void fire_damage(mf_game *g,mf_enemy *e,int ignite,int owner)
         stage_defeat(g,(int)(e-g->enemies));
 #endif
     }
+#if MF_ROXIE_COMBAT
+    int slot=(int)(e-g->enemies);
+    if(g->in_arcade && g->enemy_class[slot]==MF_ENEMY_ROXIE && (!e->hp || ignite)) {
+        if(e->hp)e->state=MF_ENEMY_HURT;
+        roxie_hurt(g,slot,0);
+    }
+#endif
     /* Lingering burn damage adds no HURT timer; live contact gates AI below. */
 }
 /* One legal attack gate for every approach, rush and counter. */
@@ -1258,6 +1294,12 @@ static void enemy_step(mf_game *g,int index)
         return;
     }
     if(e->flash)--e->flash;
+#if MF_ROXIE_COMBAT
+    if(g->in_arcade && g->enemy_class[index]==MF_ENEMY_ROXIE) {
+        roxie_step(g,index);
+        return;
+    }
+#endif
     if(e->state==MF_ENEMY_DYING){
         e->x=clamp(e->x+e->vx,MF_ENEMY_WORLD_LEFT*256,MF_ENEMY_WORLD_RIGHT*256);e->vx=e->vx*3/4;
         if(--e->timer<=0){e->state=MF_ENEMY_ABSENT;e->timer=MF_ENEMY_RESPAWN_TICKS;}return;
@@ -1658,7 +1700,7 @@ static void torch_hits(mf_game *g,mf_player *p)
             rat_defeat(g,bird,(int)(p-g->players));
     }
 #endif
-    for(i=0;i<MF_ENEMIES;i++)if(mf_torch_hits(p,mf_enemy_hurtbox(&g->enemies[i])))fire_damage(g,&g->enemies[i],1,(int)(p-g->players));
+    for(i=0;i<MF_ENEMIES;i++)if(mf_torch_hits(p,enemy_slot_hurtbox(g,i)))fire_damage(g,&g->enemies[i],1,(int)(p-g->players));
     for(i=0;i<MF_DRUMS;i++){
         mf_drum *d=&g->drums[i];
         if(d->hp && mf_torch_hits(p,hurtbox(d->x/256,d->y/256,0,12,5,46))){
@@ -1803,6 +1845,12 @@ static void player_step(mf_game *g,int index,unsigned held,unsigned pressed)
 #if MF_DASH_ENABLED
     if(g->running_jump[index])horizontal_speed=speed*MF_DASH_SPEED_NUM/MF_DASH_SPEED_DEN;
 #endif
+#if MF_ROXIE_COMBAT
+    if(g->in_arcade && g->roxie_slow[index]) {
+        speed=speed*MF_ROXIE_SLOW_PERCENT/100;
+        horizontal_speed=horizontal_speed*MF_ROXIE_SLOW_PERCENT/100;
+    }
+#endif
     if(dx && dy){speed=speed*181/256;horizontal_speed=horizontal_speed*181/256;}
     if(dx && (!p->attack || p->charge) && !p->torch)p->facing=dx;
 #if MF_LEVEL1_WORLD_FLOW
@@ -1907,7 +1955,7 @@ static void player_hits(mf_game *g,mf_player *p)
         if(g->stage!=MF_STAGE_LEVEL1)break;
 #endif
         if(e->hp>0 && e->state!=MF_ENEMY_ABSENT && !(p->hit_mask&bit) && (e->x-p->x)*p->facing>0 &&
-           mf_boxes_overlap(mf_player_attackbox(p),mf_enemy_hurtbox(e))){
+           mf_boxes_overlap(mf_player_attackbox(p),enemy_slot_hurtbox(g,i))){
             p->hit_mask|=bit;
             if(g->enemy_class[i]==MF_ENEMY_CORPORATE_PUNK){
                 if(p->bat || p->attack_air)g->punk[i].punches=g->punk[i].expiry=0;
@@ -1917,7 +1965,11 @@ static void player_hits(mf_game *g,mf_player *p)
                 }
             }
             /* Enemy bat damage differs from the unchanged drum damage. */
-            e->hp=clamp(e->hp-(p->bat?3:(p->attack_air?2:1)),0,MF_ENEMY_MAX_HP);
+            e->hp=clamp(e->hp-(p->bat?3:(p->attack_air?2:1)),0,MF_ENEMY_MAX_HP
+#if MF_ROXIE_COMBAT
+                + (g->in_arcade ? MF_ROXIE_HP-MF_ENEMY_MAX_HP : 0)
+#endif
+                );
             hit_sound(g,(int)(p-g->players),e->hp,0);
 #if MF_LEVEL1_PROGRESSION
                 hud_contact(g,(int)(p-g->players),i);
@@ -1929,6 +1981,10 @@ static void player_hits(mf_game *g,mf_player *p)
                 (g->enemy_class[i]==MF_ENEMY_CORPORATE_PUNK?
                  (g->punk[i].punches>=MF_PUNK_COUNTER_THRESHOLD?MF_PUNK_COUNTER_HURT:
                   g->punk[i].punches>=MF_PUNK_PRESSURE_BUILD?MF_PUNK_PRESSURE_HURT:MF_PUNK_NORMAL_HURT):18):30;e->vx=p->facing*(p->bat?MF_BAT_KNOCKBACK:850);e->flash=10;
+#if MF_ROXIE_COMBAT
+            if(g->in_arcade && g->enemy_class[i]==MF_ENEMY_ROXIE)
+                roxie_hurt(g,i,p->bat || p->attack_air);
+#endif
             impact(g,e->x/256,e->y/256,p->bat?contact_height(p,84):48);if(!e->hp){
                 g->score+=MF_ENEMY_DEFEAT_SCORE;
 #if MF_LEVEL1_STAGE_CLEAR
@@ -2076,6 +2132,16 @@ void mf_game_enter_arcade(mf_game *g)
     g->street_spawns_suspended=0;
     retire_juice_cans(g);
     for(int i=0;i<MF_ENEMIES;i++)g->enemies[i]=(mf_enemy){0};
+#if MF_ROXIE_COMBAT
+    for(int i=0;i<MF_DRUMS;i++)g->drums[i]=(mf_drum){0};
+#if MF_RAT_BIRDS
+    g->flock=(mf_rat_flock){0};
+#endif
+    for(int i=0;i<MF_ROXIE_GUM_SLOTS;i++)g->roxie_gum[i]=(mf_roxie_gum){0};
+    for(int i=0;i<MF_PLAYERS;i++)g->roxie_slow[i]=0;
+    g->roxie_wave=1;
+    roxie_spawn(g,0,181,214,56);
+#endif
     for(int i=0;i<MF_PLAYERS;i++) {
         mf_player *p=&g->players[i];
         if(!p->active)continue;
@@ -2179,6 +2245,9 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
     int was_live=g->started && !g->paused;
 #endif
     g->events=0;
+#if MF_ROXIE_COMBAT
+    g->roxie_events=0;
+#endif
 #if MF_LEVEL1_PROGRESSION
     unsigned emitting=0;
     for(i=0;i<MF_PLAYERS;i++)
@@ -2415,7 +2484,25 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
 #if MF_MEGA_ARCADE
     }
     else {
+#if MF_ROXIE_COMBAT
+        for(i=0;i<MF_PLAYERS;i++)if(g->roxie_slow[i])--g->roxie_slow[i];
+        for(i=0;i<MF_PLAYERS;i++) {
+            player_hits(g,&g->players[i]);
+            if(mf_torch_active(&g->players[i]))emitting|=1u<<i;
+            torch_hits(g,&g->players[i]);
+        }
+        for(i=0;i<MF_ENEMIES;i++)if(g->enemies[i].state!=MF_ENEMY_ABSENT)enemy_step(g,i);
+        roxie_projectiles(g);
+        if(g->roxie_wave==1 && g->enemies[0].state==MF_ENEMY_ABSENT) {
+            int center=clamp(g->camera+170,96,MF_ARCADE_RIGHT-76);
+            g->roxie_wave=2;
+            for(int j=0;j<MF_ROXIE_GUM_SLOTS;j++)g->roxie_gum[j]=(mf_roxie_gum){0};
+            roxie_spawn(g,0,center+62,216,72);
+            roxie_spawn(g,1,center-62,206,108);
+        }
+#else
         for(i=0;i<MF_PLAYERS;i++)if(mf_torch_active(&g->players[i]))emitting|=1u<<i;
+#endif
     }
 #endif
     for(i=0;i<MF_PLAYERS;i++){

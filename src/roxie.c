@@ -82,21 +82,9 @@ const mf_enemy_bank_spec mf_arcade_bank_spec={
 _Static_assert(MF_ROXIE_BYTES<=71680u,"Roxie texture budget exceeded");
 _Static_assert(MF_SHARED_BYTES+MF_ROXIE_BYTES+71680u+16384u<=458488u,"Arcade reserves exceeded");
 
-void mf_roxie_draw(unsigned tick,int camera,int flash)
+static void draw_pose(unsigned frame,int x,int y,int height,int direction,int flash)
 {
-    /* Pose indices follow the private manifest. Idle pose 4 reuses pose 2.
-       The visual path is a deterministic out-and-back skate between pauses. */
-    static const unsigned char idle[]={0,1,2,1};
-    unsigned phase=tick%480u, frame;
-    int direction=phase<240?1:-1, x=direction>0?180:348;
-    unsigned leg=phase%240u;
     if(!resident)return;
-    if(leg<96)frame=idle[(leg/12)%4];
-    else {
-        x+=direction*(int)((leg-96)*168/144);
-        frame=3+((leg-96)/6)%4;
-    }
-    x-=camera;
     if(x<-96 || x>416)return;
     jo_sprite_set_palette(flash?flash_palette->id:base_palette->id);
     jo_sprite_restore_sprite_scale();
@@ -104,8 +92,59 @@ void mf_roxie_draw(unsigned tick,int camera,int flash)
     else jo_sprite_disable_horizontal_flip();
     for(int i=roxie_frames[frame].first;i<roxie_frames[frame].first+roxie_frames[frame].count;i++) {
         int left=direction>0?x+roxie_pieces[i].x:x-roxie_pieces[i].x-roxie_pieces[i].w;
-        jo_sprite_draw3D2(ids[i],left,208+roxie_pieces[i].y,234);
+        jo_sprite_draw3D2(ids[i],left,y-height+roxie_pieces[i].y,650-2*y);
     }
     jo_sprite_disable_horizontal_flip();
 }
+
+#if MF_ROXIE_COMBAT
+void mf_roxie_draw_combat(const mf_game *g,int camera)
+{
+    static const unsigned char idle[]={0,1,2,1};
+    for(int slot=0;slot<MF_ENEMIES;slot++) {
+        const mf_enemy *e=&g->enemies[slot];
+        const mf_roxie_actor *r=&g->roxie[slot];
+        if(e->state==MF_ENEMY_ABSENT || g->enemy_class[slot]!=MF_ENEMY_ROXIE)continue;
+        unsigned frame;
+        switch(e->state) {
+        case MF_ENEMY_WINDUP: frame=r->move==MF_ROXIE_ROLL?7:r->move==MF_ROXIE_FLY?10:12;break;
+        case MF_ENEMY_ACTIVE:
+            frame=r->move==MF_ROXIE_ROLL?(e->timer>18?8:e->timer>=10?9:3):
+                  r->move==MF_ROXIE_FLY?(e->timer>=8?11:4):13;
+            break;
+        case MF_ENEMY_DYING:
+            frame=e->timer>22?16:e->timer>15?17:18;
+            break;
+        case MF_ENEMY_HURT:
+            frame=r->knocked?(e->timer>22?16:e->timer>15?17:18):e->timer>7?14:15;
+            break;
+        case MF_ENEMY_RECOVER: frame=r->knocked?19:3+((e->walk/6)&3);break;
+        case MF_ENEMY_WALK: frame=3+((e->walk/6)&3);break;
+        default: frame=idle[(g->ticks/12)&3];break;
+        }
+        /* The authored airborne kick already includes a 19px origin offset. */
+        int height=r->height-(frame==11?19:0);
+        draw_pose(frame,e->x/256-camera,e->y/256,height,e->facing,e->flash || e->fire_flash);
+    }
+    for(int i=0;i<MF_ROXIE_GUM_SLOTS;i++) {
+        const mf_roxie_gum *gum=&g->roxie_gum[i];
+        if(gum->life || gum->splat)
+            draw_pose(gum->splat?21:20,gum->x/256-camera,gum->y/256,49,gum->dir,0);
+    }
+}
+#else
+void mf_roxie_draw(unsigned tick,int camera,int flash)
+{
+    static const unsigned char idle[]={0,1,2,1};
+    unsigned phase=tick%480u, leg=phase%240u;
+    int direction=phase<240?1:-1, x=direction>0?180:348;
+    unsigned frame;
+    if(leg<96)frame=idle[(leg/12)%4];
+    else {
+        x+=direction*(int)((leg-96)*168/144);
+        frame=3+((leg-96)/6)%4;
+    }
+    draw_pose(frame,x-camera,208,0,direction,flash);
+}
+#endif
 #endif

@@ -183,6 +183,11 @@ def bruce_scope():
 
 # Only the new paths introduced by the Mega Arcade enemy bank. Keep this
 # separate from the earlier diagonal phase and its artwork allowlist.
+ROXIE_COMBAT_PHASE_C_DELTA = {
+    "src/roxie_combat.h", "src/roxie_combat_step.h", "tests/arcade_bank/combat.c",
+    "tools/test-roxie-combat.py", "docs/roxie-combat-phase-c.md",
+}
+
 ARCADE_ENEMY_BANK_PHASE_B_DELTA = {
     "tests/enemy_banks/audit.c",
     "tests/sprite_audit/stubs.c",
@@ -207,7 +212,7 @@ def validate_hq_scope():
     import level1_housekeeping
     scope = (
         HQ_DELTA | bruce_scope() | drop_zone_sequence.SCOPE
-        | level1_housekeeping.SCOPE | ARCADE_ENEMY_BANK_PHASE_B_DELTA
+        | level1_housekeeping.SCOPE | ARCADE_ENEMY_BANK_PHASE_B_DELTA | ROXIE_COMBAT_PHASE_C_DELTA
     )
     assert changed <= scope, changed - scope
     return scope
