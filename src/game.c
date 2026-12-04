@@ -1079,7 +1079,10 @@ static void fire_damage(mf_game *g,mf_enemy *e,int ignite,int owner)
     if(ignite)hud_contact(g,owner,(int)(e-g->enemies));
 #endif
     hit_sound(g,owner,e->hp,0);
-    if(!e->hp)g->events|=MF_COMBAT_HUMAN_DEATH(owner);
+#if MF_ROXIE_COMBAT
+    if(!g->in_arcade || g->enemy_class[e-g->enemies]!=MF_ENEMY_ROXIE)
+#endif
+        if(!e->hp)g->events|=MF_COMBAT_HUMAN_DEATH(owner);
     if(ignite){if(!e->burn)e->burn_clock=MF_BURN_DAMAGE_TICKS;e->burn=MF_BURN_TICKS;}
     if(!e->hp){
         e->state=MF_ENEMY_DYING;e->timer=30;e->vx=0;e->burn=e->burn_clock=0;
@@ -1975,7 +1978,10 @@ static void player_hits(mf_game *g,mf_player *p)
                 hud_contact(g,(int)(p-g->players),i);
 #endif
             /* Audio classification only; the existing hit mask owns suppression. */
-            if(!e->hp)g->events|=MF_COMBAT_HUMAN_DEATH((int)(p-g->players));
+#if MF_ROXIE_COMBAT
+            if(!g->in_arcade || g->enemy_class[i]!=MF_ENEMY_ROXIE)
+#endif
+                if(!e->hp)g->events|=MF_COMBAT_HUMAN_DEATH((int)(p-g->players));
             heavy_hit_sound(g,p,e->hp);
             e->state=e->hp?MF_ENEMY_HURT:MF_ENEMY_DYING;e->timer=e->hp?
                 (g->enemy_class[i]==MF_ENEMY_CORPORATE_PUNK?
@@ -2140,7 +2146,7 @@ void mf_game_enter_arcade(mf_game *g)
     for(int i=0;i<MF_ROXIE_GUM_SLOTS;i++)g->roxie_gum[i]=(mf_roxie_gum){0};
     for(int i=0;i<MF_PLAYERS;i++)g->roxie_slow[i]=0;
     g->roxie_wave=1;
-    roxie_spawn(g,0,181,214,56);
+    roxie_spawn(g,0,214,0);
 #endif
     for(int i=0;i<MF_PLAYERS;i++) {
         mf_player *p=&g->players[i];
@@ -2494,11 +2500,10 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
         for(i=0;i<MF_ENEMIES;i++)if(g->enemies[i].state!=MF_ENEMY_ABSENT)enemy_step(g,i);
         roxie_projectiles(g);
         if(g->roxie_wave==1 && g->enemies[0].state==MF_ENEMY_ABSENT) {
-            int center=clamp(g->camera+170,96,MF_ARCADE_RIGHT-76);
             g->roxie_wave=2;
             for(int j=0;j<MF_ROXIE_GUM_SLOTS;j++)g->roxie_gum[j]=(mf_roxie_gum){0};
-            roxie_spawn(g,0,center+62,216,72);
-            roxie_spawn(g,1,center-62,206,108);
+            roxie_spawn(g,0,216,0);
+            roxie_spawn(g,1,206,14);
         }
 #else
         for(i=0;i<MF_PLAYERS;i++)if(mf_torch_active(&g->players[i]))emitting|=1u<<i;

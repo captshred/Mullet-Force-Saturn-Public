@@ -5,7 +5,11 @@ commit `593fc16f1dadfa95985943d66a18fba81e551505`. The source textures, 87 px
 scale, palette, anchors and VDP1 allocation come from that commit.
 
 The arcade starts with one Roxie and introduces two after her defeat animation.
-They use the existing enemy slots and share one texture bank. They select from
+Each wave starts on the offscreen right apron and skates in after the entrance
+fade. The two-Roxie wave staggers the second entry by 14 simulation ticks.
+Target selection and attacks begin after each actor is inside the visible
+viewport and legal world bounds. They use the existing enemy slots and
+share one texture bank. They select from
 living players through the existing distance and lane-weighted targeting,
 hold their heading through attacks, and get staggered initial and recovery
 delays. The fixture leaves exterior quotas, gate logic and music ownership
@@ -19,11 +23,12 @@ alone. Developer checkpoint loads still use the Phase B area-bank transitions.
   rear furniture boundary.
 - Rolling kick deals 12 damage. The attack can land once in active ticks 7–15
   after its windup, followed by skating recovery. Flying kick deals 18 damage
-  during ticks 5–16 of its parabolic arc and recovers on landing. The first
-  approach is a rolling kick, and a flying kick is scheduled once in six
-  eligible opportunities. When a gum shot is unavailable, a kick can take
-  its turn.
-- Gum does 6 damage. It travels in its launch lane with a 55-tick lifetime. A
+  during ticks 5–16 of its parabolic arc and recovers on landing. The opening
+  attack is normally gum. The eight-opportunity rotation gives gum four
+  slots, rolling kick three and flying kick one. A rolling kick fills a
+  cooldown gap while retaining gum as the next preferred move.
+- Gum inflates over a 32-tick windup using existing bubble poses. A successful
+  shot starts a 112-tick per-actor cooldown. Gum does 6 damage. It travels in its launch lane with a 55-tick lifetime. A
   contact leaves a 14-tick splat and slows movement by 40% for up to 90 live
   simulation ticks. An active slowdown keeps its original end time. Punch
   and jump inputs continue to use the shared controller.
@@ -32,7 +37,10 @@ alone. Developer checkpoint loads still use the Phase B area-bank transitions.
   counter. Per-player enemy HUD labels use five spare VDP2 glyphs, the
   existing pink color and the standard orange-red health rail.
 - `roxie_events` exposes skate, roll, flight, gum launch/impact, hurt and
-  defeat events. This profile adds no samples or SCSP reservations.
+  defeat events. A KO uses the existing lethal connect, which selects the
+  cross and jump-kick impact on the player combat port. The separate human
+  death voice event is suppressed for Roxie. This profile adds no samples
+  or SCSP reservations.
 
 ## Resource and verification notes
 

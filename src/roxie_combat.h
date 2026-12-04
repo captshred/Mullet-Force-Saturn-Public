@@ -13,6 +13,7 @@ enum {
     MF_ROXIE_SLOW_PERCENT=60, MF_ROXIE_ACCEL=54, MF_ROXIE_LANE_SPEED=250,
     MF_ROXIE_ROLL_TICKS=25, MF_ROXIE_FLY_TICKS=24,
     MF_ROXIE_GUM_LIFE=55, MF_ROXIE_SPLAT_TICKS=14, MF_ROXIE_GUM_SPEED=900,
+    MF_ROXIE_GUM_WINDUP=32, MF_ROXIE_GUM_COOLDOWN=112,
     MF_ROXIE_ROLL=1, MF_ROXIE_FLY=2, MF_ROXIE_GUM=3
 };
 enum {
@@ -21,7 +22,7 @@ enum {
     MF_ROXIE_SFX_DEFEAT=64
 };
 typedef struct {
-    unsigned char move, attempts, gum_wait, height, knocked;
+    unsigned char move, attempts, gum_wait, height, knocked, entering;
 } mf_roxie_actor;
 typedef struct {
     int x,y;

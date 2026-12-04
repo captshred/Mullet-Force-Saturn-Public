@@ -107,7 +107,11 @@ void mf_roxie_draw_combat(const mf_game *g,int camera)
         if(e->state==MF_ENEMY_ABSENT || g->enemy_class[slot]!=MF_ENEMY_ROXIE)continue;
         unsigned frame;
         switch(e->state) {
-        case MF_ENEMY_WINDUP: frame=r->move==MF_ROXIE_ROLL?7:r->move==MF_ROXIE_FLY?10:12;break;
+        case MF_ENEMY_WINDUP:
+            if(r->move==MF_ROXIE_GUM)
+                frame=e->timer>24?0:e->timer>16?1:e->timer>8?2:12;
+            else frame=r->move==MF_ROXIE_ROLL?7:10;
+            break;
         case MF_ENEMY_ACTIVE:
             frame=r->move==MF_ROXIE_ROLL?(e->timer>18?8:e->timer>=10?9:3):
                   r->move==MF_ROXIE_FLY?(e->timer>=8?11:4):13;

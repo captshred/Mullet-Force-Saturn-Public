@@ -1,11 +1,12 @@
 /* Included by game.c to reuse targeting, hitboxes and the damage dispatcher. */
-static void roxie_spawn(mf_game *g,int slot,int x,int y,unsigned delay)
+static void roxie_spawn(mf_game *g,int slot,int y,unsigned delay)
 {
+    int x=g->camera+320+56+slot*28;
     mf_enemy *e=&g->enemies[slot];
     *e=(mf_enemy){.x=x*256,.y=mf_arcade_clamp_y(x*256,y*256),.hp=MF_ROXIE_HP,
-                  .facing=-1,.state=MF_ENEMY_IDLE,.target=-1,.grace=delay};
+                  .facing=-1,.state=MF_ENEMY_WALK,.target=-1,.grace=delay};
     g->enemy_class[slot]=MF_ENEMY_ROXIE;
-    g->roxie[slot]=(mf_roxie_actor){0};
+    g->roxie[slot]=(mf_roxie_actor){.entering=1};
     for(int i=0;i<MF_PLAYERS;i++)if(g->hud_target[i]==slot+1)g->hud_target[i]=0;
 }
 
@@ -13,7 +14,11 @@ static void roxie_move(mf_enemy *e,int target_speed,int lane)
 {
     int delta=target_speed-e->vx;
     e->vx+=clamp(delta,-MF_ROXIE_ACCEL,MF_ROXIE_ACCEL);
-    int x=clamp(e->x+e->vx,MF_ARCADE_LEFT*256,MF_ARCADE_RIGHT*256);
+    /* An entrance can begin on the right apron beyond the last world tile.
+       Only inward travel is permitted there. The regular world clamp resumes
+       as soon as Roxie crosses the arcade boundary. */
+    int right=e->x>MF_ARCADE_RIGHT*256?e->x:MF_ARCADE_RIGHT*256;
+    int x=clamp(e->x+e->vx,MF_ARCADE_LEFT*256,right);
     if(x!=e->x+e->vx)e->vx=0;
     e->x=x;
     e->y=mf_arcade_clamp_y(x,e->y+clamp(lane-e->y,-MF_ROXIE_LANE_SPEED,MF_ROXIE_LANE_SPEED));
@@ -42,7 +47,7 @@ static void roxie_shoot(mf_game *g,int slot)
     }
     if(free<0)return;
     g->roxie_gum[free]=(mf_roxie_gum){e->x+e->facing*20*256,e->y,e->facing,MF_ROXIE_GUM_LIFE,0,slot};
-    g->roxie[slot].gum_wait=150;
+    g->roxie[slot].gum_wait=MF_ROXIE_GUM_COOLDOWN;
     g->roxie_events|=MF_ROXIE_SFX_SHOT;
 }
 
@@ -92,9 +97,17 @@ static void roxie_step(mf_game *g,int slot)
     if(e->state==MF_ENEMY_RECOVER) {
         roxie_move(e,r->knocked?0:e->facing*MF_ROXIE_SKATE/2,e->y);
         if(--e->timer<=0) {
-            e->state=MF_ENEMY_WALK;e->grace=32+slot*15;r->knocked=0;r->move=0;
+            e->state=MF_ENEMY_WALK;e->grace=20+slot*12;r->knocked=0;r->move=0;
         }
         return;
+    }
+    if(r->entering) {
+        /* Wait offscreen to stagger the pair, then cross the viewport edge
+           under ordinary skating acceleration. No targeting until visible. */
+        if(e->grace){--e->grace;return;}
+        roxie_move(e,-MF_ROXIE_SKATE,e->y);
+        if(e->x>MF_ARCADE_RIGHT*256 || e->x>(g->camera+298)*256)return;
+        r->entering=0;
     }
     if(e->state==MF_ENEMY_WINDUP) {
         roxie_move(e,0,e->y);
@@ -124,7 +137,7 @@ static void roxie_step(mf_game *g,int slot)
             }
         }
         if(--e->timer<=0) {
-            r->height=0;e->state=MF_ENEMY_RECOVER;e->timer=fly?27:22;
+            r->height=0;e->state=MF_ENEMY_RECOVER;e->timer=fly?24:18;
         }
         return;
     }
@@ -133,17 +146,22 @@ static void roxie_step(mf_game *g,int slot)
     if(e->target<0){roxie_move(e,0,e->y);return;}
     mf_player *p=&g->players[e->target];
     int dx=p->x-e->x,distance=abs_i(dx),dir=dx?sign(dx):e->facing;
-    if(e->state==MF_ENEMY_IDLE && e->grace>28){--e->grace;return;}
     if(e->grace)--e->grace;
     if(!e->grace && distance>=22*256 && distance<=65*256 &&
        abs_i(p->y-e->y)<=7*256 && !enemy_engaged(g,slot,e->target) &&
        e->x>=(g->camera+12)*256 && e->x<=(g->camera+308)*256) {
-        unsigned turn=r->attempts++%6;
-        r->move=(turn==4 && !r->gum_wait)?MF_ROXIE_GUM:turn==2?MF_ROXIE_FLY:MF_ROXIE_ROLL;
-        e->facing=dir;e->state=MF_ENEMY_WINDUP;e->timer=r->move==MF_ROXIE_GUM?23:15;
+        static const unsigned char attacks[]={
+            MF_ROXIE_GUM, MF_ROXIE_ROLL, MF_ROXIE_GUM, MF_ROXIE_ROLL,
+            MF_ROXIE_GUM, MF_ROXIE_FLY, MF_ROXIE_GUM, MF_ROXIE_ROLL
+        };
+        r->move=attacks[r->attempts%sizeof(attacks)];
+        if(r->move==MF_ROXIE_GUM && r->gum_wait)r->move=MF_ROXIE_ROLL;
+        else ++r->attempts;
+        e->facing=dir;e->state=MF_ENEMY_WINDUP;
+        e->timer=r->move==MF_ROXIE_GUM?MF_ROXIE_GUM_WINDUP:15;
         return;
     }
-    int retreat=e->grace>12 && distance<92*256;
+    int retreat=e->grace>9 && distance<82*256;
     if(distance<28*256)retreat=1;
     int lane=retreat?p->y+(slot?12:-12)*256:p->y;
     int old_walk=e->walk;
