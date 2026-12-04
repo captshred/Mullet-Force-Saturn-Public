@@ -220,6 +220,14 @@ ARCADE_EXPANSION_DELTA = {
 }
 
 
+CLOSED_HAT_DELTA = {
+    "assets/cd/STAGE.TON",
+    "tools/closed_hat_reclamation.py", "tools/validate_level1_guitar.py",
+    "tools/import-level1-music.py", "tools/validate-closed-hat.py",
+    "docs/audio-optimization-phase-b1.md",
+}
+
+
 def validate_hq_scope():
     if subprocess.run(["git", "cat-file", "-e", APPROVED_HILL], cwd=ROOT, capture_output=True).returncode:
         git("fetch", "--no-tags", "--depth=1", "origin", APPROVED_HILL)
@@ -228,7 +236,7 @@ def validate_hq_scope():
     import level1_housekeeping
     scope = (
         HQ_DELTA | bruce_scope() | drop_zone_sequence.SCOPE
-        | level1_housekeeping.SCOPE | ARCADE_ENEMY_BANK_PHASE_B_DELTA | ROXIE_COMBAT_PHASE_C_DELTA | EUGENE_COMBAT_PHASE_B_DELTA | ARCADE_EXPANSION_DELTA
+        | level1_housekeeping.SCOPE | ARCADE_ENEMY_BANK_PHASE_B_DELTA | ROXIE_COMBAT_PHASE_C_DELTA | EUGENE_COMBAT_PHASE_B_DELTA | ARCADE_EXPANSION_DELTA | CLOSED_HAT_DELTA
     )
     assert changed <= scope, changed - scope
     return scope

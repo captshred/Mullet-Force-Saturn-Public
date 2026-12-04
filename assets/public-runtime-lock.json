@@ -892,8 +892,8 @@
     "bytes": 31506
   },
   "assets/cd/STAGE.TON": {
-    "sha256": "68611bf57d7c261d8dbed5f2d0a1b56add7e9f75b9c2816627a6be027bcaded4",
-    "bytes": 147304
+    "sha256": "7c6c438fa265d1825242c0f54f55d70db5a441861a56bca151e802d358b0375a",
+    "bytes": 141788
   },
   "assets/cd/CT05.TGA": {
     "sha256": "d30b2f9fc7e12f0169a680bcb606d25764dfc7093a94d6f0971add026713ee42",
@@ -993,7 +993,7 @@
   },
   "assets/cd/CUSTOM.MAP": {
     "bytes": 56,
-    "sha256": "71180c99ada8913ac0c91d3acaa2811ad27620a73377aa83941b9659c96bfeb1"
+    "sha256": "f1e40e38c1dbff972854b8f317325c61e95721130196ef4fc68932ebb3b74f9e"
   },
   "assets/cd/TU0.TGA": {
     "sha256": "7b20bd20b1848c050ec6c5edbe387b098cd7ce207b76f24cb71791316e35ced7",

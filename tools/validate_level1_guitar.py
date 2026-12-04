@@ -111,6 +111,27 @@ def outputs(pcm, mix=False, vehicle_pcm=None):
         vehicle_assets, index, header = level1_housekeeping.outputs(honk, drive, index, header, report)
         assets.update(vehicle_assets)
         assets[MAP] = index
+    if mix:
+        from closed_hat_reclamation import reclaim
+        compact = reclaim(assets[TON])
+        reclaimed = len(assets[TON]) - len(compact)
+        assets[TON] = compact
+        new_map = bytearray(assets[MAP])
+        new_map[45:48] = len(compact).to_bytes(3, "big")
+        assets[MAP] = bytes(new_map)
+        header = header.replace(f"#define MF_STAGE_TON_BYTES {len(tone)}\n".encode(),
+                                f"#define MF_STAGE_TON_BYTES {len(compact)}\n".encode())
+        report["sound_ram_regions"][-1]["size"] -= reclaimed
+        report["sound_ram_regions"][-1]["end"] -= reclaimed
+        report["sound_ram_high_water"] -= reclaimed
+        report["sound_ram_unallocated"] += reclaimed
+        report["level1_housekeeping"]["car_profile_used_bytes"] -= reclaimed
+        report["level1_housekeeping"]["car_profile_free_bytes"] += reclaimed
+        report["drop_zone_bruce_entry"]["car_profile_free_bytes"] += reclaimed
+        report["closed_hat_reclamation"] = dict(
+            program=5, layer_alias=6, reclaimed_bytes=reclaimed,
+            reserved_high_water=511784, globally_unreserved=12504,
+        )
     lock = old(LOCK)
     entries = json.loads(lock)
     for path, data in assets.items():

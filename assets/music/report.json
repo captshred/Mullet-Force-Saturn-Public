@@ -7,8 +7,8 @@
       "sha256": "8c24f95f35ddc7b6cc81de739077093dab8ff0c3fa27f89de8d0c5fc7d6e015f"
     },
     "STAGE.TON": {
-      "bytes": 147304,
-      "sha256": "68611bf57d7c261d8dbed5f2d0a1b56add7e9f75b9c2816627a6be027bcaded4"
+      "bytes": 141788,
+      "sha256": "7c6c438fa265d1825242c0f54f55d70db5a441861a56bca151e802d358b0375a"
     },
     "FX.SEQ": {
       "bytes": 368,
@@ -20,7 +20,7 @@
     },
     "CUSTOM.MAP": {
       "bytes": 56,
-      "sha256": "71180c99ada8913ac0c91d3acaa2811ad27620a73377aa83941b9659c96bfeb1"
+      "sha256": "f1e40e38c1dbff972854b8f317325c61e95721130196ef4fc68932ebb3b74f9e"
     },
     "CARPASS.TON": {
       "bytes": 18540,
@@ -79,12 +79,12 @@
     {
       "name": "STAGE.TON",
       "start": 342824,
-      "size": 147304,
-      "end": 490128
+      "size": 141788,
+      "end": 484612
     }
   ],
-  "sound_ram_high_water": 490128,
-  "sound_ram_unallocated": 34160,
+  "sound_ram_high_water": 484612,
+  "sound_ram_unallocated": 39676,
   "music_held_peak": 15,
   "drum_tail_cap": 8,
   "release_policy": "RR31; driver can retire released musical voices under pressure; physical audibility unverified",
@@ -437,7 +437,7 @@
     "original_tick": 151680,
     "ditty_ticks": 1920,
     "first_full_loop_ticks": 277920,
-    "car_profile_free_bytes": 15620
+    "car_profile_free_bytes": 21136
   },
   "level1_housekeeping": {
     "baseline": "34b82980e1bb8bef967c29a1280d427d4f7ad2f0",
@@ -475,7 +475,14 @@
       ],
       "clipped_samples": 0
     },
-    "car_profile_used_bytes": 508668,
-    "car_profile_free_bytes": 15620
+    "car_profile_used_bytes": 503152,
+    "car_profile_free_bytes": 21136
+  },
+  "closed_hat_reclamation": {
+    "program": 5,
+    "layer_alias": 6,
+    "reclaimed_bytes": 5516,
+    "reserved_high_water": 511784,
+    "globally_unreserved": 12504
   }
 }

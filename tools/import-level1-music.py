@@ -8,6 +8,7 @@ import numpy as np
 from scipy.io import wavfile
 from scipy.signal import resample_poly
 from level1_audio import *
+from closed_hat_reclamation import reclaim
 import midi,seq
 R=Path(__file__).resolve().parents[1]
 
@@ -139,7 +140,12 @@ def drums(source,samples,end):
 def main(source):
  samples=prepare(source);gp,end,meters,rows=read_gp(source/'Drop Zone.gp');assert end==279840 and len(gp)==5120
  melody,bends=melodic_notes(gp);percussion,drumreport=drums(source,samples,end);notes=melody+percussion
- ton=build_ton(samples);sequence=encode_seq(notes,bends,end);decoded=seq.decode(sequence)
+ packed=build_ton(samples)
+ ton=reclaim(packed)
+ removed=len(packed)-len(ton)
+ for sample in samples[6:]:sample['tone_offset']-=removed
+ samples[5].update(tone_offset=samples[6]['tone_offset'],runtime_alias_program=6)
+ sequence=encode_seq(notes,bends,end);decoded=seq.decode(sequence)
  expected=sorted((n['on'],n['off'],n['channel'],n['pitch'],n['velocity']) for n in notes)
  assert sorted(decoded['notes'])==expected and decoded['end']==end and decoded['loops']==[0,end]
  assert peak([(n['on'],n['off']) for n in percussion])<=8
