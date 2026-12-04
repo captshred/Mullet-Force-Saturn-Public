@@ -15,12 +15,12 @@
       "sha256": "77c65cfebc1193669d9b8326dfee5272b680342ea10a97bb91551e52f4d4377a"
     },
     "FX.TON": {
-      "bytes": 128344,
-      "sha256": "ebb8978e0f3a1bc4f9fd101c345b25d2d794b9b92e77d223f707e47ea2073a24"
+      "bytes": 128240,
+      "sha256": "b181e92adedf175525a0d7b05301fae7dacffa2f2abc1c710f57d32cb22e9e8e"
     },
     "CUSTOM.MAP": {
       "bytes": 56,
-      "sha256": "334aa284f4e5dc01c27c49d40a341b99f961df9dcfdbeb3309ea871f8633c4b1"
+      "sha256": "0d87db586a295f37e6a010500e166c8d3f2d595c36dae755fe0c109463b3b1ab"
     },
     "CARPASS.TON": {
       "bytes": 18540,
@@ -67,24 +67,24 @@
     {
       "name": "FX.TON",
       "start": 149232,
-      "size": 128344,
-      "end": 277576
+      "size": 128240,
+      "end": 277472
     },
     {
       "name": "STAGE.SEQ",
-      "start": 277576,
+      "start": 277472,
       "size": 59516,
-      "end": 337092
+      "end": 336988
     },
     {
       "name": "STAGE.TON",
-      "start": 337092,
+      "start": 336988,
       "size": 141788,
-      "end": 478880
+      "end": 478776
     }
   ],
-  "sound_ram_high_water": 478880,
-  "sound_ram_unallocated": 45408,
+  "sound_ram_high_water": 478776,
+  "sound_ram_unallocated": 45512,
   "music_held_peak": 15,
   "drum_tail_cap": 8,
   "release_policy": "RR31; driver can retire released musical voices under pressure; physical audibility unverified",
@@ -437,7 +437,7 @@
     "original_tick": 151680,
     "ditty_ticks": 1920,
     "first_full_loop_ticks": 277920,
-    "car_profile_free_bytes": 26868
+    "car_profile_free_bytes": 26972
   },
   "level1_housekeeping": {
     "baseline": "34b82980e1bb8bef967c29a1280d427d4f7ad2f0",
@@ -475,8 +475,8 @@
       ],
       "clipped_samples": 0
     },
-    "car_profile_used_bytes": 497420,
-    "car_profile_free_bytes": 26868
+    "car_profile_used_bytes": 497316,
+    "car_profile_free_bytes": 26972
   },
   "closed_hat_reclamation": {
     "program": 5,
@@ -490,5 +490,14 @@
     "source_bits": 16,
     "packed_bits": 8,
     "reclaimed_bytes": 5732
+  },
+  "silent_tail_reclamation": {
+    "fx": {
+      "1": 76,
+      "5": 28
+    },
+    "reclaimed_bytes": 104,
+    "reserved_high_water": 505948,
+    "globally_unreserved": 18340
   }
 }

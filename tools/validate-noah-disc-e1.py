@@ -24,7 +24,7 @@ PICKUP_SHA256 = "94000aa6e1e75bb974ced10faa2a82c618415a14c5c2c23ba29075489b7c42a
 # Record order comes from the approved e0c65d3f disc.
 # Both fingerprints omit EXCLUDED.
 # The executable payload varies per build.
-APPROVED_PAYLOADS = "cf147d01d581a45106e8c0a2eb5fda38d2097063403ace0c07431a65a4eacc07"
+APPROVED_PAYLOADS = "9c5463bb86906a5c1f8a201de45cceba2c7a29f9e811b5f1a1ca4b14077ead32"
 APPROVED_RECORDS = "9139d774ca9dc94a7ca38652ad137a7a4fe4212d9e511f9d8ac5f1888b6c6ce4"
 ROOT_LOOKUPS = {
     "0.BIN": 2, "ALEVEL2": 42, "CARPASS.TON": 65,

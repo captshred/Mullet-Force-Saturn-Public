@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Read-only verification of the Phase B1 binary delta and B2 candidates."""
+"""Verify B1 audio preservation and B2 zero-tail sharing."""
+import json
 import re
 import struct
 import subprocess
@@ -8,13 +9,37 @@ from pathlib import Path
 from closed_hat_reclamation import layer_and_address, reclaim
 from drop_zone_sequence import packets
 from player_jump_pcm8 import convert
+import silent_tail_reclamation as tails
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = '41b1b058a59f0922e4d84361e14367b5141331d7'
 
+B1 = '080307f7ecd8efcc472111f09bbdffdf560c6b44'
 
-def original(path):
-    return subprocess.check_output(['git', 'show', f'{BASE}:{path}'], cwd=ROOT)
+
+def original(path, revision=BASE):
+    return subprocess.check_output(['git', 'show', f'{revision}:{path}'], cwd=ROOT)
+
+
+def check_repack(path, b1, current, expected):
+    assert b1 == original(path, B1)
+    packed, savings = tails.reclaim(b1, expected)
+    assert current == packed and savings == expected
+    assert len(b1) - len(current) == sum(expected.values())
+    old_entries, new_entries = list(tails.entries(b1)), list(tails.entries(current))
+    assert len(old_entries) == len(new_entries)
+    metadata_end = min(address for _, address, _, _ in old_entries)
+    relocated_metadata = bytearray(current[:metadata_end])
+    for program, (old, new) in enumerate(zip(old_entries, new_entries)):
+        layer, address, size, width = new
+        assert old[0] == layer and old[2:] == (size, width)
+        assert address % 4 == 0 and address + size <= len(current)
+        assert voice(b1, program) == voice(current, program)
+        _, before, _, _ = old
+        assert b1[before:before+size+4] == current[address:address+size+4]
+        relocated_metadata[layer+3:layer+6] = b1[layer+3:layer+6]
+    assert relocated_metadata == b1[:metadata_end]
+
 
 
 def voice(tone, program):
@@ -50,7 +75,9 @@ def check_score(data):
 def main():
     path = 'assets/cd/STAGE.TON'
     old, new = original(path), (ROOT/path).read_bytes()
-    assert new == reclaim(old) and len(old)-len(new) == 5516
+    b1 = reclaim(old)
+    assert len(old)-len(b1) == 5516
+    check_repack(path, b1, new, {4: 0, 10: 0})
     for program in range(13):
         if program == 5:
             assert layer_and_address(new,5)[1] == layer_and_address(new,6)[1]
@@ -67,7 +94,9 @@ def main():
     subprocess.run(['git','diff','--exit-code',BASE,'--',*paths],cwd=ROOT,check=True)
     fx_path = 'assets/cd/FX.TON'
     old_fx, new_fx = original(fx_path), (ROOT/fx_path).read_bytes()
-    assert new_fx == convert(old_fx) and len(old_fx)-len(new_fx) == 5732
+    b1_fx = convert(old_fx)
+    assert len(old_fx)-len(b1_fx) == 5732
+    check_repack(fx_path, b1_fx, new_fx, {0: 0, 1: 76, 5: 28})
     for program in range(9):
         old_layer, old_pcm, old_width = voice(old_fx, program)
         layer, pcm, width = voice(new_fx, program)
@@ -94,8 +123,31 @@ def main():
     assert field('MF_FX_TON_BYTES') == len(new_fx)
     assert field('MF_STAGE_SEQ_ADDR') == int.from_bytes(expected[33:36],'big')
     assert field('MF_STAGE_TON_ADDR') == int.from_bytes(expected[41:44],'big')
-    peak = field('MF_STAGE_TON_ADDR') + len(new) + 27004 + 168
-    assert (peak,524288-peak) == (506052,18236)
+    # Validate contiguous uploads and the traffic/Bruce overlay, which
+    # occupies the same address only under the existing ownership rules.
+    previous_end = 0
+    for offset in range(0, 48, 8):
+        start = int.from_bytes(expected[offset+1:offset+4], 'big')
+        length = int.from_bytes(expected[offset+5:offset+8], 'big')
+        assert start >= previous_end and length > 0
+        previous_end = start + length
+    assert previous_end == field('MF_STAGE_TON_ADDR') + len(new)
+    assert len((ROOT/'assets/cd/CARPASS.TON').read_bytes()) == field('MF_CAR_TON_BYTES')
+    bruce_tone = len((ROOT/'assets/bruce-sfx/BSFX.TON').read_bytes())
+    bruce_seq = len((ROOT/'assets/bruce-sfx/BSFX.SEQ').read_bytes())
+    peak = previous_end + bruce_tone + bruce_seq
+    assert previous_end + field('MF_CAR_TON_BYTES') <= peak <= 524288
+    assert (peak,524288-peak) == (505948,18340)
+    report = json.loads((ROOT/'assets/music/report.json').read_text())['silent_tail_reclamation']
+    assert report == dict(fx={'1': 76, '5': 28}, reclaimed_bytes=104,
+                          reserved_high_water=peak, globally_unreserved=524288-peak)
+    assert len((ROOT/'assets/mega-arcade/ARCADE.SEQ').read_bytes()) <= 59516
+    changed = subprocess.check_output(
+        ['git', 'diff', '--name-only', B1, '--', 'assets', 'src'], cwd=ROOT
+    ).decode().splitlines()
+    assert set(changed) <= {fx_path, 'assets/cd/STAGE.TON', map_path,
+                           'assets/music/report.json', 'assets/public-runtime-lock.json',
+                           'src/music_data.h'}, changed
 
     for bank, program, reduction in [('FX',5,5396),('FX',0,2620),('FX',1,776),
                                      ('STAGE',4,524),('STAGE',10,520)]:
@@ -104,7 +156,7 @@ def main():
         zero_frames = (len(pcm)-len(pcm.rstrip(b'\0'))) // width
         assert zero_frames*width//4*4 == reduction
         print(f'{bank} program {program}: {zero_frames} exact zero frames, {reduction} aligned candidate bytes')
-    print('PASS 11,248 bytes reclaimed, jump PCM8 at original frame count, protected layers and PCM exact, scores and Level 2 unchanged')
+    print('PASS B1 PCM and playback bounds exact, B2 saved 104 bytes, scores and Level 2 exact')
 
 
 if __name__ == '__main__':

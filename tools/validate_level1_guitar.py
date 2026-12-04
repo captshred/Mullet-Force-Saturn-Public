@@ -114,12 +114,14 @@ def outputs(pcm, mix=False, vehicle_pcm=None):
     if mix:
         from closed_hat_reclamation import reclaim
         from player_jump_pcm8 import convert
+        import silent_tail_reclamation as tails
         compact = reclaim(assets[TON])
         reclaimed = len(assets[TON]) - len(compact)
         assets[TON] = compact
         fx_path = level1_housekeeping.FX_TONE
         jump_compact = convert(assets[fx_path])
         jump_reclaimed = len(assets[fx_path]) - len(jump_compact)
+        jump_compact, fx_savings = tails.reclaim(jump_compact, tails.FX_PROGRAMS)
         assets[fx_path] = jump_compact
 
         new_map = bytearray(assets[MAP])
@@ -143,7 +145,8 @@ def outputs(pcm, mix=False, vehicle_pcm=None):
                 f"#define {name} {value}".encode(), header,
             )
             assert count_updated == 1, name
-        total = reclaimed + jump_reclaimed
+        shared = sum(fx_savings.values())
+        total = reclaimed + jump_reclaimed + shared
         report["sound_ram_high_water"] -= total
         report["sound_ram_unallocated"] += total
         report["level1_housekeeping"]["car_profile_used_bytes"] -= total
@@ -155,6 +158,15 @@ def outputs(pcm, mix=False, vehicle_pcm=None):
         report["player_jump_pcm8"] = dict(
             program=1, frames=jump_reclaimed, sample_rate=44100,
             source_bits=16, packed_bits=8, reclaimed_bytes=jump_reclaimed,
+        )
+        bruce_dir = ROOT / "assets/bruce-sfx"
+        reserved = stage_ton["end"] + sum(
+            (bruce_dir / name).stat().st_size for name in ("BSFX.TON", "BSFX.SEQ")
+        )
+        assert reserved <= 524288
+        report["silent_tail_reclamation"] = dict(
+            fx=fx_savings, reclaimed_bytes=shared,
+            reserved_high_water=reserved, globally_unreserved=524288-reserved,
         )
     lock = old(LOCK)
     entries = json.loads(lock)

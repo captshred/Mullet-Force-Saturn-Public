@@ -225,6 +225,7 @@ CLOSED_HAT_DELTA = {
     "tools/closed_hat_reclamation.py", "tools/player_jump_pcm8.py", "tools/validate_level1_guitar.py",
     "tools/import-level1-music.py", "tools/validate-closed-hat.py",
     "docs/audio-optimization-phase-b1.md",
+    "tools/silent_tail_reclamation.py", "docs/audio-optimization-phase-b2.md",
 }
 
 
