@@ -5,6 +5,8 @@ check:
 	python3 tools/level1-sfx-pcm8-pass1.py --pass2 --reset-wingsuit --diagonal --medium-guitar --mix-pass1
 	python3 tools/validate_level1_diagonal.py --medium-guitar --mix-pass1 --stage-only
 	cmp build/game.raw build/cd/0.bin
+	sha256sum --check --status build/SOURCE-SHA256SUMS.txt
+	grep -aFq "$$(sha256sum build/SOURCE-SHA256SUMS.txt | cut -d' ' -f1)" build/game.raw
 else
 check:
 	python3 tools/level1-sfx-pcm8-pass1.py --pass2 --reset-wingsuit --diagonal --medium-guitar --mix-pass1 --disc

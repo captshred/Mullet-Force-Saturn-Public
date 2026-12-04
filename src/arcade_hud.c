@@ -2,6 +2,10 @@
 #include <string.h>
 
 #include "arcade_hud_tiles.h"
+#if MF_EUGENE_COMBAT
+#include "combat_config.h"
+#include "eugene_combat.h"
+#endif
 
 enum { TILE_BYTES = 64, STOCK_GLYPH = 128, STOCK_SPACE = STOCK_GLYPH + ' ', RAIL_STEPS = 23 };
 
@@ -234,7 +238,7 @@ void mf_hud_prepare(mf_hud_cache *cache, const mf_hud_view *view)
                 if(kind==4) {
                     static const uint8_t name[]={0,1,2,0,3,0};
                     for(unsigned i=0;i<sizeof(name);i++)cache->combat_next[6+p*24+i]=HUD_TILE_COUNT+5+name[i];
-                    combat_bar(cache->combat_next+41,p*24,12,0,view->target_hp[p],5);
+                    combat_bar(cache->combat_next+41,p*24,12,0,view->target_hp[p],MF_EUGENE_HP);
                     continue;
                 }
 #endif

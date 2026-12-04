@@ -336,6 +336,9 @@ if [[ ${MF_NOAH_RUN:-0} == 1 ]]; then
     printf '#define MF_NOAH_RUN 1\n' >> build/build-info.h
     sha256sum assets/noah-run/* assets/mullet-juice/* assets/heavy-knockback/* assets/mega-arcade/* >> build/SOURCE-SHA256SUMS.txt
 fi
+if [[ $eugene_combat == 1 ]]; then
+    sha256sum assets/eugene/EUGENE[01].BIN tools/pack-eugene.py >> build/SOURCE-SHA256SUMS.txt
+fi
 source_hash=$(sha256sum build/SOURCE-SHA256SUMS.txt | cut -d' ' -f1)
 printf '#define MF_BUILD_SOURCE "%s"\n' "$source_hash" >> build/build-info.h
 printf 'Game: MULLET FORCE\nScene: Neon District playable prototype\nCommit: %s\nBranch: %s\nSDK: 556d081146211b6a1cfa6591d70f9487d406758b\n' \
