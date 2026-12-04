@@ -2,7 +2,7 @@
 #define MF_MEGA_ARCADE_H
 
 enum {
-    MF_ARCADE_WIDTH = 1520,
+    MF_ARCADE_WIDTH = 1440,
     MF_ARCADE_ROWS = 30,
     MF_ARCADE_LEFT = 26,
     MF_ARCADE_RIGHT = MF_ARCADE_WIDTH - 26,
@@ -24,10 +24,10 @@ static inline int mf_arcade_rear(int x)
     if (x < 385) return 187;
     if (x < 478) return 151;
     if (x < 586) return 182;
-    if (x < 815) return 202;
-    if (x < 1025) return 210;
-    if (x < 1130) return 203;
-    if (x < 1240) return 190;
+    if (x < 735) return 202;
+    if (x < 945) return 210;
+    if (x < 1050) return 203;
+    if (x < 1160) return 190;
     return 172;
 }
 

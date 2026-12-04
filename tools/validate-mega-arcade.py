@@ -69,17 +69,17 @@ def main():
     stride, rows = manifest['map_dimensions']
     cell_ids = [v for v, in struct.iter_unpack('>H', files['ARMAP.BIN'])]
     assert len(cell_ids) == rows * stride and set(cell_ids) == set(range(len(tiles)))
-    assert (width, height, rows) == (1520, 240, 30)
+    assert (width, height, rows) == (1440, 240, 30)
     assert manifest['source_dimensions'][0] * height == manifest['source_dimensions'][1] * width
-    assert 'MF_ARCADE_WIDTH = 1520' in (ROOT / 'src/mega_arcade.h').read_text()
+    assert 'MF_ARCADE_WIDTH = 1440' in (ROOT / 'src/mega_arcade.h').read_text()
 
     def visible(column):
         cols = {min(width//8-1, max(0, x)) for x in range(column-1,column+42)}
         return {cell_ids[(x//16*rows+y)*16+x%16] for x in cols for y in range(rows)}
 
-    # Keep each approved entrance tile pixel-identical, not just visually close.
+    # Check both approved sections against the previous map with the bay removed.
     import subprocess
-    baseline = "61070daa966fa80470ed91a09b3ec835a27c9c62"
+    baseline = "427e97cda45bcd86d1e46d4781d9a98bb1edfb1c"
     def original(path):
         return subprocess.check_output(["git", "show", f"{baseline}:{path}"], cwd=ROOT)
     old_header = original("src/mega_arcade_data.h").decode()
@@ -89,10 +89,11 @@ def main():
     old_pixels = b''.join(decode_block(old_pack[a:b], old_table) for a,b in zip(old_offsets,old_offsets[1:]))
     old_map = [v for v, in struct.iter_unpack('>H', original("assets/mega-arcade/ARMAP.BIN"))]
     assert files['ARPAL.BIN'] == original("assets/mega-arcade/ARPAL.BIN")
-    for x in range(90):
+    for x in range(width//8):
+        source=x if x<90 else x+10
         for y in range(rows):
             at=(x//16*rows+y)*16+x%16
-            index=old_map[at]
+            index=old_map[(source//16*rows+y)*16+source%16]
             assert tiles[cell_ids[at]] == old_pixels[index*64:(index+1)*64]
 
     windows = [visible(col) for col in range((width-320)//8+1)]
