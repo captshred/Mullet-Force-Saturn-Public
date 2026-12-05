@@ -17,7 +17,7 @@ static void roxie_move(mf_enemy *e,int target_speed,int lane)
     /* An entrance can begin on the right apron beyond the last world tile.
        Only inward travel is permitted there. The regular world clamp resumes
        as soon as Roxie crosses the arcade boundary. */
-    int right=e->x>MF_ARCADE_RIGHT*256?e->x:MF_ARCADE_RIGHT*256;
+    int right=e->x>MF_ARCADE_ENCOUNTER_RIGHT*256?e->x:MF_ARCADE_ENCOUNTER_RIGHT*256;
     int x=clamp(e->x+e->vx,MF_ARCADE_LEFT*256,right);
     if(x!=e->x+e->vx)e->vx=0;
     e->x=x;
@@ -60,7 +60,7 @@ static void roxie_projectiles(mf_game *g)
         --gum->life;
         gum->x+=gum->dir*MF_ROXIE_GUM_SPEED;
         int x=gum->x/256,y=gum->y/256;
-        if(x<MF_ARCADE_LEFT || x>MF_ARCADE_RIGHT || y<mf_arcade_rear(x)) {
+        if(x<MF_ARCADE_LEFT || x>MF_ARCADE_ENCOUNTER_RIGHT || y<mf_arcade_rear(x)) {
             gum->life=0;
             continue;
         }
@@ -113,7 +113,7 @@ static void roxie_step(mf_game *g,int slot)
 #endif
         {
             roxie_move(e,-MF_ROXIE_SKATE,e->y);
-            if(e->x>MF_ARCADE_RIGHT*256 || e->x>(g->camera+298)*256)return;
+            if(e->x>MF_ARCADE_ENCOUNTER_RIGHT*256 || e->x>(g->camera+298)*256)return;
         }
         r->entering=0;
     }

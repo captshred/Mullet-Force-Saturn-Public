@@ -214,6 +214,7 @@ EUGENE_COMBAT_PHASE_B_DELTA = {
 
 ARCADE_EXPANSION_DELTA = {
     "tools/expand-mega-arcade.py", "docs/mega-arcade-bg-expansion-phase2a.md",
+    "tools/extend-mega-arcade.py", "docs/mega-arcade-dance-party-phase3a.md",
     *(f"art/mega-arcade-phase2a/{name}" for name in (
       "Image 1.png", "Image 2.png", "stitched-master.png", "seam-detail.png",
       "saturn-panorama.png", "320px-scroll.gif")),

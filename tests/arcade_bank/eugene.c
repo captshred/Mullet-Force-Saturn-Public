@@ -170,14 +170,14 @@ static void zones(int coop)
     update_camera(&g);
     assert(g.camera==400);
     quota_zone(&g,ARCADE_MAIN,coop?14:8,coop?3:2);
-    assert(arcade_right(&g)==MF_ARCADE_RIGHT && g.camera==400);
+    assert(arcade_right(&g)==MF_ARCADE_ENCOUNTER_RIGHT && g.camera==400);
     update_camera(&g);
     assert(g.camera>400 && g.camera<=400+MF_WORLD_CAMERA_STEP);
     g.players[0].x=680*256;
     if(coop)g.players[1].x=680*256;
     arcade_replenish(&g);
     assert(g.roxie_wave==ARCADE_OPEN && mf_enemy_count(&g)==0);
-    g.camera=MF_ARCADE_CAMERA_MAX;
+    g.camera=MF_ARCADE_ENCOUNTER_CAMERA_MAX;
     for(int p=0;p<=coop;p++)g.players[p].x=(1300+p*20)*256;
     arcade_replenish(&g);
     assert(g.roxie_wave==ARCADE_EXTENDED && g.arcade_kos==0);
@@ -186,10 +186,29 @@ static void zones(int coop)
         g.enemies[0].state=MF_ENEMY_ABSENT;
         g.arcade_spawn_mix=g.arcade_spawn_wait=0;
     }
+    assert(arcade_right(&g)==MF_ARCADE_ENCOUNTER_RIGHT);
     quota_zone(&g,ARCADE_EXTENDED,coop?14:8,coop?3:2);
+    assert(arcade_right(&g)==MF_ARCADE_RIGHT);
     g.players[0].x=693*256;
     arcade_replenish(&g);
     assert(g.roxie_wave==ARCADE_CLEARED && mf_enemy_count(&g)==0);
+
+    for(int p=0;p<=coop;p++) {
+        g.players[p].x=(MF_ARCADE_ENCOUNTER_RIGHT-p*20)*256;
+        g.players[p].y=220*256;
+    }
+    for(int t=0;t<MF_ARCADE_WIDTH;t++) {
+        const unsigned held[2]={MF_RIGHT,MF_RIGHT}, pressed[2]={0};
+        int previous=g.camera;
+        mf_game_step_coop(&g,held,pressed);
+        assert(g.camera>=previous && g.camera-previous<=MF_WORLD_CAMERA_STEP);
+    }
+    for(int t=0;t<80;t++)
+        mf_game_step_coop(&g,(unsigned[2]){MF_UP,MF_UP},(unsigned[2]){0});
+    assert(g.players[0].x==MF_ARCADE_RIGHT*256 && g.camera==MF_ARCADE_CAMERA_MAX);
+    assert(g.players[0].y==mf_arcade_rear(MF_ARCADE_RIGHT)*256);
+    if(coop)assert(g.players[1].x==g.players[0].x && g.players[1].y==g.players[0].y);
+    assert(g.in_arcade && mf_enemy_count(&g)==0);
 
     mf_section_init(&g,MF_SECTION_ARCADE);
     assert(g.victory_state==MF_VICTORY_LOAD_ARCADE);
@@ -248,7 +267,7 @@ static void restroom_pickups(int join_before,int join_after)
     mf_game g;
     boot(&g,0);
     g.roxie_wave=ARCADE_CLEARED;
-    g.camera=MF_ARCADE_CAMERA_MAX;
+    g.camera=MF_ARCADE_ENCOUNTER_CAMERA_MAX;
     if(join_before)recover_player(&g,1,1);
     restroom_can(&g,2);
     assert(g.juice_cans[1].state==(join_before?MF_JUICE_REVEALED:MF_JUICE_CAN_BROKEN));

@@ -165,7 +165,8 @@ enum { ARCADE_MAIN=1, ARCADE_OPEN, ARCADE_EXTENDED, ARCADE_CLEARED,
 
 static int arcade_right(const mf_game *g)
 {
-    return g->roxie_wave==ARCADE_MAIN?ARCADE_GATE:MF_ARCADE_RIGHT;
+    if(g->roxie_wave==ARCADE_MAIN)return ARCADE_GATE;
+    return g->roxie_wave==ARCADE_CLEARED?MF_ARCADE_RIGHT:MF_ARCADE_ENCOUNTER_RIGHT;
 }
 
 static int arcade_quota(const mf_game *g)
@@ -2218,8 +2219,8 @@ static void update_camera(mf_game *g)
 #if MF_MEGA_ARCADE
             if(g->in_arcade)camera_max=MF_ARCADE_CAMERA_MAX;
 #if MF_EUGENE_COMBAT
-            if(g->in_arcade && g->roxie_wave==ARCADE_MAIN)
-                camera_max=ARCADE_GATE-294;
+            if(g->in_arcade && g->roxie_wave!=ARCADE_CLEARED)
+                camera_max=g->roxie_wave==ARCADE_MAIN?ARCADE_GATE-294:MF_ARCADE_ENCOUNTER_CAMERA_MAX;
 #endif
 #endif
 #endif

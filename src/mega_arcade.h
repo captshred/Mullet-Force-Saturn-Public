@@ -2,10 +2,12 @@
 #define MF_MEGA_ARCADE_H
 
 enum {
-    MF_ARCADE_WIDTH = 1440,
+    MF_ARCADE_WIDTH = 2032,
+    MF_ARCADE_ENCOUNTER_CAMERA_MAX = 1120,
+    MF_ARCADE_ENCOUNTER_RIGHT = 1414,
     MF_ARCADE_ROWS = 30,
     MF_ARCADE_LEFT = 26,
-    MF_ARCADE_RIGHT = MF_ARCADE_WIDTH - 26,
+    MF_ARCADE_RIGHT = 1936,
     MF_ARCADE_CAMERA_MAX = MF_ARCADE_WIDTH - 320,
     MF_ARCADE_FRONT = 229,
     MF_ARCADE_ENTRY_X = 92,
@@ -28,6 +30,7 @@ static inline int mf_arcade_rear(int x)
     if (x < 945) return 210;
     if (x < 1050) return 203;
     if (x < 1160) return 190;
+    if (x >= 1664) return 184; /* Stage and palm bases */
     return 172;
 }
 

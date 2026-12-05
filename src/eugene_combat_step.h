@@ -64,7 +64,7 @@ static __attribute__((optimize("Os"),noinline)) void eugene_projectiles(mf_game 
         else shot->x+=shot->facing*MF_EUGENE_SHOT_SPEED;
         --shot->life;
         int x=shot->x/256,y=shot->y/256;
-        if(x<MF_ARCADE_LEFT || x>MF_ARCADE_RIGHT || y<mf_arcade_rear(x)) {
+        if(x<MF_ARCADE_LEFT || x>MF_ARCADE_ENCOUNTER_RIGHT || y<mf_arcade_rear(x)) {
             shot->life=0;
             continue;
         }
@@ -109,7 +109,7 @@ static __attribute__((optimize("Os"),noinline)) void eugene_step(mf_game *g,int 
 #endif
         {
             roxie_move(e,-MF_EUGENE_WALK,e->y);
-            if(e->x>MF_ARCADE_RIGHT*256 || e->x>(g->camera+296)*256)return;
+            if(e->x>MF_ARCADE_ENCOUNTER_RIGHT*256 || e->x>(g->camera+296)*256)return;
         }
         actor->entering=0;
         e->grace=slot*9;
@@ -149,8 +149,8 @@ static __attribute__((optimize("Os"),noinline)) void eugene_step(mf_game *g,int 
     const mf_player *p=&g->players[e->target];
     int dx=p->x-e->x, range=abs_i(dx)/256, dir=dx?sign(dx):e->facing;
     int x=e->x/256, lane=abs_i(p->y-e->y)/256;
-    int left=clamp(g->camera+13,MF_ARCADE_LEFT,MF_ARCADE_RIGHT);
-    int right=clamp(g->camera+307,MF_ARCADE_LEFT,MF_ARCADE_RIGHT);
+    int left=clamp(g->camera+13,MF_ARCADE_LEFT,MF_ARCADE_ENCOUNTER_RIGHT);
+    int right=clamp(g->camera+307,MF_ARCADE_LEFT,MF_ARCADE_ENCOUNTER_RIGHT);
     int room=dir>0?x-left:right-x;
     if(e->grace)--e->grace;
     int close=range<=MF_EUGENE_SNEEZE_RANGE && lane<=10;
@@ -218,7 +218,7 @@ static __attribute__((optimize("Os"),noinline)) void arcade_replenish(mf_game *g
         left=candidate>=2;
         x=g->camera+(left?-38:358)+(left?-1:1)*(candidate&1)*60;
         int low=zone==ARCADE_MAIN?MF_ARCADE_LEFT:ARCADE_SEAM;
-        int high=zone==ARCADE_MAIN?ARCADE_SEAM-1:MF_ARCADE_RIGHT;
+        int high=zone==ARCADE_MAIN?ARCADE_SEAM-1:MF_ARCADE_ENCOUNTER_RIGHT;
         if(x<low || x>high){x=0;continue;}
         int blocked=0;
         for(int i=0;i<MF_ENEMIES;i++) {

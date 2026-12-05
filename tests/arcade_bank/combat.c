@@ -113,7 +113,7 @@ static void kick(mf_game *g,int move)
 int main(void)
 {
     entrance(0,0);
-    entrance(1,MF_ARCADE_CAMERA_MAX);
+    entrance(1,MF_ARCADE_ENCOUNTER_CAMERA_MAX);
     attack_mix();
     mf_game g;
     boot(&g,0);

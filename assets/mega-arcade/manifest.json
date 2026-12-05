@@ -1,21 +1,21 @@
 {
   "source_dimensions": [
-    4320,
+    6096,
     720
   ],
   "dimensions": [
-    1440,
+    2032,
     240
   ],
   "map_dimensions": [
-    192,
+    256,
     30
   ],
   "palette_colors": 255,
-  "tiles": 5400,
-  "blocks": 675,
-  "packed_data_bytes": 290817,
-  "low_work_ram": 345600,
+  "tiles": 7620,
+  "blocks": 953,
+  "packed_data_bytes": 399620,
+  "low_work_ram": 487936,
   "music": {
     "original_measure": 114,
     "adjusted_measure": 113,
@@ -29,16 +29,16 @@
   },
   "files": {
     "ARPACK.BIN": {
-      "bytes": 290820,
-      "sha256": "0b2bc71744feaac8cb47b500ca32cfbd36867dc3d0b99a7fe6261af77e114ea3"
+      "bytes": 399620,
+      "sha256": "14d39de245012d65bd556fa2215cb9095233e0eff66e7cd1d8a2a34f4655d72f"
     },
     "AROFF.BIN": {
-      "bytes": 2704,
-      "sha256": "a2967f6ae6fc2045799b728745dac7c2ae90d1159bf1e84a8eff1d4ea598d2d2"
+      "bytes": 3816,
+      "sha256": "43b8cf64604d0d48ad5dde61e36ce1eebb40f895930613efccca36be75ce57bf"
     },
     "ARMAP.BIN": {
-      "bytes": 11520,
-      "sha256": "5c310aab98e2e29a549c4cfd5bff789b5b755e7de86ad18eed88fa6d7a4a4342"
+      "bytes": 15360,
+      "sha256": "87435609dcedba88a8b9ed7a61e67e5e39fa586604aaa4bb46b4c1a07905fffe"
     },
     "ARPAL.BIN": {
       "bytes": 512,
