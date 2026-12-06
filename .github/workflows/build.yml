@@ -106,8 +106,8 @@ jobs:
             python3 tools/test-arcade-enemy-bank.py
             if [[ "$BUILD_PROFILE" == roxie-combat-phase-c || "$BUILD_PROFILE" == eugene-combat-phase-b ]]; then python3 tools/test-roxie-combat.py; fi
             if [[ "$BUILD_PROFILE" == eugene-combat-phase-b ]]; then
-              python3 tools/test-arcade-enemy-bank.py --eugene
-              python3 tools/test-eugene-combat.py
+              python3 tools/test-arcade-enemy-bank.py --hybrid
+              python3 tools/test-eugene-combat.py --hybrid
             fi
           fi
           if [[ "$BUILD_PROFILE" == dev-toolkit-phase1a || "$BUILD_PROFILE" == fix/level1-bruce-arena-* || "$BUILD_PROFILE" == art/noah-buck-chuck-run-integration ]]; then

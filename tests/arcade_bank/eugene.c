@@ -190,6 +190,20 @@ static void zones(int coop)
     g.players[0].x=693*256;
     arcade_replenish(&g);
     assert(g.roxie_wave==ARCADE_CLEARED && mf_enemy_count(&g)==0);
+#if MF_ARCADE_HYBRID
+    assert(arcade_right(&g)==MF_HYBRID_END-26);
+    assert(mf_hybrid_stress(&g)==coop);
+    if (coop) assert(live_enemies(&g)==3 && g.arcade_kos==14);
+    g.camera=MF_HYBRID_START-150;
+    for (int p=0;p<=coop;p++) {
+        g.players[p].x=(MF_HYBRID_START-1)*256;
+        g.players[p].y=200*256;
+        move_player_world(&g,p,2*256);
+        assert(g.players[p].x==(MF_HYBRID_START+1)*256);
+        move_player_world(&g,p,-2*256);
+        assert(g.players[p].x==(MF_HYBRID_START-1)*256);
+    }
+#endif
 
     mf_section_init(&g,MF_SECTION_ARCADE);
     assert(g.victory_state==MF_VICTORY_LOAD_ARCADE);

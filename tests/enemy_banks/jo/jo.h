@@ -22,5 +22,15 @@ typedef struct {int dir;} SPR_ATTR;
 #define jo_int2fixed(value) ((value)*65536)
 void slDispSprite4P(FIXED *,FIXED,SPR_ATTR *);
 void jo_clear_screen(void);
+#if MF_ARCADE_HYBRID
+typedef short Sint16;
+typedef struct {
+    unsigned short CTRL, LINK, PMOD, COLR, SRCA, SIZE;
+    Sint16 XA, YA, XB, YB, XC, YC, XD, YD;
+    unsigned short GRDA, DMMY;
+} SPRITE;
+enum { FUNC_Texture=2, FUNC_UserClip=8, Window_In=0x400, ECdis=0x80, SPdis=0x40 };
+bool slSetSprite(SPRITE *, FIXED);
+#endif
 #endif
 #endif

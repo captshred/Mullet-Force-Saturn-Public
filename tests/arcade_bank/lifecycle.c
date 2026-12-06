@@ -5,6 +5,9 @@
 #include "build-info.h"
 #include "enemy_sprite_bank.h"
 #include "roxie.h"
+#if MF_ARCADE_HYBRID
+#include "arcade_hybrid.h"
+#endif
 
 jo_texture_definition __jo_sprite_def[255];
 jo_picture_definition __jo_sprite_pic[255];
@@ -66,6 +69,50 @@ char *jo_fs_read_file_in_dir(const char *name,const char *dir,int *size)
 }
 void jo_free(void *data){free(data);}
 void slDMAWait(void){}
+#if MF_ARCADE_HYBRID
+static SPRITE commands[18];
+static FIXED depths[18];
+static unsigned command_count;
+void *jo_malloc(unsigned bytes){return malloc(bytes);}
+int jo_sprite_add(const jo_img *im)
+{
+    if (fail_upload && ++uploads==fail_upload) return -1;
+    assert(im->width==32 && im->height==32);
+    for (int i=0;i<1024;i++) assert(im->data[i]&0x8000);
+    assert(im->data[0]!=im->data[33] && im->data[0]==im->data[4]);
+    return push(im->width,im->height,COL_32K);
+}
+bool slSetSprite(SPRITE *command,FIXED depth)
+{
+    assert(command_count<18);
+    commands[command_count]=*command;
+    depths[command_count++]=depth;
+    return true;
+}
+
+static void check_hybrid(unsigned quads,int camera)
+{
+    command_count=0;
+    mf_hybrid_draw(camera);
+    assert(command_count==(quads ? quads+2 : 0));
+    if (!quads) return;
+    int left=MF_HYBRID_START-camera+1;
+    if (left<0) left=0;
+    assert(commands[0].CTRL==FUNC_UserClip && commands[0].XA==left && commands[0].XC==319);
+    assert(commands[quads+1].CTRL==FUNC_UserClip && commands[quads+1].XA==0);
+    assert(depths[0]>depths[1] && depths[quads]>depths[quads+1] && depths[quads+1]>400*65536);
+    for (unsigned i=0;i<quads;i++) {
+        const SPRITE *quad=&commands[i+1];
+        unsigned strips=quads/2, rows=32/strips;
+        assert(quad->CTRL==FUNC_Texture && quad->PMOD==(Window_In|ECdis|SPdis|40));
+        assert(quad->SIZE==(0x400|rows));
+        assert(quad->SRCA==__jo_sprite_def[218+i/strips].adr+(i%strips)*rows*8);
+        assert(quad->XA+160<=left && quad->XD+160<=left);
+        assert(quad->XB+160>=319 && quad->XC+160>=319);
+        if (i%strips) assert(commands[i].YC+1==quad->YA);
+    }
+}
+#endif
 int jo_sprite_add_8bits_image(const jo_img_8bits *im)
 {
     if(fail_upload && ++uploads==fail_upload)return -1;
@@ -235,8 +282,26 @@ int main(void)
         assert(last+1==172 && end-0x10000==456640);
         swap(&mf_arcade_bank_spec);
 #if MF_EUGENE_COMBAT
+#if MF_ARCADE_HYBRID
+        assert(last+1==220 && end-0x10000==423904);
+        assert(MF_SHARED_BYTES+mf_enemy_bank_bytes()==423904);
+        check_hybrid(0,1121);
+        if (!i) for (int camera=1122;camera<=1840;camera++) check_hybrid(8,camera);
+        check_hybrid(8,1296);
+        int left=commands[1].XA;
+        command_count=0;
+        mf_hybrid_draw(1297);
+        assert(commands[0].XA==144 && commands[1].XA!=left);
+        assert(mf_hybrid_cycle()==16);
+        if (!i) for (int camera=1122;camera<=1840;camera++) check_hybrid(16,camera);
+        check_hybrid(16,1296);
+        assert(mf_hybrid_cycle()==0);
+        check_hybrid(0,1296);
+        assert(mf_hybrid_cycle()==8);
+#else
         assert(last+1==218 && end-0x10000==419808);
         assert(MF_SHARED_BYTES+mf_enemy_bank_bytes()==419808);
+#endif
         check_arcade_props(1);
         int previous_draws=draws;
         draw_fixture();
@@ -252,11 +317,18 @@ int main(void)
         assert(draws>0 && colors[1][1]!=colors[0][1]);
 #endif
         swap(&street);
+#if MF_ARCADE_HYBRID
+        check_hybrid(0,1296);
+#endif
         assert(last+1==189 && end-0x10000==433536);
     }
     assert(!memcmp(preserved,__jo_sprite_def,sizeof(preserved)) && colors[2][0]==0x4444);
 #if MF_EUGENE_COMBAT
+#if MF_ARCADE_HYBRID
+    fail_upload=75; /* Fail on the second hybrid texture after the first is installed. */
+#else
     fail_upload=44; /* Fail in Eugene after Roxie and slot-3 palette install. */
+#endif
 #else
     fail_upload=3;
 #endif
@@ -267,7 +339,12 @@ int main(void)
     assert(last+1==MF_SHARED_DEFS && end-0x10000==MF_SHARED_BYTES);
 #if MF_EUGENE_COMBAT
     assert(colors[0][0]==0x1111 && colors[1][0]==0x2222 && colors[2][0]==0x4444);
+#if MF_ARCADE_HYBRID
+    check_hybrid(0,1296);
+    puts("PASS 48 swaps, 423904 mixed arcade bytes / 220 definitions, 0/8/16 quads, clipping, stride, invalidation and rollback");
+#else
     puts("PASS 48 swaps, 419808 mixed arcade bytes / 218 definitions, can damage IDs, explosion and juice draws, palette and rollback");
+#endif
 #else
     puts("PASS 48 swaps, 337600 arcade bytes / 182 definitions, fence and failure rollback");
 #endif

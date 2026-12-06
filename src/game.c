@@ -1,5 +1,8 @@
 #include "performance_audit.h"
 #include "game.h"
+#if MF_ARCADE_HYBRID
+#include "arcade_hybrid.h"
+#endif
 #include "bruce.h"
 #include "dev_sections.h"
 #if MF_LEVEL1_PROGRESSION
@@ -165,6 +168,9 @@ enum { ARCADE_MAIN=1, ARCADE_OPEN, ARCADE_EXTENDED, ARCADE_CLEARED,
 
 static int arcade_right(const mf_game *g)
 {
+#if MF_ARCADE_HYBRID
+    if (g->roxie_wave == ARCADE_CLEARED) return MF_HYBRID_END - 26;
+#endif
     return g->roxie_wave==ARCADE_MAIN?ARCADE_GATE:MF_ARCADE_RIGHT;
 }
 
@@ -1139,6 +1145,32 @@ static void vehicle_step(mf_game *g)
 #include "roxie_combat_step.h"
 #if MF_EUGENE_COMBAT
 #include "eugene_combat_step.h"
+#if MF_ARCADE_HYBRID && MF_DEV_MODE
+int mf_hybrid_stress(mf_game *g)
+{
+    if (!g->in_arcade || g->roxie_wave != ARCADE_CLEARED ||
+        !living(&g->players[0]) || !living(&g->players[1])) return 0;
+
+    /* Keep AI/projectile bounds identical to the approved encounter. Fight
+       inside the restroom, with the new surfaces visible past the seam. */
+    g->camera=MF_HYBRID_START-200;
+    for (int i=0;i<MF_PLAYERS;i++) {
+        g->players[i].x=(MF_HYBRID_START-68+35*i)*256;
+        g->players[i].y=216*256;
+    }
+    for (int i=0;i<MF_ROXIE_GUM_SLOTS;i++) g->roxie_gum[i]=(mf_roxie_gum){0};
+    for (int i=0;i<MF_EUGENE_SHOTS;i++) g->eugene_shots[i]=(mf_eugene_shot){0};
+    for (int i=0;i<MF_ENEMIES;i++) {
+        if (i==1) eugene_spawn(g,i,192,0);
+        else roxie_spawn(g,i,184+4*i,0);
+        g->enemies[i].x=(MF_HYBRID_START-132+37*i)*256;
+        g->enemies[i].facing=1;
+        g->burn_owner[i]=0;
+        g->roxie[i].entering=g->eugene[i].entering=0;
+    }
+    return 1;
+}
+#endif
 #endif
 
 static int arcade_enemy_hp(const mf_game *g,int slot)
@@ -2220,6 +2252,10 @@ static void update_camera(mf_game *g)
 #if MF_EUGENE_COMBAT
             if(g->in_arcade && g->roxie_wave==ARCADE_MAIN)
                 camera_max=ARCADE_GATE-294;
+#if MF_ARCADE_HYBRID
+            if (g->in_arcade && g->roxie_wave == ARCADE_CLEARED)
+                camera_max=MF_HYBRID_END-320;
+#endif
 #endif
 #endif
 #endif

@@ -212,6 +212,9 @@ int mf_enemy_count(const mf_game *g);
 int mf_enemy_limit(const mf_game *g);
 #if MF_MEGA_ARCADE
 void mf_game_enter_arcade(mf_game *game);
+#if MF_ARCADE_HYBRID && MF_DEV_MODE
+int mf_hybrid_stress(mf_game *game);
+#endif
 #endif
 void mf_game_init(mf_game *g);
 void mf_game_step(mf_game *g,unsigned held,unsigned pressed);

@@ -2,6 +2,9 @@
 #include "wingsuit_audio.h"
 #include <jo/jo.h>
 #include "game.h"
+#if MF_ARCADE_HYBRID
+#include "arcade_hybrid.h"
+#endif
 #include "music.h"
 #include "art_data.h"
 #include "build-info.h"
@@ -169,7 +172,13 @@ static void dev_draw_menu(void)
 #endif
     for (row = 11; row <= 20; ++row) jo_clear_screen_line(row);
     dev_menu_visible = dev_paused();
-    if (!dev_menu_visible) return;
+    if (!dev_menu_visible) {
+#if MF_ARCADE_HYBRID
+        jo_clear_screen_line(21);
+        jo_clear_screen_line(22);
+#endif
+        return;
+    }
     if (dev_target >= 0) {
         jo_print(5, 11, "LOADING SECTION");
         return;
@@ -177,6 +186,9 @@ static void dev_draw_menu(void)
     if (dev_camera >= 0) {
         jo_printf(1, 1, "FREE CAMERA  X %04d", dev_camera);
         jo_print(1, 29, "LEFT/RIGHT  A FAST  B/START EXIT");
+#if MF_ARCADE_HYBRID
+        if (game.in_arcade) jo_print(1, 21, "C HYBRID MODE");
+#endif
         return;
     }
     jo_print(5, 11, dev_selecting ? "SECTION SELECT" : "DEVELOPER MENU");
@@ -187,6 +199,9 @@ static void dev_draw_menu(void)
                   row == DEV_GOD && game.god_mode ? "GOD MODE: ON" : dev_options[row]);
 #if MF_MEGA_ARCADE
     jo_print(5, 10, "UP/DOWN  A SELECT  B BACK");
+#if MF_ARCADE_HYBRID
+    if (game.in_arcade) jo_print(1, 21, "C QUADS  RIGHT+C CO-OP STRESS");
+#endif
 #else
     jo_print(5, 20, "UP/DOWN  A SELECT  B BACK");
 #endif
@@ -199,8 +214,19 @@ static void dev_discard_menu_buttons(const unsigned held[2])
         dev_release[player] |= held[player] & (MF_UP | MF_DOWN | MF_A | MF_B | MF_START | MF_X);
 }
 
-static void dev_pause_input(unsigned buttons)
+static void dev_pause_input(unsigned buttons, unsigned held)
 {
+#if MF_ARCADE_HYBRID
+    if (game.in_arcade && (buttons & MF_C)) {
+        if (held & MF_RIGHT) {
+            if (mf_hybrid_stress(&game)) game.paused=0;
+            else jo_print(1, 22, "CLEAR ARCADE WITH BOTH HEROES");
+        } else jo_printf(1, 22, "HYBRID QUADS %02d", (int)mf_hybrid_cycle());
+        return;
+    }
+#else
+    (void)held;
+#endif
     int count = dev_selecting ? MF_SECTION_COUNT : DEV_MENU_COUNT;
     if ((buttons & MF_START) || (!dev_selecting && (buttons & MF_B))) {
         game.paused = 0;
@@ -251,6 +277,12 @@ static void dev_camera_input(unsigned held, unsigned pressed)
     int maximum=MF_WORLD_CAMERA_MAX;
 #if MF_MEGA_ARCADE
     if(game.in_arcade)maximum=MF_ARCADE_CAMERA_MAX;
+#if MF_ARCADE_HYBRID
+    if (game.in_arcade) {
+        maximum=MF_HYBRID_END-320;
+        if (pressed & MF_C) jo_printf(1, 22, "HYBRID QUADS %02d", (int)mf_hybrid_cycle());
+    }
+#endif
 #endif
     if (dev_camera > maximum) dev_camera = maximum;
 }
@@ -851,6 +883,10 @@ static void draw_game(void)
     if (dev_camera >= 0) camera = dev_camera;
 #endif
     mf_street_draw(street,street_palette.id,camera);
+#if MF_ARCADE_HYBRID
+    if (game.in_arcade && mf_enemy_bank_current() == &mf_arcade_bank_spec)
+        mf_hybrid_draw(camera);
+#endif
 #if MF_MEGA_ARCADE
     if(!game.in_arcade) {
 #endif
@@ -1482,7 +1518,7 @@ static void update(void)
 #endif
 #if MF_DEV_MODE
         if (menu_was_open) {
-            if (dev_paused()) dev_pause_input(pressed[0]);
+            if (dev_paused()) dev_pause_input(pressed[0], held[0]);
             dev_discard_menu_buttons(held);
             if (!dev_paused()) {
                 dev_cursor = DEV_RESUME;

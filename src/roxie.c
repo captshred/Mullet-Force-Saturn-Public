@@ -3,6 +3,14 @@
 #include "enemy_sprite_bank.h"
 #include "roxie.h"
 #include "roxie_data.h"
+#if MF_ARCADE_HYBRID
+#include "arcade_hybrid.h"
+#define HYBRID_DEFS MF_HYBRID_TEXTURE_DEFS
+#define HYBRID_BYTES MF_HYBRID_TEXTURE_BYTES
+#else
+#define HYBRID_DEFS 0
+#define HYBRID_BYTES 0
+#endif
 #if MF_EUGENE_COMBAT
 #include "eugene_data.h"
 static int eugene_ids[MF_EUGENE_DEFS];
@@ -23,6 +31,9 @@ void mf_roxie_palette(jo_palette *base,jo_palette *flash)
 static void invalidate(void)
 {
     resident=0;
+#if MF_ARCADE_HYBRID
+    mf_hybrid_invalidate();
+#endif
     for(int i=0;i<MF_ROXIE_DEFS;i++)ids[i]=-1;
 #if MF_EUGENE_COMBAT
     for(int i=0;i<MF_EUGENE_DEFS;i++)eugene_ids[i]=-1;
@@ -84,6 +95,10 @@ static int install(jo_palette *shared)
         flash_palette->data[i]=0x8000u|(r>31?31:r)|((g>31?31:g)<<5)|(b<<10);
     }
 #endif
+#if MF_ARCADE_HYBRID
+    if (!mf_hybrid_load(MF_SHARED_DEFS + MF_ROXIE_DEFS + MF_EUGENE_DEFS + CAN_DEFS + 1))
+        return 0;
+#endif
     resident=1;
     return 1;
 }
@@ -109,13 +124,18 @@ static int validate(int first)
         end+=(w*h+31u)&~31u;
     }
     if(end!=0x10000u+MF_SHARED_BYTES+MF_ROXIE_BYTES+MF_EUGENE_BYTES)return 0;
+#if MF_ARCADE_HYBRID
+    if (!mf_hybrid_validate(first + MF_ROXIE_DEFS + MF_EUGENE_DEFS + CAN_DEFS + 1,
+                            end + CAN_BYTES + MF_MULLET_JUICE_BYTES))
+        return 0;
+#endif
 #endif
     return 1;
 }
 
 const mf_enemy_bank_spec mf_arcade_bank_spec={
 #if MF_EUGENE_COMBAT
-    MF_ENEMY_BANK_ARCADE,MF_ROXIE_DEFS+MF_EUGENE_DEFS+CAN_DEFS+1,MF_ROXIE_BYTES+MF_EUGENE_BYTES+CAN_BYTES+MF_MULLET_JUICE_BYTES,
+    MF_ENEMY_BANK_ARCADE,MF_ROXIE_DEFS+MF_EUGENE_DEFS+CAN_DEFS+1+HYBRID_DEFS,MF_ROXIE_BYTES+MF_EUGENE_BYTES+CAN_BYTES+MF_MULLET_JUICE_BYTES+HYBRID_BYTES,
 #else
     MF_ENEMY_BANK_ARCADE,MF_ROXIE_DEFS,MF_ROXIE_BYTES,
 #endif
@@ -123,7 +143,7 @@ const mf_enemy_bank_spec mf_arcade_bank_spec={
 };
 
 _Static_assert(MF_ROXIE_BYTES<=71680u,"Roxie texture budget exceeded");
-_Static_assert(MF_SHARED_BYTES+MF_ROXIE_BYTES+71680u+16384u<=458488u,"Arcade reserves exceeded");
+_Static_assert(MF_SHARED_BYTES+MF_ROXIE_BYTES+71680u+16384u+HYBRID_BYTES<=458488u,"Arcade reserves exceeded");
 
 static void draw_pose(unsigned frame,int x,int y,int height,int direction,int flash)
 {
@@ -150,7 +170,7 @@ static void draw_pose(unsigned frame,int x,int y,int height,int direction,int fl
 #if MF_EUGENE_COMBAT
 _Static_assert(CAN_BYTES+MF_MULLET_JUICE_BYTES<=16384u,"Arcade prop reserve exceeded");
 _Static_assert(MF_EUGENE_BYTES<=71680u,"Eugene texture reserve exceeded");
-_Static_assert(MF_SHARED_DEFS+MF_ROXIE_DEFS+MF_EUGENE_DEFS+CAN_DEFS+1<=JO_MAX_SPRITE,
+_Static_assert(MF_SHARED_DEFS+MF_ROXIE_DEFS+MF_EUGENE_DEFS+CAN_DEFS+1+HYBRID_DEFS<=JO_MAX_SPRITE,
                "Mixed arcade sprite definition capacity exceeded");
 
 static void draw_eugene_pose(unsigned frame,int x,int y,int height,int facing)

@@ -11,6 +11,10 @@ static int live_ready,live_error;
 #include "intersection_data.h"
 #if MF_MEGA_ARCADE
 #include "mega_arcade.h"
+#if MF_ARCADE_HYBRID
+#include "arcade_hybrid.h"
+enum { HYBRID_BACKDROP_TILES = 3 };
+#endif
 #define MF_ARCADE_BACKGROUND_DECODER
 #include "mega_arcade_data.h"
 #endif
@@ -120,6 +124,9 @@ done:
 static int world_pack_load(void) {
     unsigned raw_bytes=background->blocks*512u;
     unsigned heap_bytes=background->map_bytes+background->offset_bytes+8u+background->tiles*2u;
+#if MF_ARCADE_HYBRID
+    if (background == &arcade) heap_bytes += HYBRID_BACKDROP_TILES * 2u;
+#endif
     unsigned char *packed=(unsigned char *)((unsigned long)MF_WORLD_PACK_LIMIT-raw_bytes);
     if(raw_bytes>MF_WORLD_RAW_BYTES || background->packed_bytes>raw_bytes ||
        heap_bytes>MF_WORLD_BACKGROUND_HEAP || !world_pack_read(packed))return 0;
@@ -220,7 +227,17 @@ static unsigned world_pattern(int column,int y)
 static unsigned world_render_pattern(int column,int y)
 {
 #if MF_MEGA_ARCADE
-    if(world_arcade)return world_pattern(column,y);
+    if(world_arcade) {
+#if MF_ARCADE_HYBRID
+        _Static_assert((int)MF_HYBRID_START == (int)MF_ARCADE_WIDTH && MF_HYBRID_START % 8 == 0,
+                       "Hybrid backdrop must begin after the last approved tile");
+        _Static_assert(MF_ARCADE_TILES + HYBRID_BACKDROP_TILES <= MF_INTERSECTION_TILES,
+                       "Hybrid backdrop exceeds the source-slot arena");
+        if (column >= MF_HYBRID_START / 8)
+            return MF_ARCADE_TILES + (y < 10 || y >= 20 ? 0 : (y == 10 || y == 19 ? 2 : 1));
+#endif
+        return world_pattern(column,y);
+    }
 #endif
     if(column<160 && y<7)return MF_INTERSECTION_BLANK;
     return world_pattern(column,y);
@@ -229,7 +246,11 @@ static unsigned world_render_pattern(int column,int y)
 static void world_cache_reset(void)
 {
     unsigned i;
-    for(i=0;i<background->tiles;i++){world_slot[i]=-1;world_refs[i]=0;}
+    unsigned count=background->tiles;
+#if MF_ARCADE_HYBRID
+    if (background == &arcade) count += HYBRID_BACKDROP_TILES;
+#endif
+    for(i=0;i<count;i++){world_slot[i]=-1;world_refs[i]=0;}
     for(i=0;i<MF_INTERSECTION_CACHE_TILES;i++){world_source[i]=i;world_slot[i]=(short)i;}
     world_ring=world_previous=world_ahead=(world_rect){0,0,0,0};
     world_victim=world_ahead_cursor=0;
@@ -239,10 +260,20 @@ static void world_cache_reset(void)
 static void world_upload(unsigned slot,unsigned source)
 {
     volatile unsigned short *cells=(volatile unsigned short *)VDP2_VRAM_A0+slot*32;
-    const unsigned char *pixels=world_packed+source*64;
+    const unsigned char *pixels;
     unsigned i;
     MF_PERF_BEGIN(tile_start);
-    for(i=0;i<32;i++)cells[i]=(unsigned short)((pixels[2*i]<<8)|pixels[2*i+1]);
+#if MF_ARCADE_HYBRID
+    if (background == &arcade && source >= MF_ARCADE_TILES) {
+        /* Existing ARPAL indices for the dark backing, wall and neon trim. */
+        static const unsigned short fill[] = {0x9797, 0x8a8a, 0x4a4a};
+        for (i=0;i<32;i++) cells[i]=fill[source-MF_ARCADE_TILES];
+    } else
+#endif
+    {
+        pixels=world_packed+source*64;
+        for(i=0;i<32;i++)cells[i]=(unsigned short)((pixels[2*i]<<8)|pixels[2*i+1]);
+    }
     MF_PERF_END(MF_PERF_TILE_UPLOAD,tile_start);
     mf_perf_stream(64,0,0);
 }
@@ -317,6 +348,9 @@ static void world_prefetch(int camera)
     int follow=camera+8*world_scroll_dir;
     if(follow<0)follow=0;
     int camera_max=background->width-320;
+#if MF_ARCADE_HYBRID
+    if (world_arcade) camera_max=MF_HYBRID_END-320;
+#endif
     if(follow>camera_max)follow=camera_max;
     next=world_window(follow);
     if(!world_same_window(next,world_ahead)) {
