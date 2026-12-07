@@ -6,6 +6,7 @@
 #include "music_data.h"
 #if MF_ARCADE_DEATH_VOCALS
 #include "arcade_death_transport.h"
+#include "bruce_victory_audio_data.h"
 #endif
 #if MF_MEGA_ARCADE
 #include "mega_arcade_data.h"
@@ -29,6 +30,21 @@ enum {
 #include "bruce_victory_config.h"
 #endif
 static int music_state;
+#if MF_ARCADE_DEATH_VOCALS
+enum { WIN_IDLE, WIN_STOP_BOSS, WIN_WAIT_VOCAL, WIN_QUIET, WIN_PLAY, WIN_DONE };
+enum { WIN_QUIET_VBLANKS=30 };
+static unsigned win_at;
+static char *win_score;
+static unsigned char win_state, win_loaded, win_paused, win_seen, bruce_final_done;
+static unsigned char chug_pending;
+static struct { unsigned end; unsigned char phase; } chug[2];
+int mf_music_victory_done(void) { return win_state==WIN_DONE; }
+void mf_music_juice_pickups(unsigned count)
+{
+    if(ready && count && chug_pending<2)
+        chug_pending=count>2u-chug_pending ? 2 : chug_pending+count;
+}
+#endif
 static unsigned int pause_mask;
 static unsigned char sfx_wait[3];
 static int torch_playing;
@@ -150,7 +166,10 @@ static unsigned bruce_overlap_at;
 /* Song IDs start at zero independently of the SCSP addresses. */
 enum { BRUCE_JUMP_SONG, BRUCE_CHARGE_SONG, BRUCE_HURT_SONG, BRUCE_LAUGH_SONG, BRUCE_DEATH_CUE };
 #if MF_ARCADE_DEATH_VOCALS
-enum { DEATH_VOCAL_ADDR = BRUCE_SFX_SEQ_ADDR + MF_BRUCE_SEQ_BYTES };
+enum { DEATH_VOCAL_ADDR = BRUCE_SFX_SEQ_ADDR + MF_BRUCE_SEQ_BYTES,
+       CHUG_ADDR = DEATH_VOCAL_ADDR + MF_DEATH_VOCAL_BYTES, CHUG_BANK = 4 };
+_Static_assert(CHUG_ADDR+MF_CHUG_BYTES<=0x80000 && MF_YOUWIN_BYTES<=MF_STAGE_SEQ_BYTES,
+               "Victory or chug exceeds its SCSP region");
 _Static_assert(!(DEATH_VOCAL_ADDR & 3) && DEATH_VOCAL_ADDR + MF_DEATH_VOCAL_BYTES <= 0x80000,
                "Arcade death vocals exceed SCSP RAM");
 #endif
@@ -180,6 +199,11 @@ static int bruce_sample_done(int port,int song,unsigned now,int *seen,unsigned *
     }
     /* The score has a guard after the PCM. Check both real driver status
        and the sample-derived floor, including an asynchronous start. */
+#if MF_ARCADE_DEATH_VOCALS
+    if(song==BRUCE_DEATH_CUE)
+        return mode==SND_MD_STOP &&
+            now-*started>=bruce_sfx_ticks[BRUCE_HURT_SONG]+(*seen?0u:6u);
+#endif
     return mode==SND_MD_STOP &&
         now-*started >= (unsigned)(*seen ? bruce_sfx_ticks[song]+(song==BRUCE_LAUGH_SONG?0:3) : 120);
 }
@@ -188,8 +212,15 @@ static int bruce_voice_reap(unsigned now)
 {
     if(bruce_voice<0)return 1;
     if(!bruce_sample_done(BRUCE_SFX_PORT,
+#if MF_ARCADE_DEATH_VOCALS
+        bruce_voice,
+#else
         bruce_voice==BRUCE_DEATH_CUE?BRUCE_HURT_SONG:bruce_voice,
+#endif
         now,&bruce_seen,&bruce_voice_at))return 0;
+#if MF_ARCADE_DEATH_VOCALS
+    if(bruce_voice==BRUCE_DEATH_CUE)bruce_final_done=1;
+#endif
     bruce_voice=-1;
     return 1;
 }
@@ -214,7 +245,14 @@ static void bruce_overlap_update(unsigned now)
         bruce_overlap_at=now;
         bruce_overlap=BRUCE_OVERLAP_PLAY;
     }else if(bruce_overlap==BRUCE_OVERLAP_PLAY &&
+#if MF_ARCADE_DEATH_VOCALS
+        bruce_sample_done(BRUCE_OVERLAP_PORT,BRUCE_DEATH_CUE,now,&bruce_overlap_seen,&bruce_overlap_at)){
+#else
         bruce_sample_done(BRUCE_OVERLAP_PORT,BRUCE_HURT_SONG,now,&bruce_overlap_seen,&bruce_overlap_at)){
+#endif
+#if MF_ARCADE_DEATH_VOCALS
+        bruce_final_done=1;
+#endif
         bruce_overlap=BRUCE_OVERLAP_IDLE;
     }
 }
@@ -253,6 +291,9 @@ static void bruce_audio_update(unsigned events,unsigned now,int legacy_death,int
     if((events&MF_BRUCE_SFX_LAUGH) && !bruce_laugh_played)
         bruce_laugh_pending=1;
     if(events&MF_BRUCE_SFX_DEATH){
+#if MF_ARCADE_DEATH_VOCALS
+        bruce_final_done=0;
+#endif
         if(bruce_voice==BRUCE_LAUGH_SONG || bruce_laugh_pending){
             if(bruce_overlap==BRUCE_OVERLAP_IDLE)bruce_overlap=BRUCE_OVERLAP_STOP;
             bruce_pending=-1;
@@ -311,11 +352,18 @@ static int bruce_release_bank(unsigned now)
     return bruce_stop_complete(now);
 }
 
+#if MF_ARCADE_DEATH_VOCALS
+static int chug_service(unsigned now,int allow);
+#endif
+
 int mf_music_bruce_bank(int requested,unsigned now)
 {
     /* Let any already protected street death finish before Bruce enters.
        The encounter then has exclusive use of the shared sequencer control. */
     if(requested && mf_music_protected())return MF_BRUCE_BANK_WAIT;
+#if MF_ARCADE_DEATH_VOCALS
+    if(requested && !bruce_encounter && !chug_service(now,0))return MF_BRUCE_BANK_WAIT;
+#endif
     bruce_encounter=requested;
     if(!ready || bruce_audio_fault || bruce_tone_owner==requested)return MF_BRUCE_BANK_READY;
     if(requested){
@@ -353,7 +401,7 @@ int mf_music_init(void)
     /* Preserve all six stock map entries. One more describes the standalone
        vehicle bank. Padding covers the SDK's word-sized initialization copy. */
 #if MF_ARCADE_DEATH_VOCALS
-    unsigned int extended_map[40]={0};
+    unsigned int extended_map[44]={0};
 #else
     unsigned int extended_map[36]={0};
 #endif
@@ -368,6 +416,8 @@ int mf_music_init(void)
 #if MF_ARCADE_DEATH_VOCALS
         DEATH_VOCAL_BANK,DEATH_VOCAL_ADDR>>16,(DEATH_VOCAL_ADDR>>8)&255,DEATH_VOCAL_ADDR&255,
         0x80,0,MF_DEATH_VOCAL_BYTES>>8,MF_DEATH_VOCAL_BYTES&255,
+        CHUG_BANK,CHUG_ADDR>>16,(CHUG_ADDR>>8)&255,CHUG_ADDR&255,
+        0x80,0,MF_CHUG_BYTES>>8,MF_CHUG_BYTES&255,
 #endif
         0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff
     };
@@ -421,6 +471,18 @@ int mf_music_init(void)
     int vocal_bytes=0;
     char *vocal_tone=jo_fs_read_file_in_dir("DEATHVOX.TON","COMBAT",&vocal_bytes);
     ok=upload_data(vocal_tone,vocal_bytes,MF_DEATH_VOCAL_BYTES,DEATH_VOCAL_ADDR)&&ok;
+    int chug_bytes=0;
+    char *chug_tone=jo_fs_read_file_in_dir("CHUG.TON","COMBAT",&chug_bytes);
+    ok=upload_data(chug_tone,chug_bytes,MF_CHUG_BYTES,CHUG_ADDR)&&ok;
+    if(win_score)jo_free(win_score);
+    int win_bytes=0;
+    win_score=jo_fs_read_file_in_dir("YOUWIN.SEQ","COMBAT",&win_bytes);
+    if(win_score && win_bytes!=(int)MF_YOUWIN_BYTES) {
+        jo_free(win_score);
+        win_score=0;
+    }
+    ok=win_score && ok;
+    win_state=win_loaded=win_paused=bruce_final_done=0;
 #endif
     *(volatile unsigned char *)0x25a004e1=0;
     slSoundOnWait();
@@ -496,14 +558,24 @@ int mf_music_set_arcade(int interior)
 {
     int ok;
     if(!ready)return 0;
+#if MF_ARCADE_DEATH_VOCALS
+    if(arcade_sequence==interior && !win_loaded)return 1;
+#else
     if(arcade_sequence==interior)return 1;
+#endif
     if(interior) {
         if(GFS_NameToId((Sint8 *)"COMBAT")<0)return 0;
         jo_fs_cd("COMBAT");
         ok=upload("ARCADE.SEQ",MF_ARCADE_SEQ_BYTES,MF_STAGE_SEQ_ADDR);
         jo_fs_cd(JO_PARENT_DIR);
     }else ok=upload("STAGE.SEQ",MF_STAGE_SEQ_BYTES,MF_STAGE_SEQ_ADDR);
-    if(ok)arcade_sequence=interior;
+    if(ok) {
+        arcade_sequence=interior;
+#if MF_ARCADE_DEATH_VOCALS
+        win_loaded=0;
+        win_state=WIN_IDLE;
+#endif
+    }
     return ok;
 }
 
@@ -524,6 +596,97 @@ int mf_music_start_arcade(void)
 }
 #endif
 
+#if MF_ARCADE_DEATH_VOCALS
+/* The music port is stopped before replacing only its sequence region.
+   STAGE.TON remains resident, including the shared guitar voice. */
+static void win_service(unsigned now,unsigned elapsed,int paused,int protected)
+{
+    SndSeqStat status;
+    if(win_state==WIN_STOP_BOSS) {
+        if(SND_StopSeq(0)!=SND_RET_SET)return;
+        win_at=now;
+        win_state=WIN_WAIT_VOCAL;
+    }
+    SND_GetSeqStat(&status,0);
+    int mode=SND_SEQ_STAT_MODE(status);
+    if(win_state==WIN_WAIT_VOCAL) {
+        if(paused || protected || !bruce_final_done || now-win_at<3 ||
+           mode!=SND_MD_STOP || bruce_laugh_pending || !bruce_release_bank(now))return;
+        if(!win_loaded) {
+            if(!win_score)return;
+            slDMACopy(win_score,(void *)((volatile unsigned char *)0x25a00000+MF_STAGE_SEQ_ADDR),
+                      MF_YOUWIN_BYTES);
+            slDMAWait();
+            win_loaded=1;
+        }
+        win_at=now;
+        win_state=WIN_QUIET;
+    } else if(win_state==WIN_QUIET) {
+        if(paused) { win_at+=elapsed; return; }
+        if(now-win_at<WIN_QUIET_VBLANKS || !start_music(0))return;
+        win_at=now;
+        win_seen=win_paused=0;
+        win_state=WIN_PLAY;
+    } else if(win_state==WIN_PLAY) {
+        if(paused || win_paused)win_at+=elapsed;
+        if(paused!=win_paused) {
+            if((paused?SND_PauseSeq(0):SND_ContSeq(0))!=SND_RET_SET)return;
+            win_paused=paused;
+            return;
+        }
+        if(paused)return;
+        if(mode!=SND_MD_STOP) {
+            win_seen=1;
+            return;
+        }
+        if(now-win_at>=MF_YOUWIN_TICKS+(win_seen?0:6u))win_state=WIN_DONE;
+    }
+}
+
+/* Two direct MIDI channels on the existing dry-SFX control, outside the
+   three enemy vocal channels. Natural PCM end drives the release guard. */
+static int chug_service(unsigned now,int allow)
+{
+    int stopped=1;
+    if(!allow)chug_pending=0;
+    for(unsigned i=0;i<2;i++) {
+        unsigned channel=DEATH_VOCAL_CHANNELS+i;
+        if(chug[i].phase==VOCAL_PLAY) {
+            if((int)(now-chug[i].end)>=0 && vocal_midi(channel,0,DEATH_VOCAL_NOTE,0)) {
+                chug[i].phase=VOCAL_RELEASE;
+                chug[i].end=now+DEATH_VOCAL_RELEASE_GUARD;
+            }
+            stopped=0;
+            continue;
+        }
+        if(chug[i].phase==VOCAL_RELEASE && (int)(now-chug[i].end)<0) {
+            stopped=0;
+            continue;
+        }
+        if(!allow) { chug[i].phase=VOCAL_FREE; continue; }
+        if(chug[i].phase==VOCAL_RELEASE)chug[i].phase=VOCAL_FREE;
+        if(chug[i].phase==VOCAL_FREE && chug_pending) {
+            --chug_pending;
+            chug[i].phase=VOCAL_BANK;
+        }
+        if(chug[i].phase==VOCAL_FREE)continue;
+        if(!vocal_volume_ready) {
+            if(SND_SetSeqVl(DEATH_VOCAL_PORT,DEATH_VOCAL_VOLUME,0)!=SND_RET_SET)return 0;
+            vocal_volume_ready=1;
+        }
+        if(chug[i].phase==VOCAL_BANK && vocal_midi(channel,3,32,CHUG_BANK))
+            chug[i].phase=VOCAL_PROGRAM;
+        if(chug[i].phase==VOCAL_PROGRAM && vocal_midi(channel,4,0,0))
+            chug[i].phase=VOCAL_START;
+        if(chug[i].phase==VOCAL_START && vocal_midi(channel,1,DEATH_VOCAL_NOTE,127)) {
+            chug[i].phase=VOCAL_PLAY;
+            chug[i].end=now+MF_CHUG_TICKS;
+        }
+    }
+    return stopped;
+}
+#endif
+
 static void update_music(int started,int events)
 {
     /* Player respawn keeps the current encounter. A new stage starts idle. */
@@ -536,7 +699,7 @@ static void update_music(int started,int events)
         }
         return;
     }
-#if MF_LEVEL1_PROGRESSION
+#if MF_LEVEL1_PROGRESSION && !MF_ARCADE_DEATH_VOCALS
     if((events&MF_BRUCE_VICTORY_MUSIC) && music_state<MUSIC_STOPPING_VICTORY)
         music_state=MUSIC_STOPPING_VICTORY;
     if(music_state==MUSIC_STOPPING_VICTORY && SND_StopSeq(0)==SND_RET_SET)
@@ -570,6 +733,12 @@ int mf_music_section_reset(unsigned now, int post_bruce)
     if (car_sound_playing) return 0;
 #if MF_ARCADE_DEATH_VOCALS
     if (!vocal_reset()) return 0;
+    for(unsigned i=0;i<2;i++) {
+        if(chug[i].phase==VOCAL_PLAY && !vocal_midi(DEATH_VOCAL_CHANNELS+i,0,DEATH_VOCAL_NOTE,0))
+            return 0;
+        chug[i].phase=VOCAL_FREE;
+    }
+    chug_pending=0;
 #endif
     for (port = 0; port < 8; ++port) {
         if (stopped & (1u << port)) continue;
@@ -584,6 +753,11 @@ int mf_music_section_reset(unsigned now, int post_bruce)
         if (SND_SEQ_STAT_MODE(status) != SND_MD_STOP) return 0;
     }
 
+#if MF_ARCADE_DEATH_VOCALS
+    if(win_loaded && !upload("STAGE.SEQ",MF_STAGE_SEQ_BYTES,MF_STAGE_SEQ_ADDR))return 0;
+    win_state=WIN_IDLE;
+    win_loaded=win_paused=bruce_final_done=0;
+#endif
     music_state = post_bruce ? MUSIC_STARTING_BRUCE : MUSIC_IDLE;
     audio_tick = now;
     pause_mask = paused_state = torch_playing = hiss_guard = 0;
@@ -607,6 +781,9 @@ void mf_music_update(int started,int paused,int events,unsigned int now)
     if(!ready)return;
 #if MF_BRUCE_RUNTIME && MF_VEHICLE_AMBUSH
     protected=bruce_legacy_death_update(events,now);
+#if MF_ARCADE_DEATH_VOCALS
+    if(protected)vocal_volume_ready=0; /* Legacy death owns the port gain. */
+#endif
     bruce_audio_update(events,now,protected,paused);
 #else
     protected=death_update(events,now);
@@ -632,6 +809,14 @@ void mf_music_update(int started,int paused,int events,unsigned int now)
         }
         return;
     }
+#if MF_ARCADE_DEATH_VOCALS
+    if((music_events&MF_BRUCE_SFX_DEATH) && win_state==WIN_IDLE) {
+        win_state=WIN_STOP_BOSS;
+        music_state=MUSIC_VICTORY;
+    }
+    if(win_state!=WIN_IDLE && win_state!=WIN_DONE)win_service(now,elapsed,paused,protected);
+    chug_service(now,!paused && !protected && !bruce_encounter && win_state==WIN_IDLE);
+#endif
     update_music(1,music_events);
     /* Hiss is stopped above. Pause/resume owns SFX ports1..6; music control0 keeps running. */
     if(paused!=paused_state || pause_target>=0) {

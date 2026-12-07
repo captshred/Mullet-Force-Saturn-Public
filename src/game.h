@@ -19,6 +19,9 @@
 #include "stage_config.h"
 #include "ricky_config.h"
 #include "world_config.h"
+#ifndef MF_BRUCE_VICTORY_CHUG
+#define MF_BRUCE_VICTORY_CHUG MF_ARCADE_DEATH_VOCALS
+#endif
 #if MF_LEVEL1_PROGRESSION && (!MF_LEVEL1_WORLD_FLOW || !MF_LEVEL1_STAGE_CLEAR || !MF_BRUCE_RUNTIME || !MF_VEHICLE_AMBUSH || !MF_RICKY_ENEMY)
 #error Encounter progression requires the complete Level 1 world, vehicle and Bruce profile
 #endif
@@ -193,6 +196,9 @@ typedef struct {
 #endif
     unsigned short victory_tick;
     unsigned char victory_state, victory_right_player;
+#if MF_BRUCE_VICTORY_CHUG
+    unsigned char juice_pickups, victory_audio_done;
+#endif
     mf_flame_fuel fuel[MF_PLAYERS];
     mf_juice_can juice_cans[MF_JUICE_CANS];
     mf_heavy_knockback heavy[MF_PLAYERS];

@@ -325,11 +325,20 @@ static void restroom_pickups(int join_before,int join_after)
         recipient->health=10;recipient->height=9*MF_SCALE;
         mf_game_step_coop(&g,(unsigned[2]){0},(unsigned[2]){0});
         assert(recipient->health==10);
+#if MF_ARCADE_DEATH_VOCALS
+        assert(!g.juice_pickups);
+#endif
         recipient->height=0;
         mf_game_step_coop(&g,(unsigned[2]){0},(unsigned[2]){0});
         assert(recipient->health==60 && g.juice_cans[i].state==MF_JUICE_COLLECTED);
+#if MF_ARCADE_DEATH_VOCALS
+        assert(g.juice_pickups==1 && !(g.events&MF_WORLD_IMPACT));
+#endif
         mf_game_step_coop(&g,(unsigned[2]){0},(unsigned[2]){0});
         assert(recipient->health==60);
+#if MF_ARCADE_DEATH_VOCALS
+        assert(!g.juice_pickups);
+#endif
     }
     for(int t=0;t<260;t++)mf_game_step(&g,0,0);
     assert(!g.drums[1].hp && !g.drums[2].hp);

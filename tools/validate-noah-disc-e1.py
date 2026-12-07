@@ -79,6 +79,14 @@ def eugene_payloads():
     wall = packer.OUTPUT.with_name("DANCEWAL.BIN").read_bytes()
     packer.validate_wall(wall)
     files.update({"COMBAT/ARHYBRID.BIN": hybrid, "COMBAT/DANCEWAL.BIN": wall})
+    victory = root.parent / "bruce-victory"
+    report = json.loads((victory / "manifest.json").read_text())
+    for name, section in (("YOUWIN.SEQ", "jingle"), ("CHUG.TON", "chug")):
+        data = (victory / name).read_bytes()
+        assert len(data) == report[section]["bytes"] and sha256(data).hexdigest() == report[section]["sha256"]
+        files[f"COMBAT/{name}"] = data
+    assert report["chug"]["address"] == manifest["address"] + manifest["bytes"]
+    assert 0x80000 - report["chug"]["address"] - report["chug"]["bytes"] == report["chug"]["free"] > 0
     return files
 
 

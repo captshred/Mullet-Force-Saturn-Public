@@ -1588,8 +1588,12 @@ static void update(void)
         MF_PERF_BEGIN(audio_start);
 #if MF_ARCADE_DEATH_VOCALS
         mf_music_enemy_defeats(game.enemy_death_vocals);
+        mf_music_juice_pickups(game.juice_pickups);
 #endif
         mf_music_update(game.started,game.paused,game.events,now);
+#if MF_ARCADE_DEATH_VOCALS
+        game.victory_audio_done=mf_music_victory_done();
+#endif
         MF_PERF_END(MF_PERF_AUDIO,audio_start);
 #if MF_MEGA_ARCADE
         if(game.victory_state==MF_VICTORY_LOAD_ARCADE) {

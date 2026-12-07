@@ -483,6 +483,11 @@ static void check_victory(unsigned survivors,int x0,int x1,int y0,int y1)
     const unsigned manual[]={MF_LEFT|MF_A|MF_B,MF_LEFT|MF_A|MF_B};
     int x[]={g.players[0].x,g.players[1].x};
     for(int t=1;t<=MF_VICTORY_HOLD_TICKS;t++) {
+#if MF_BRUCE_VICTORY_CHUG
+        /* No amount of elapsed gameplay time can release this hold. */
+        assert(g.victory_state==MF_VICTORY_HOLD);
+        if(t==MF_VICTORY_HOLD_TICKS)g.victory_audio_done=1;
+#endif
         mf_game_step_inputs(&g,manual,manual,1); /* Unplugging P2 preserves the cast. */
         assert(!(g.events&MF_BRUCE_VICTORY_MUSIC));
         assert(g.victory_state==(t<MF_VICTORY_HOLD_TICKS?MF_VICTORY_HOLD:MF_VICTORY_WALK));

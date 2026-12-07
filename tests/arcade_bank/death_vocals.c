@@ -16,6 +16,15 @@ char *jo_fs_read_file_in_dir(const char *,const char *,int *);
 int SND_CtrlDirMidi(int,int,int,int,int,int);
 #include "../../src/music.c"
 
+void slDMACopy(void *source,void *destination,unsigned bytes)
+{
+    (void)source;
+    (void)destination;
+    (void)bytes;
+    assert(0 && "Arcade vocals must not transfer the victory sequence");
+}
+void slDMAWait(void){assert(0 && "Arcade vocals must not submit DMA");}
+
 static unsigned starts[2], stops, channel_mask, rejected, bank_writes, volume_writes;
 
 static unsigned impact_at[2], impact_stops, vocal_at[2];

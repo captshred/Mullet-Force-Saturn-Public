@@ -338,6 +338,7 @@ if [[ ${MF_NOAH_RUN:-0} == 1 ]]; then
 fi
 if [[ $eugene_combat == 1 ]]; then
     sha256sum assets/eugene/EUGENE[01].BIN tools/pack-eugene.py \
+      assets/bruce-victory/{YOUWIN.SEQ,CHUG.TON,manifest.json} tools/pack-bruce-victory-chug.py \
       assets/arcade-death-vocals/{DEATHVOX.TON,manifest.json} tools/pack-arcade-death-vocals.py \
       assets/arcade-dance-floor/{ARHYBRID,DANCEWAL}.BIN tools/pack-arcade-dance-floor.py >> build/SOURCE-SHA256SUMS.txt
 fi
@@ -541,6 +542,7 @@ if [[ ${MF_NOAH_RUN:-0} == 1 ]]; then
         if [[ $eugene_combat == 1 ]]; then
             cp assets/eugene/EUGENE[01].BIN assets/arcade-death-vocals/DEATHVOX.TON \
               assets/arcade-dance-floor/{ARHYBRID,DANCEWAL}.BIN build/cd/COMBAT/
+            cp assets/bruce-victory/{YOUWIN.SEQ,CHUG.TON} build/cd/COMBAT/
             arcade_bank_args+=(--eugene)
             printf 'Eugene Combat Phase B: enabled\n' >> build/BUILD-INFO.txt
         fi

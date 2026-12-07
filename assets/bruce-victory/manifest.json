@@ -1,0 +1,404 @@
+{
+  "jingle": {
+    "tracks": {
+      "GTR1": {
+        "format": 0,
+        "ppqn": 480,
+        "duration_ticks": 1493280,
+        "duration_seconds": 1554.5,
+        "tracks": [
+          {
+            "index": 0,
+            "name": "Hard Rock",
+            "channels": [
+              1
+            ],
+            "end_tick": 1493280,
+            "programs": [],
+            "events": {
+              "meta": 34,
+              "note_on": 18,
+              "bend": 125,
+              "note_off": 18
+            },
+            "bend_range": [
+              0,
+              8191
+            ]
+          }
+        ],
+        "tempos": [
+          {
+            "tick": 0,
+            "microseconds_per_beat": 500000,
+            "bpm": 120.0
+          },
+          {
+            "tick": 1489440,
+            "microseconds_per_beat": 375000,
+            "bpm": 160.0
+          }
+        ],
+        "time_signatures": [
+          {
+            "tick": 1489440,
+            "numerator": 4,
+            "denominator": 4
+          },
+          {
+            "tick": 1489440,
+            "numerator": 3,
+            "denominator": 4
+          },
+          {
+            "tick": 1489440,
+            "numerator": 4,
+            "denominator": 4
+          }
+        ],
+        "notes": 18,
+        "max_simultaneous_notes": 1,
+        "peak_with_100ms_release": 3,
+        "same_key_overlaps": 0,
+        "unmatched_offs": 0,
+        "unclosed_notes": 0,
+        "controllers": {},
+        "drum_notes": [],
+        "source_key_range": [
+          62,
+          77
+        ],
+        "velocity_range": [
+          93,
+          115
+        ],
+        "channels": [
+          1
+        ]
+      },
+      "GTR2": {
+        "format": 0,
+        "ppqn": 480,
+        "duration_ticks": 1493280,
+        "duration_seconds": 1554.5,
+        "tracks": [
+          {
+            "index": 0,
+            "name": "Hard Rock",
+            "channels": [
+              1
+            ],
+            "end_tick": 1493280,
+            "programs": [],
+            "events": {
+              "meta": 34,
+              "note_on": 19,
+              "bend": 126,
+              "note_off": 19
+            },
+            "bend_range": [
+              0,
+              4064
+            ]
+          }
+        ],
+        "tempos": [
+          {
+            "tick": 0,
+            "microseconds_per_beat": 500000,
+            "bpm": 120.0
+          },
+          {
+            "tick": 1489440,
+            "microseconds_per_beat": 375000,
+            "bpm": 160.0
+          }
+        ],
+        "time_signatures": [
+          {
+            "tick": 1489440,
+            "numerator": 4,
+            "denominator": 4
+          },
+          {
+            "tick": 1489440,
+            "numerator": 3,
+            "denominator": 4
+          },
+          {
+            "tick": 1489440,
+            "numerator": 4,
+            "denominator": 4
+          }
+        ],
+        "notes": 19,
+        "max_simultaneous_notes": 2,
+        "peak_with_100ms_release": 3,
+        "same_key_overlaps": 0,
+        "unmatched_offs": 0,
+        "unclosed_notes": 0,
+        "controllers": {},
+        "drum_notes": [],
+        "source_key_range": [
+          67,
+          81
+        ],
+        "velocity_range": [
+          93,
+          115
+        ],
+        "channels": [
+          2,
+          3
+        ]
+      },
+      "BASS": {
+        "format": 0,
+        "ppqn": 480,
+        "duration_ticks": 1493280,
+        "duration_seconds": 1554.5,
+        "tracks": [
+          {
+            "index": 0,
+            "name": "Simple Foundation",
+            "channels": [
+              1
+            ],
+            "end_tick": 1493280,
+            "programs": [],
+            "events": {
+              "meta": 34,
+              "note_on": 14,
+              "bend": 37,
+              "note_off": 14
+            },
+            "bend_range": [
+              0,
+              3456
+            ]
+          }
+        ],
+        "tempos": [
+          {
+            "tick": 0,
+            "microseconds_per_beat": 500000,
+            "bpm": 120.0
+          },
+          {
+            "tick": 1489440,
+            "microseconds_per_beat": 375000,
+            "bpm": 160.0
+          }
+        ],
+        "time_signatures": [
+          {
+            "tick": 1489440,
+            "numerator": 4,
+            "denominator": 4
+          },
+          {
+            "tick": 1489440,
+            "numerator": 3,
+            "denominator": 4
+          },
+          {
+            "tick": 1489440,
+            "numerator": 4,
+            "denominator": 4
+          }
+        ],
+        "notes": 14,
+        "max_simultaneous_notes": 1,
+        "peak_with_100ms_release": 3,
+        "same_key_overlaps": 0,
+        "unmatched_offs": 0,
+        "unclosed_notes": 0,
+        "controllers": {},
+        "drum_notes": [],
+        "source_key_range": [
+          36,
+          49
+        ],
+        "velocity_range": [
+          123,
+          123
+        ],
+        "channels": [
+          5
+        ]
+      },
+      "DRUMS": {
+        "format": 0,
+        "ppqn": 480,
+        "duration_ticks": 1493280,
+        "duration_seconds": 1554.5,
+        "tracks": [
+          {
+            "index": 0,
+            "name": "Basic",
+            "channels": [
+              1
+            ],
+            "end_tick": 1493280,
+            "programs": [],
+            "events": {
+              "meta": 34,
+              "note_on": 27,
+              "note_off": 27
+            },
+            "bend_range": [
+              0,
+              0
+            ]
+          }
+        ],
+        "tempos": [
+          {
+            "tick": 0,
+            "microseconds_per_beat": 500000,
+            "bpm": 120.0
+          },
+          {
+            "tick": 1489440,
+            "microseconds_per_beat": 375000,
+            "bpm": 160.0
+          }
+        ],
+        "time_signatures": [
+          {
+            "tick": 1489440,
+            "numerator": 4,
+            "denominator": 4
+          },
+          {
+            "tick": 1489440,
+            "numerator": 3,
+            "denominator": 4
+          },
+          {
+            "tick": 1489440,
+            "numerator": 4,
+            "denominator": 4
+          }
+        ],
+        "notes": 27,
+        "max_simultaneous_notes": 2,
+        "peak_with_100ms_release": 4,
+        "same_key_overlaps": 4,
+        "unmatched_offs": 0,
+        "unclosed_notes": 0,
+        "controllers": {},
+        "drum_notes": [],
+        "source_key_range": [
+          35,
+          52
+        ],
+        "velocity_range": [
+          123,
+          127
+        ],
+        "channels": [
+          13,
+          14,
+          15,
+          16
+        ]
+      }
+    },
+    "discarded_source_offset": 1489440,
+    "duration_seconds": 3,
+    "bytes": 2032,
+    "sha256": "e472174e1a6cb1bc227ed8762c18720f7645f023e9832de17c37eb794b59cbf7",
+    "resident": {
+      "bass": {
+        "program": 2,
+        "root": 36,
+        "pcm_address": 371048,
+        "bytes": 5006,
+        "sha256": "a6e32bcb3f159583adab8d4f7a7ab3bed615b81601219cf2f2caf2459aba6991"
+      },
+      "china": {
+        "program": 9,
+        "root": 52,
+        "pcm_address": 442352,
+        "bytes": 17640,
+        "sha256": "7b737efbbda73c77e73cb6c429e064e9fa925843daca3cc7cbccf9bbf2c1f2c7"
+      },
+      "crash": {
+        "program": 7,
+        "root": 49,
+        "pcm_address": 407064,
+        "bytes": 17640,
+        "sha256": "becc96b89e4bbd823ac15a290e42196a2db6fcdb0ad7fb117d01255ad582be8e"
+      },
+      "high_tom": {
+        "program": 10,
+        "root": 48,
+        "pcm_address": 459996,
+        "bytes": 6256,
+        "sha256": "4ae7be8c599eb48f6909eb7e9f4138ce2b0f039a04fff12fe1dc6ee01d91f7d5"
+      },
+      "kick": {
+        "program": 3,
+        "root": 36,
+        "pcm_address": 376060,
+        "bytes": 8938,
+        "sha256": "6b0fa1081f18d6e063f2ef295bfac6b62d1b303d89e1712f40f1b48067ede56e"
+      },
+      "low_tom": {
+        "program": 12,
+        "root": 43,
+        "pcm_address": 472516,
+        "bytes": 6256,
+        "sha256": "bb525132157aaa215f28caf9015c27968e549b8d07f9fe695d22ade96d9cd3f4"
+      },
+      "mid_tom": {
+        "program": 11,
+        "root": 47,
+        "pcm_address": 466256,
+        "bytes": 6256,
+        "sha256": "814f61cedc2e6cfe84aa2494249100cbe691a71771aa2d4b9aa542a70d391834"
+      },
+      "open_guitar": {
+        "program": 0,
+        "root": 48,
+        "pcm_address": 337544,
+        "bytes": 21874,
+        "sha256": "85af16caed83de4e60841cbb325df88578dda2d755145a2eb5ef50292c8682ef"
+      },
+      "snare": {
+        "program": 4,
+        "root": 38,
+        "pcm_address": 385004,
+        "bytes": 9922,
+        "sha256": "8ccc299fa6f5d039f77a68827e7e929a37f3103e49849ac40f3837fcaafbed23"
+      }
+    },
+    "drums": {
+      "36": "kick",
+      "49": "crash",
+      "38": "snare",
+      "52": "china",
+      "48": "high_tom",
+      "45": "mid_tom",
+      "43": "low_tom",
+      "35": "kick"
+    },
+    "peak_gated_notes": 5
+  },
+  "chug": {
+    "source_sha256": "066608f9fe00c0d9850aaffb66f0bb51a10f0c0048c4e7d406b568cb37b27cc5",
+    "source_frames": 53623,
+    "source_rate": 44100,
+    "source_channels": 2,
+    "source_bits": 8,
+    "trimmed_source_frames": 13230,
+    "pcm_rate": 2756.25,
+    "pcm_frames": 2525,
+    "peak": 127,
+    "bytes": 2620,
+    "sha256": "b52d17c2f2d4387fb82d7a9157a028d3826c24bce201003145353c882c534756",
+    "address": 521464,
+    "free": 204
+  }
+}

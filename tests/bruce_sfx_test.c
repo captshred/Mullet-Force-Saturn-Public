@@ -5,12 +5,23 @@
 #define MF_BRUCE_RUNTIME 1
 #define MF_VEHICLE_AMBUSH 1
 #define MF_DEV_MODE 1
+#if MF_ARCADE_DEATH_VOCALS
+#define MF_MEGA_ARCADE 1
+#define MF_LEVEL1_PROGRESSION 1
+typedef signed char Sint8;
+int GFS_NameToId(Sint8 *);
+void jo_fs_cd(const char *);
+#define JO_PARENT_DIR ".."
+#endif
 char *jo_fs_read_file_in_dir(const char *,const char *,int *);
 int SND_CtrlDirMidi(int,int,int,int,int,int);
 #include "../src/music.c"
 
 static int modes[8],starts,stops,last_song,last_priority,uploads,fail_start,fail_stop;
 static int laugh_stops, overlap_starts, combat_starts;
+#if MF_ARCADE_DEATH_VOCALS
+static int win_starts, win_uploads, chug_starts, chug_offs, reject_chug;
+#endif
 
 void SND_GetSeqStat(SndSeqStat *status,int port)
 {
@@ -32,6 +43,9 @@ int SND_StartSeq(int port,int bank,int song,int priority)
     modes[port]=SND_MD_PLAY;
     if(port==BRUCE_OVERLAP_PORT && bank==2)++overlap_starts;
     if(port==5 && bank==0)++combat_starts;
+#if MF_ARCADE_DEATH_VOCALS
+    if(!port && bank==1 && song==0 && win_loaded)++win_starts;
+#endif
     ++starts;
     return SND_RET_SET;
 }
@@ -47,12 +61,27 @@ int SND_StopSeq(int port)
 
 int SND_CtrlDirMidi(int port,int priority,int command,int channel,int note,int velocity)
 {
+#if MF_ARCADE_DEATH_VOCALS
+    if(port==DEATH_VOCAL_PORT) {
+        assert(!priority && channel>=DEATH_VOCAL_CHANNELS);
+        if(command==1) {
+            assert(note==60 && velocity==127);
+            if(reject_chug)return 1;
+            ++chug_starts;
+        }
+        if(command==0)++chug_offs;
+        return SND_RET_SET;
+    }
+#endif
     assert(port==3 && !priority && !command && channel==15 && note==61 && !velocity);
     return SND_RET_SET;
 }
 
 char *jo_fs_read_file(const char *name,int *length)
 {
+#if MF_ARCADE_DEATH_VOCALS
+    if(name[0]=='S') { *length=MF_STAGE_SEQ_BYTES; return malloc(*length); }
+#endif
     assert(name[0]=='C');
     *length=CAR_TON_BYTES;
     return malloc(*length);
@@ -68,13 +97,77 @@ char *jo_fs_read_file_in_dir(const char *name,const char *dir,int *length)
 void jo_free(void *data){free(data);}
 void slDMACopy(void *src,void *dst,unsigned bytes)
 {
+#if MF_ARCADE_DEATH_VOCALS
+    if((unsigned long)dst==0x25a00000u+MF_STAGE_SEQ_ADDR) {
+        assert(src && (bytes==MF_YOUWIN_BYTES || bytes==MF_STAGE_SEQ_BYTES));
+        if(bytes==MF_YOUWIN_BYTES)++win_uploads;
+        return;
+    }
+#endif
     assert(src && (unsigned long)dst==0x25a00000u+CAR_TON_ADDR);
     assert(bytes==CAR_TON_BYTES || bytes==MF_BRUCE_TON_BYTES);
     ++uploads;
 }
 void slDMAWait(void){}
-int SND_PauseSeq(int port){assert(port!=BRUCE_SFX_PORT && port!=BRUCE_OVERLAP_PORT);return SND_RET_SET;}
-int SND_ContSeq(int port){assert(port!=BRUCE_SFX_PORT && port!=BRUCE_OVERLAP_PORT);return SND_RET_SET;}
+int SND_PauseSeq(int port){assert(port!=BRUCE_SFX_PORT);return SND_RET_SET;}
+int SND_ContSeq(int port){assert(port!=BRUCE_SFX_PORT);return SND_RET_SET;}
+
+#if MF_ARCADE_DEATH_VOCALS
+static void victory_and_chug(void)
+{
+    static char score[MF_YOUWIN_BYTES];
+    win_score=score;
+    bruce_encounter=bruce_tone_owner=1;
+    music_state=MUSIC_BRUCE;
+    modes[0]=SND_MD_PLAY;
+
+    fail_start=1;
+    mf_music_update(1,0,MF_BRUCE_SFX_DEATH,400);
+    assert(win_state==WIN_WAIT_VOCAL && bruce_pending==BRUCE_DEATH_CUE && !win_starts);
+    fail_start=0;
+    mf_music_update(1,0,0,401);
+    assert(bruce_voice==BRUCE_DEATH_CUE && last_song==BRUCE_HURT_SONG);
+    mf_music_update(1,0,0,402);
+    mf_music_update(1,0,0,438);
+    assert(win_state==WIN_WAIT_VOCAL && !win_uploads);
+    modes[BRUCE_SFX_PORT]=SND_MD_STOP;
+    mf_music_update(1,0,0,439);
+    assert(win_state==WIN_QUIET && win_uploads==1);
+    for(unsigned now=440;now<469;now++)mf_music_update(1,0,0,now);
+    assert(!win_starts);
+    fail_start=1;
+    mf_music_update(1,0,0,469);
+    assert(!win_starts && win_state==WIN_QUIET);
+    fail_start=0;
+    mf_music_update(1,0,0,470);
+    assert(win_starts==1 && win_state==WIN_PLAY);
+    mf_music_update(1,0,0,471);
+    mf_music_update(1,1,0,480);
+    mf_music_update(1,1,0,500);
+    mf_music_update(1,0,0,502);
+    modes[0]=SND_MD_STOP;
+    mf_music_update(1,0,0,680);
+    assert(!mf_music_victory_done());
+    mf_music_update(1,0,0,681);
+    assert(mf_music_victory_done() && win_starts==1);
+    assert(!mf_music_section_reset(682,0));
+    assert(mf_music_section_reset(685,0) && !mf_music_victory_done() && !win_loaded);
+
+    bruce_encounter=bruce_tone_owner=0;
+    reject_chug=1;
+    mf_music_juice_pickups(2);
+    mf_music_update(1,0,0,690);
+    assert(!chug_starts);
+    reject_chug=0;
+    mf_music_update(1,0,MF_WORLD_IMPACT,691);
+    assert(chug_starts==2);
+    mf_music_update(1,0,0,692);
+    assert(chug_starts==2 && !chug_offs);
+    assert(!mf_music_section_reset(693,0));
+    assert(mf_music_section_reset(696,0) && chug_offs==2);
+    puts("PASS native victory stop, vocal retirement, 30-VBlank gap, retry, pause, completion, and full-velocity chug overlap");
+}
+#endif
 
 int main(void)
 {
@@ -145,4 +238,7 @@ int main(void)
         assert(bruce_voice<0 && !bruce_laugh_played && bruce_overlap==BRUCE_OVERLAP_IDLE);
     }
     puts("PASS Bruce laugh protection, combat overlap, lethal cue, legacy POOWAH and repeated resets");
+#if MF_ARCADE_DEATH_VOCALS
+    victory_and_chug();
+#endif
 }

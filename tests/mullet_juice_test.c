@@ -136,6 +136,7 @@ static void pickup_and_reset(void)
     strike(&g,0,0,0);
     strike(&g,1,1,1);
     assert(g.juice_cans[0].state==MF_JUICE_REVEALED && g.juice_cans[1].state==MF_JUICE_REVEALED);
+    g.events=0;
     mf_player *p=&g.players[0],*q=&g.players[1];
     place(p,mf_juice_can_x(0),MF_JUICE_DROP_LANE,30);
     place(q,mf_juice_can_x(1),MF_JUICE_DROP_LANE,90);
@@ -162,6 +163,9 @@ static void pickup_and_reset(void)
     q->health=90;
     update_juice_drops(&g);
     assert(p->health==80 && q->health==100);
+#if MF_BRUCE_VICTORY_CHUG
+    assert(g.juice_pickups==2 && !(g.events&MF_WORLD_IMPACT));
+#endif
     place(p,mf_juice_can_x(0)-80,MF_JUICE_DROP_LANE,50);
     update_juice_drops(&g);
     place(p,mf_juice_can_x(0),MF_JUICE_DROP_LANE,50);

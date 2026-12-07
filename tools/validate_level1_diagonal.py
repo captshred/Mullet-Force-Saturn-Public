@@ -168,7 +168,12 @@ DANCE_FLOOR_PHASE3B_DELTA = {
     "docs/arcade-dance-floor-lighting-phase3b/lighting.gif",
     "docs/arcade-dance-floor-lighting-phase3b/scroll.gif",
 }
-PHASE_DELTA |= HQ_DELTA | ARCADE_HYBRID_PHASE1A_DELTA | ARCADE_DEATH_VOCALS_PHASE1A_DELTA | DANCE_FLOOR_PHASE3A_DELTA | DANCE_FLOOR_PHASE3B_DELTA
+BRUCE_VICTORY_CHUG_DELTA = {
+    "assets/bruce-victory/YOUWIN.SEQ", "assets/bruce-victory/CHUG.TON",
+    "assets/bruce-victory/manifest.json", "src/bruce_victory_audio_data.h",
+    "tools/pack-bruce-victory-chug.py", "docs/bruce-victory-chug-phase1a.md",
+}
+PHASE_DELTA |= HQ_DELTA | ARCADE_HYBRID_PHASE1A_DELTA | ARCADE_DEATH_VOCALS_PHASE1A_DELTA | DANCE_FLOOR_PHASE3A_DELTA | DANCE_FLOOR_PHASE3B_DELTA | BRUCE_VICTORY_CHUG_DELTA
 
 
 BRUCE_ASSET_TREE = "84dd2903d3f8120e663a718d025a8ce9eb235f06"
@@ -262,7 +267,7 @@ def validate_hq_scope():
     scope = (
         HQ_DELTA | bruce_scope() | drop_zone_sequence.SCOPE
         | level1_housekeeping.SCOPE | ARCADE_ENEMY_BANK_PHASE_B_DELTA | ROXIE_COMBAT_PHASE_C_DELTA | EUGENE_COMBAT_PHASE_B_DELTA | ARCADE_EXPANSION_DELTA | CLOSED_HAT_DELTA
-        | ARCADE_HYBRID_PHASE1A_DELTA | ARCADE_DEATH_VOCALS_PHASE1A_DELTA | DANCE_FLOOR_PHASE3A_DELTA | DANCE_FLOOR_PHASE3B_DELTA
+        | ARCADE_HYBRID_PHASE1A_DELTA | ARCADE_DEATH_VOCALS_PHASE1A_DELTA | DANCE_FLOOR_PHASE3A_DELTA | DANCE_FLOOR_PHASE3B_DELTA | BRUCE_VICTORY_CHUG_DELTA
     )
     assert changed <= scope, changed - scope
     return scope

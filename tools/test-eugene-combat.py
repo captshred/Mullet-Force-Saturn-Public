@@ -35,3 +35,20 @@ with tempfile.TemporaryDirectory(prefix='mf-eugene-combat-') as tmp:
                         '-Itests/sound_mock', '-Isrc', 'tests/arcade_bank/death_vocals.c',
                         '-o', str(executable)], cwd=root, check=True)
         subprocess.run([str(executable)], cwd=root, check=True)
+
+        subprocess.run(['cc', '-std=c99', '-Wall', '-Wextra', '-Werror',
+                        '-fsanitize=undefined', '-ffunction-sections', '-fdata-sections', '-Wl,--gc-sections',
+                        '-DMF_LEVEL1_STAGE_CLEAR=1', '-DMF_RICKY_ENEMY=1', '-DMF_LEVEL1_WORLD_FLOW=1',
+                        '-DMF_ARCADE_DEATH_VOCALS=1', '-Itests/sound_mock', '-Isrc',
+                        'tests/bruce_sfx_test.c', '-o', str(executable)], cwd=root, check=True)
+        subprocess.run([str(executable)], cwd=root, check=True)
+        gameplay = ['cc', '-std=c99', '-Wall', '-Wextra', '-Werror',
+                    '-DMF_LEVEL1_PROGRESSION=1', '-DMF_DEV_MODE=1', '-DMF_LEVEL2_WINGSUIT=1',
+                    '-DMF_DEV_STAGE_SKIP=1', '-DMF_DASH_ENABLED=1', '-DMF_LEVEL1_STAGE_CLEAR=1',
+                    '-DMF_BRUCE_RUNTIME=1', '-DMF_VEHICLE_AMBUSH=1', '-DMF_RICKY_ENEMY=1',
+                    '-DMF_BRUCE_VICTORY_CHUG=1', '-Isrc']
+        for fixture, extra in [('level1_progression_test.c', ['-DMF_MEGA_ARCADE=1']),
+                               ('mullet_juice_test.c', [])]:
+            subprocess.run([*gameplay, *extra, 'tests/'+fixture, 'src/bruce.c',
+                            '-o', str(executable)], cwd=root, check=True)
+            subprocess.run([str(executable)], cwd=root, check=True)

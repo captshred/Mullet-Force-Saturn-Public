@@ -1049,7 +1049,11 @@ static int collect_health_pickup(mf_game *g,int x,int lane,int heal)
     }
     if(!recipient)return 0;
     recipient->health=clamp(recipient->health+heal,0,MF_PLAYER_MAX_HEALTH);
+#if MF_BRUCE_VICTORY_CHUG
+    ++g->juice_pickups;
+#else
     g->events|=MF_WORLD_IMPACT;
+#endif
     return 1;
 }
 
@@ -2405,8 +2409,11 @@ static void victory_step(mf_game *g)
         return;
     }
     if(g->victory_state==MF_VICTORY_HOLD) {
-        /* The timer can be replaced by a cue-completion signal once available. */
+#if MF_BRUCE_VICTORY_CHUG
+        if(g->victory_audio_done) {
+#else
         if(++g->victory_tick>=MF_VICTORY_HOLD_TICKS) {
+#endif
             g->victory_state=MF_VICTORY_WALK;
             g->victory_tick=0;
         }
@@ -2466,6 +2473,9 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
     int was_live=g->started && !g->paused;
 #endif
     g->events=0;
+#if MF_BRUCE_VICTORY_CHUG
+    g->juice_pickups=0;
+#endif
 #if MF_ROXIE_COMBAT
     g->roxie_events=0;
 #if MF_ARCADE_DEATH_VOCALS
