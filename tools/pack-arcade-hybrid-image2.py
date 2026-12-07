@@ -1,47 +1,73 @@
 #!/usr/bin/env python3
-"""Sample reusable floor and ceiling textures from the approved stitched master."""
-import struct
+"""Build repeating orthographic arcade materials in Saturn RGB555."""
+import argparse
+import math
 from pathlib import Path
+import struct
 
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-WIDTH, HEIGHT = 160, 32
-SOURCE = ROOT / "art/mega-arcade-phase2a/stitched-master.png"
+WIDTH, HEIGHT = 128, 48
 OUTPUT = ROOT / "assets/arcade-hybrid-image2/ARHYBRID.BIN"
+
+# Inspired by the separately preserved Image 2 illustration.
+NEON = ((4, 104, 141), (145, 20, 113), (13, 81, 176), (145, 37, 97),
+        (177, 63, 17), (20, 109, 147), (154, 20, 110), (37, 34, 133))
+
+
+def floor(x, y):
+    col, u = divmod(x, 16)
+    row, v = divmod(y, 8)
+    tile = (col * 17 + row * 11) % 9
+    # Upright bands suggest reflected neon. Every tile edge remains orthogonal.
+    beam = max(0, 1 - abs(u - (6 + col % 3)) / 7)
+    gloss = beam * (.79 + .28 * math.cos(y * math.tau / HEIGHT)
+                    + .21 * math.cos((y + col * 3) * math.tau / 16))
+    if u == 0 or v == 0:
+        return 15, 5 + tile, 28 + tile
+    glint = 15 if u == 1 or v == 1 else 0
+    return tuple(int(base + tile + glint + light * max(0, gloss))
+                 for base, light in zip((16, 8, 34), NEON[col]))
+
+
+def ceiling(x, y):
+    col, u = divmod(x, 16)
+    row, v = divmod(y, 8)
+    if u == 0 or v == 0:
+        return 54 + 5 * (row % 2), 13, 76
+    panel = 5 * math.sin(u * math.pi / 16) * math.sin(v * math.pi / 8)
+    light = (col + 2 * row) % 5 == 1
+    if light and 3 <= u <= 12 and 3 <= v <= 5:
+        return (251, 222, 176) if v == 4 else (196, 85, 70)
+    if light and 2 <= u <= 13 and 2 <= v <= 6:
+        return 81, 30, 57
+    return int(13 + panel), int(8 + panel), int(23 + panel + (col + row) % 4)
 
 
 def pack():
-    master = Image.open(SOURCE).convert("RGB")
-    assert master.size == (4320, 720)
-    # Coordinates are in runtime pixels. The trapezoids stay on the ceiling
-    # and the floor reflections, clear of doors, columns, and furnishings.
-    patches = (
-        (1180, 1375, 165, 1104, 1439, 240),
-        (1110, 1439, 1, 1182, 1439, 73),
-    )
-    bank = bytearray()
-    for top_left, top_right, top, bottom_left, bottom_right, bottom in patches:
-        for row in range(HEIGHT):
-            # Match the renderer's nonlinear depth sampling so the source
-            # reflections and ceiling bands are approximately rectified.
-            depth = (row + .5) / HEIGHT
-            if top < 100:
-                depth = 1 - depth
-            rise = 160 * depth / (256 - 96 * depth)
-            v = 1 - rise if top < 100 else rise
-            left = top_left + (bottom_left - top_left) * v
-            right = top_right + (bottom_right - top_right) * v
-            y = (top + (bottom - top) * v) * 3
-            strip = master.resize((WIDTH, 1), Image.Resampling.BOX,
-                                  box=(left * 3, y - 1, right * 3, y + 1))
-            for x in range(WIDTH):
-                red, green, blue = strip.getpixel((x, 0))
-                bank.extend(struct.pack(">H", 0x8000 | (blue >> 3) << 10 |
-                                        (green >> 3) << 5 | red >> 3))
-    return bank
+    return b"".join(struct.pack(">H", 0x8000 | (b >> 3) << 10 | (g >> 3) << 5 | r >> 3)
+                    for material in (floor, ceiling)
+                    for y in range(HEIGHT) for x in range(WIDTH)
+                    for r, g, b in (material(x, y),))
+
+
+def images(bank):
+    colors = [tuple(((word >> shift) & 31) * 255 // 31 for shift in (0, 5, 10))
+              for word, in struct.iter_unpack(">H", bank)]
+    for i in range(2):
+        image = Image.new("RGB", (WIDTH, HEIGHT))
+        image.putdata(colors[i * WIDTH * HEIGHT:(i + 1) * WIDTH * HEIGHT])
+        yield image
 
 
 if __name__ == "__main__":
-    OUTPUT.parent.mkdir(exist_ok=True)
-    OUTPUT.write_bytes(pack())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--preview-dir", type=Path)
+    args = parser.parse_args()
+    bank = pack()
+    OUTPUT.write_bytes(bank)
+    if args.preview_dir:
+        args.preview_dir.mkdir(parents=True, exist_ok=True)
+        for name, image in zip(("floor", "ceiling"), images(bank)):
+            image.save(args.preview_dir / f"{name}.png")

@@ -74,8 +74,8 @@ char *jo_fs_read_file_in_dir(const char *name,const char *dir,int *size)
 void jo_free(void *data){free(data);}
 void slDMAWait(void){}
 #if MF_ARCADE_HYBRID
-static SPRITE commands[48];
-static FIXED depths[48];
+static SPRITE commands[64];
+static FIXED depths[64];
 static unsigned command_count;
 int jo_sprite_add(const jo_img *im)
 {
@@ -83,7 +83,7 @@ int jo_sprite_add(const jo_img *im)
     assert(im->width==MF_HYBRID_TEXTURE_WIDTH && im->height==MF_HYBRID_TEXTURE_HEIGHT);
     const unsigned char *pixels=(const unsigned char *)im->data;
     for (unsigned i=0;i<im->width*im->height*2u;i+=2) assert(pixels[i]&0x80);
-    assert(pixels[0]!=pixels[122] || pixels[1]!=pixels[123]);
+    assert(pixels[0]!=pixels[2*im->width+2] || pixels[1]!=pixels[2*im->width+3]);
     return push(im->width,im->height,COL_32K);
 }
 bool slSetSprite(SPRITE *command,FIXED depth)
@@ -107,7 +107,7 @@ static void check_hybrid(unsigned quads,int camera)
     assert(command_count>=3);
     unsigned mode=quads==16;
     if(command_count>peak_commands[mode]) peak_commands[mode]=command_count;
-    unsigned rows=32/(quads/2);
+    unsigned rows=MF_HYBRID_TEXTURE_HEIGHT/(quads/2);
     int left=-1, last_y=-121, previous_end=-1;
     int portal=MF_HYBRID_SURFACE_START-camera+1;
     for (unsigned i=0;i<command_count-1;i++) {
@@ -115,15 +115,16 @@ static void check_hybrid(unsigned quads,int camera)
         if(i) assert(depths[i]<=depths[i-1]);
         if (cmd->CTRL==FUNC_UserClip) {
             left=cmd->XA;
+            last_y=-121;
             assert(left>=0 && left>=portal && cmd->XC==319);
             continue;
         }
-        assert(left>=0 && (cmd->CTRL&~0x10)==FUNC_Texture);
+        assert(left>=0 && cmd->CTRL==FUNC_Texture);
         assert(cmd->PMOD==(Window_In|ECdis|SPdis|40));
         assert(cmd->SIZE==((MF_HYBRID_TEXTURE_WIDTH/8)<<8|rows));
         unsigned base=__jo_sprite_def[cmd->YA>=0?218:219].adr;
         assert(cmd->SRCA>=base && (cmd->SRCA-base)%(rows*MF_HYBRID_TEXTURE_WIDTH/4)==0);
-        assert(cmd->SRCA-base<MF_HYBRID_TEXTURE_WIDTH*32/4);
+        assert(cmd->SRCA-base<MF_HYBRID_TEXTURE_WIDTH*MF_HYBRID_TEXTURE_HEIGHT/4);
         assert(cmd->YA<=cmd->YC && cmd->YA==cmd->YB && cmd->YC==cmd->YD);
         assert(cmd->XA>=-1024 && cmd->XB<=1023 && cmd->XD>=-1024 && cmd->XC<=1023);
         if (last_y==cmd->YA) {
@@ -138,7 +139,7 @@ static void check_hybrid(unsigned quads,int camera)
 }
 static void check_hybrid_reversal(int camera)
 {
-    SPRITE reference[48];
+    SPRITE reference[64];
     check_hybrid(8,camera);
     unsigned count=command_count;
     memcpy(reference,commands,count*sizeof(reference[0]));
@@ -146,6 +147,24 @@ static void check_hybrid_reversal(int camera)
     assert(command_count!=count || memcmp(reference,commands,count*sizeof(reference[0])));
     check_hybrid(8,camera);
     assert(command_count==count && !memcmp(reference,commands,count*sizeof(reference[0])));
+}
+static void write_hybrid_preview(void)
+{
+    const char *path=getenv("MF_HYBRID_PREVIEW_CSV");
+    if (!path) return;
+    FILE *file=fopen(path,"w");
+    assert(file);
+    for (int camera=0;camera<=1840;camera+=8) {
+        command_count=0;
+        mf_hybrid_draw(camera);
+        for (unsigned i=0;i<command_count;i++) {
+            const SPRITE *c=&commands[i];
+            int source=c->SRCA-__jo_sprite_def[218].adr;
+            fprintf(file,"%d,%u,%d,%u,%d,%d,%d,%d,%d,%d,%d,%d\n",
+                    camera,c->CTRL,source,c->SIZE,c->XA,c->YA,c->XB,c->YB,c->XC,c->YC,c->XD,c->YD);
+        }
+    }
+    assert(!fclose(file));
 }
 #endif
 int jo_sprite_add_8bits_image(const jo_img_8bits *im)
@@ -318,10 +337,13 @@ int main(void)
         swap(&mf_arcade_bank_spec);
 #if MF_EUGENE_COMBAT
 #if MF_ARCADE_HYBRID
-        assert(last+1==220 && end-0x10000==440288);
-        assert(MF_SHARED_BYTES+mf_enemy_bank_bytes()==440288);
+        assert(last+1==220 && end-0x10000==444384);
+        assert(MF_SHARED_BYTES+mf_enemy_bank_bytes()==444384);
         check_hybrid(0,405);
-        if (!i) for (int camera=406;camera<=1840;camera++) check_hybrid(8,camera);
+        if (!i) {
+            for (int camera=406;camera<=1840;camera++) check_hybrid(8,camera);
+            write_hybrid_preview();
+        }
         check_hybrid_reversal(406);  /* First projected floor after the pillar. */
         check_hybrid_reversal(1121); /* X1440 is entering the viewport. */
         check_hybrid_reversal(1440); /* Camera itself crosses X1440. */
@@ -374,7 +396,7 @@ int main(void)
     assert(colors[0][0]==0x1111 && colors[1][0]==0x2222 && colors[2][0]==0x4444);
 #if MF_ARCADE_HYBRID
     check_hybrid(0,1296);
-    printf("PASS 48 swaps, 440288 bytes / 220 definitions, 0/8/16 strips, clipping, UV reversal and rollback; peak commands %u/%u\n",
+    printf("PASS 48 swaps, 444384 bytes / 220 definitions, 0/8/16 strips, clipping, UV reversal and rollback; peak commands %u/%u\n",
            peak_commands[0],peak_commands[1]);
 #else
     puts("PASS 48 swaps, 419808 mixed arcade bytes / 218 definitions, can damage IDs, explosion and juice draws, palette and rollback");

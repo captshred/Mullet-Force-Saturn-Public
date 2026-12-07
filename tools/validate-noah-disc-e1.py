@@ -75,7 +75,7 @@ def eugene_payloads():
     from importlib import import_module
     packer = import_module("pack-arcade-hybrid-image2")
     hybrid = packer.OUTPUT.read_bytes()
-    assert len(hybrid) == 2 * 160 * 32 * 2 and hybrid == packer.pack(), "Approved Image 2 textures"
+    assert len(hybrid) == 2 * packer.WIDTH * packer.HEIGHT * 2 and hybrid == packer.pack(), "Phase 2B arcade materials"
     files["COMBAT/ARHYBRID.BIN"] = hybrid
     return files
 
