@@ -72,6 +72,13 @@ def eugene_payloads():
     assert len(tone) == manifest["bytes"] and sha256(tone).hexdigest() == manifest["sha256"]
     assert 0x80000 - manifest["address"] - len(tone) == manifest["free"] > 0
     files["COMBAT/DEATHVOX.TON"] = tone
+    from importlib import import_module
+    packer = import_module("pack-arcade-dance-floor")
+    hybrid = packer.OUTPUT.read_bytes()
+    assert hybrid == packer.pack(), "Dance Floor materials"
+    wall = packer.OUTPUT.with_name("DANCEWAL.BIN").read_bytes()
+    packer.validate_wall(wall)
+    files.update({"COMBAT/ARHYBRID.BIN": hybrid, "COMBAT/DANCEWAL.BIN": wall})
     return files
 
 

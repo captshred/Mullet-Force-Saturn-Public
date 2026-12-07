@@ -214,6 +214,7 @@ static void zones(int coop)
     arcade_replenish(&g);
     assert(g.roxie_wave==ARCADE_CLEARED && mf_enemy_count(&g)==0);
 #if MF_ARCADE_HYBRID
+    assert(mf_dance_floor_hint(&g));
     assert(arcade_right(&g)==MF_HYBRID_END-26);
     assert(mf_hybrid_stress(&g)==coop);
     if (coop) assert(live_enemies(&g)==3 && g.arcade_kos==14);
@@ -223,15 +224,26 @@ static void zones(int coop)
         g.players[p].y=200*256;
         move_player_world(&g,p,2*256);
         assert(g.players[p].x==(MF_HYBRID_START+1)*256);
+        if(p==coop) {
+            dance_floor_visit(&g);
+            assert(!mf_dance_floor_hint(&g));
+        }
         move_player_world(&g,p,-2*256);
         assert(g.players[p].x==(MF_HYBRID_START-1)*256);
     }
 #endif
 
+#if MF_ARCADE_HYBRID
+    dance_floor_visit(&g);
+    assert(!mf_dance_floor_hint(&g));
+#endif
     mf_section_init(&g,MF_SECTION_ARCADE);
     assert(g.victory_state==MF_VICTORY_LOAD_ARCADE);
     mf_game_enter_arcade(&g);
     assert(g.roxie_wave==ARCADE_MAIN && !g.arcade_kos && arcade_quota(&g)==(coop?14:8));
+#if MF_ARCADE_HYBRID
+    assert(!g.dance_floor_entered && !mf_dance_floor_hint(&g));
+#endif
 }
 
 static void joining(void)

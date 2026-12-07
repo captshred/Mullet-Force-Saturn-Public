@@ -179,6 +179,9 @@ typedef struct {
     mf_roxie_actor roxie[MF_ENEMIES];
     mf_roxie_gum roxie_gum[MF_ROXIE_GUM_SLOTS];
 #if MF_EUGENE_COMBAT
+#if MF_ARCADE_HYBRID
+    unsigned char dance_floor_entered;
+#endif
     unsigned char eugene_events, arcade_spawn_wait, arcade_spawn_mix, arcade_kos, arcade_coop;
     mf_eugene_actor eugene[MF_ENEMIES];
 #if MF_ARCADE_DEATH_VOCALS
@@ -215,6 +218,9 @@ int mf_enemy_count(const mf_game *g);
 int mf_enemy_limit(const mf_game *g);
 #if MF_MEGA_ARCADE
 void mf_game_enter_arcade(mf_game *game);
+#if MF_ARCADE_HYBRID
+int mf_dance_floor_hint(const mf_game *g);
+#endif
 #if MF_ARCADE_HYBRID && MF_DEV_MODE
 int mf_hybrid_stress(mf_game *game);
 #endif

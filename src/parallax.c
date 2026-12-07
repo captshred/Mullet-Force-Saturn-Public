@@ -13,7 +13,15 @@ static int live_ready,live_error;
 #include "mega_arcade.h"
 #if MF_ARCADE_HYBRID
 #include "arcade_hybrid.h"
-enum { HYBRID_BACKDROP_TILES = 3 };
+enum {
+    DANCE_WALL_COLUMNS = MF_HYBRID_WIDTH / 8,
+    DANCE_WALL_FIRST_ROW = 10, DANCE_WALL_ROWS = 11,
+    DANCE_WALL_MAP_BYTES = DANCE_WALL_COLUMNS * DANCE_WALL_ROWS * 2,
+    DANCE_WALL_TILES = 550,
+    DANCE_WALL_BYTES = DANCE_WALL_MAP_BYTES + DANCE_WALL_TILES * 64,
+    HYBRID_BACKDROP_TILES = 1 + DANCE_WALL_TILES
+};
+#define dance_wall ((unsigned char *)MF_WORLD_PACK_ADDRESS)
 #endif
 #define MF_ARCADE_BACKGROUND_DECODER
 #include "mega_arcade_data.h"
@@ -90,9 +98,8 @@ static int world_read(const char *name,void *dst,int expected) {
 /* Read only at stage load, with CD DMA still targeting high work RAM.
    The pack is one file; seek by sector before each read so a retry after
    a short transfer restarts at the same offset. */
-static int world_pack_read(unsigned char *target) {
-    int id=GFS_NameToId((Sint8 *)background->pack),ok=0;
-    unsigned packed_bytes=background->packed_bytes;
+static int world_asset_read(const char *name,unsigned char *target,unsigned packed_bytes) {
+    int id=GFS_NameToId((Sint8 *)name),ok=0;
     GfsHn file;
     Sint32 sector=0,count=0,last=0;
     unsigned char *staging=JO_NULL;
@@ -120,6 +127,9 @@ done:
     if(staging)jo_free(staging);
     GFS_Close(file);
     return ok;
+}
+static int world_pack_read(unsigned char *target) {
+    return world_asset_read(background->pack,target,background->packed_bytes);
 }
 static int world_pack_load(void) {
     unsigned raw_bytes=background->blocks*512u;
@@ -233,8 +243,14 @@ static unsigned world_render_pattern(int column,int y)
                        "Hybrid backdrop must begin after the last approved tile");
         _Static_assert(MF_ARCADE_TILES + HYBRID_BACKDROP_TILES <= MF_INTERSECTION_TILES,
                        "Hybrid backdrop exceeds the source-slot arena");
-        if (column >= MF_HYBRID_START / 8)
-            return MF_ARCADE_TILES + (y < 10 || y >= 20 ? 0 : (y == 10 || y == 19 ? 2 : 1));
+        if (column >= MF_HYBRID_START / 8) {
+            unsigned x=column-MF_HYBRID_START/8;
+            if (y<DANCE_WALL_FIRST_ROW || y>=DANCE_WALL_FIRST_ROW+DANCE_WALL_ROWS)
+                return MF_ARCADE_TILES;
+            if (x>=DANCE_WALL_COLUMNS) x=DANCE_WALL_COLUMNS-1;
+            unsigned at=((y-DANCE_WALL_FIRST_ROW)*DANCE_WALL_COLUMNS+x)*2;
+            return MF_ARCADE_TILES+1+((unsigned)dance_wall[at]<<8)+dance_wall[at+1];
+        }
 #endif
         return world_pattern(column,y);
     }
@@ -265,15 +281,17 @@ static void world_upload(unsigned slot,unsigned source)
     MF_PERF_BEGIN(tile_start);
 #if MF_ARCADE_HYBRID
     if (background == &arcade && source >= MF_ARCADE_TILES) {
-        /* Existing ARPAL indices for the dark backing, wall and neon trim. */
-        static const unsigned short fill[] = {0x9797, 0x8a8a, 0x4a4a};
-        for (i=0;i<32;i++) cells[i]=fill[source-MF_ARCADE_TILES];
+        if (source == MF_ARCADE_TILES) {
+            for (i=0;i<32;i++) cells[i]=0x9797;
+            MF_PERF_END(MF_PERF_TILE_UPLOAD,tile_start);
+            mf_perf_stream(64,0,0);
+            return;
+        }
+        pixels=dance_wall+DANCE_WALL_MAP_BYTES+(source-MF_ARCADE_TILES-1)*64;
     } else
 #endif
-    {
         pixels=world_packed+source*64;
-        for(i=0;i<32;i++)cells[i]=(unsigned short)((pixels[2*i]<<8)|pixels[2*i+1]);
-    }
+    for(i=0;i<32;i++)cells[i]=(unsigned short)((pixels[2*i]<<8)|pixels[2*i+1]);
     MF_PERF_END(MF_PERF_TILE_UPLOAD,tile_start);
     mf_perf_stream(64,0,0);
 }
@@ -433,6 +451,15 @@ static int world_install(void)
     for(i=0;i<background->map_bytes;i+=2)
         if(((unsigned)(world_chunks[i]<<8)|world_chunks[i+1])>=background->tiles)return 0;
     if(!world_expand())return 0;
+#if MF_ARCADE_HYBRID
+    if(background==&arcade) {
+        _Static_assert(DANCE_WALL_BYTES + MF_ARCADE_BLOCKS*512u <= MF_WORLD_RAW_BYTES,
+                       "Dance wall overlaps expanded arcade tiles");
+        if(!world_asset_read("DANCEWAL.BIN",dance_wall,DANCE_WALL_BYTES))return 0;
+        for(i=0;i<DANCE_WALL_MAP_BYTES;i+=2)
+            if(((unsigned)dance_wall[i]<<8)+dance_wall[i+1]>=DANCE_WALL_TILES)return 0;
+    }
+#endif
     for(i=0;i<MF_INTERSECTION_CACHE_TILES;i++)world_upload(i,i);
     world_cache_reset();
     return 1;

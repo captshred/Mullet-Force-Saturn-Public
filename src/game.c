@@ -1158,7 +1158,22 @@ static void vehicle_step(mf_game *g)
 #include "roxie_combat_step.h"
 #if MF_EUGENE_COMBAT
 #include "eugene_combat_step.h"
-#if MF_ARCADE_HYBRID && MF_DEV_MODE
+#if MF_ARCADE_HYBRID
+int mf_dance_floor_hint(const mf_game *g)
+{
+    return g->in_arcade && g->roxie_wave==ARCADE_CLEARED && !g->dance_floor_entered;
+}
+
+static void dance_floor_visit(mf_game *g)
+{
+    if(mf_dance_floor_hint(g))
+        for(int i=0;i<MF_PLAYERS;i++)
+            if(g->players[i].active && g->players[i].health>0 &&
+               g->players[i].x>=MF_HYBRID_START*256)
+                g->dance_floor_entered=1;
+}
+
+#if MF_DEV_MODE
 int mf_hybrid_stress(mf_game *g)
 {
     if (!g->in_arcade || g->roxie_wave != ARCADE_CLEARED ||
@@ -1183,6 +1198,7 @@ int mf_hybrid_stress(mf_game *g)
     }
     return 1;
 }
+#endif
 #endif
 #endif
 
@@ -2316,6 +2332,9 @@ void mf_game_enter_arcade(mf_game *g)
 {
     int coop=g->players[0].active && g->players[1].active;
     g->in_arcade=1;
+#if MF_ARCADE_HYBRID
+    g->dance_floor_entered=0;
+#endif
 #if MF_ARCADE_DEATH_VOCALS
     g->enemy_death_vocals=0;
 #endif
@@ -2703,6 +2722,9 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
 #if MF_EUGENE_COMBAT
         eugene_projectiles(g);
         arcade_replenish(g);
+#if MF_ARCADE_HYBRID
+        dance_floor_visit(g);
+#endif
         for(i=0;i<MF_DRUMS;i++) {
             mf_drum *can=&g->drums[i];
             if(can->flash)--can->flash;

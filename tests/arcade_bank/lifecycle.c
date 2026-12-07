@@ -57,7 +57,11 @@ char *jo_fs_read_file_in_dir(const char *name,const char *dir,int *size)
 {
     char path[80];
     assert(!strcmp(dir,"COMBAT"));
-    snprintf(path,sizeof(path),"assets/%s/%s",name[0]=='E'?"eugene":"roxie",name);
+    const char *folder=name[0]=='E'?"eugene":"roxie";
+#if MF_ARCADE_HYBRID
+    if (!strcmp(name,"ARHYBRID.BIN")) folder="arcade-dance-floor";
+#endif
+    snprintf(path,sizeof(path),"assets/%s/%s",folder,name);
     FILE *f=fopen(path,"rb");
     assert(f && fseek(f,0,SEEK_END)==0);
     *size=ftell(f);
@@ -70,47 +74,117 @@ char *jo_fs_read_file_in_dir(const char *name,const char *dir,int *size)
 void jo_free(void *data){free(data);}
 void slDMAWait(void){}
 #if MF_ARCADE_HYBRID
-static SPRITE commands[18];
-static FIXED depths[18];
+static SPRITE commands[64];
+static FIXED depths[64];
 static unsigned command_count;
-void *jo_malloc(unsigned bytes){return malloc(bytes);}
 int jo_sprite_add(const jo_img *im)
 {
     if (fail_upload && ++uploads==fail_upload) return -1;
-    assert(im->width==32 && im->height==32);
-    for (int i=0;i<1024;i++) assert(im->data[i]&0x8000);
-    assert(im->data[0]!=im->data[33] && im->data[0]==im->data[4]);
+    assert(im->width==MF_HYBRID_TEXTURE_WIDTH && im->height==MF_HYBRID_TEXTURE_HEIGHT);
+    const unsigned char *pixels=(const unsigned char *)im->data;
+    for (unsigned i=0;i<im->width*im->height*2u;i+=2) assert(pixels[i]&0x80);
+    assert(pixels[0]!=pixels[2*im->width+2] || pixels[1]!=pixels[2*im->width+3]);
     return push(im->width,im->height,COL_32K);
 }
 bool slSetSprite(SPRITE *command,FIXED depth)
 {
-    assert(command_count<18);
+    assert(command_count<sizeof(commands)/sizeof(commands[0]));
     commands[command_count]=*command;
     depths[command_count++]=depth;
     return true;
 }
 
+static unsigned peak_commands[2];
+
 static void check_hybrid(unsigned quads,int camera)
 {
     command_count=0;
     mf_hybrid_draw(camera);
-    assert(command_count==(quads ? quads+2 : 0));
-    if (!quads) return;
-    int left=MF_HYBRID_START-camera+1;
-    if (left<0) left=0;
-    assert(commands[0].CTRL==FUNC_UserClip && commands[0].XA==left && commands[0].XC==319);
-    assert(commands[quads+1].CTRL==FUNC_UserClip && commands[quads+1].XA==0);
-    assert(depths[0]>depths[1] && depths[quads]>depths[quads+1] && depths[quads+1]>400*65536);
-    for (unsigned i=0;i<quads;i++) {
-        const SPRITE *quad=&commands[i+1];
-        unsigned strips=quads/2, rows=32/strips;
-        assert(quad->CTRL==FUNC_Texture && quad->PMOD==(Window_In|ECdis|SPdis|40));
-        assert(quad->SIZE==(0x400|rows));
-        assert(quad->SRCA==__jo_sprite_def[218+i/strips].adr+(i%strips)*rows*8);
-        assert(quad->XA+160<=left && quad->XD+160<=left);
-        assert(quad->XB+160>=319 && quad->XC+160>=319);
-        if (i%strips) assert(commands[i].YC+1==quad->YA);
+    if (!quads) {
+        assert(!command_count);
+        return;
     }
+    assert(command_count>=3);
+    unsigned mode=quads==16;
+    if(command_count>peak_commands[mode]) peak_commands[mode]=command_count;
+    unsigned rows=MF_HYBRID_TEXTURE_HEIGHT/(quads/2);
+    int left=-1, last_y=-121, previous_end=-1;
+    int portal=MF_HYBRID_START-camera+1;
+    for (unsigned i=0;i<command_count-1;i++) {
+        const SPRITE *cmd=&commands[i];
+        if(i) assert(depths[i]<=depths[i-1]);
+        if (cmd->CTRL==FUNC_UserClip) {
+            left=cmd->XA;
+            last_y=-121;
+            assert(left==(portal<0?0:portal) && cmd->XC==319);
+            continue;
+        }
+        assert(left>=0 && cmd->CTRL==FUNC_Texture);
+        assert(cmd->PMOD==(Window_In|ECdis|SPdis|40));
+        assert(cmd->SIZE==((MF_HYBRID_TEXTURE_WIDTH/8)<<8|rows));
+        unsigned base=__jo_sprite_def[cmd->YA>=0?218:219].adr;
+        assert(cmd->SRCA>=base && (cmd->SRCA-base)%(rows*MF_HYBRID_TEXTURE_WIDTH/4)==0);
+        assert(cmd->SRCA-base<MF_HYBRID_TEXTURE_WIDTH*MF_HYBRID_TEXTURE_HEIGHT/4);
+        assert(cmd->YA<=cmd->YC && cmd->YA==cmd->YB && cmd->YC==cmd->YD);
+        assert(cmd->XA>=-1024 && cmd->XB<=1023 && cmd->XD>=-1024 && cmd->XC<=1023);
+        if (last_y==cmd->YA) {
+            assert(previous_end+1==cmd->XA);
+            assert(commands[i-1].XC+1==cmd->XD && commands[i-1].SRCA==cmd->SRCA);
+        }
+        last_y=cmd->YA;
+        previous_end=cmd->XB;
+    }
+    /* Scan each projected row with the same endpoint convention used by
+       the software preview. Every portal pixel must be covered exactly once. */
+    for(int y=0;y<240;y++) {
+        if(y>=79 && y<164) continue;
+        int next=left;
+        for(unsigned i=1;i<command_count-1;i++) {
+            const SPRITE *c=&commands[i];
+            int top=c->YA+120,bottom=c->YC+120;
+            if(y<top || y>bottom) continue;
+            int span=bottom-top, offset=y-top;
+            int start=160+c->XA+(span?(c->XD-c->XA)*offset/span:0);
+            int end=160+c->XB+(span?(c->XC-c->XB)*offset/span:0);
+            if(end<left || start>319) continue;
+            if(start<left) start=left;
+            if(end>319) end=319;
+            assert(start==next && end>=start);
+            next=end+1;
+        }
+        assert(next==320);
+    }
+    assert(commands[command_count-1].CTRL==FUNC_UserClip && commands[command_count-1].XA==0);
+    assert(depths[command_count-1]>400*65536);
+}
+static void check_hybrid_reversal(int camera)
+{
+    SPRITE reference[64];
+    check_hybrid(8,camera);
+    unsigned count=command_count;
+    memcpy(reference,commands,count*sizeof(reference[0]));
+    check_hybrid(8,camera+1);
+    assert(command_count!=count || memcmp(reference,commands,count*sizeof(reference[0])));
+    check_hybrid(8,camera);
+    assert(command_count==count && !memcmp(reference,commands,count*sizeof(reference[0])));
+}
+static void write_hybrid_preview(void)
+{
+    const char *path=getenv("MF_HYBRID_PREVIEW_CSV");
+    if (!path) return;
+    FILE *file=fopen(path,"w");
+    assert(file);
+    for (int camera=0;camera<=1840;camera+=8) {
+        command_count=0;
+        mf_hybrid_draw(camera);
+        for (unsigned i=0;i<command_count;i++) {
+            const SPRITE *c=&commands[i];
+            int source=c->SRCA-__jo_sprite_def[218].adr;
+            fprintf(file,"%d,%u,%d,%u,%d,%d,%d,%d,%d,%d,%d,%d\n",
+                    camera,c->CTRL,source,c->SIZE,c->XA,c->YA,c->XB,c->YB,c->XC,c->YC,c->XD,c->YD);
+        }
+    }
+    assert(!fclose(file));
 }
 #endif
 int jo_sprite_add_8bits_image(const jo_img_8bits *im)
@@ -283,15 +357,15 @@ int main(void)
         swap(&mf_arcade_bank_spec);
 #if MF_EUGENE_COMBAT
 #if MF_ARCADE_HYBRID
-        assert(last+1==220 && end-0x10000==423904);
-        assert(MF_SHARED_BYTES+mf_enemy_bank_bytes()==423904);
+        assert(last+1==220 && end-0x10000==444384);
+        assert(MF_SHARED_BYTES+mf_enemy_bank_bytes()==444384);
         check_hybrid(0,1121);
-        if (!i) for (int camera=1122;camera<=1840;camera++) check_hybrid(8,camera);
-        check_hybrid(8,1296);
-        int left=commands[1].XA;
-        command_count=0;
-        mf_hybrid_draw(1297);
-        assert(commands[0].XA==144 && commands[1].XA!=left);
+        if (!i) {
+            for (int camera=1122;camera<=1840;camera++) check_hybrid(8,camera);
+            write_hybrid_preview();
+        }
+        check_hybrid_reversal(1122); /* X1440 is entering the viewport. */
+        check_hybrid_reversal(1440); /* Camera itself crosses X1440. */
         assert(mf_hybrid_cycle()==16);
         if (!i) for (int camera=1122;camera<=1840;camera++) check_hybrid(16,camera);
         check_hybrid(16,1296);
@@ -341,7 +415,8 @@ int main(void)
     assert(colors[0][0]==0x1111 && colors[1][0]==0x2222 && colors[2][0]==0x4444);
 #if MF_ARCADE_HYBRID
     check_hybrid(0,1296);
-    puts("PASS 48 swaps, 423904 mixed arcade bytes / 220 definitions, 0/8/16 quads, clipping, stride, invalidation and rollback");
+    printf("PASS 48 swaps, 444384 bytes / 220 definitions, 0/8/16 strips, clipping, UV reversal and rollback; peak commands %u/%u\n",
+           peak_commands[0],peak_commands[1]);
 #else
     puts("PASS 48 swaps, 419808 mixed arcade bytes / 218 definitions, can damage IDs, explosion and juice draws, palette and rollback");
 #endif
