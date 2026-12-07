@@ -8,13 +8,18 @@ enum {
     MF_HYBRID_TEXTURE_WIDTH = 128,
     MF_HYBRID_TEXTURE_HEIGHT = 48,
     MF_HYBRID_TEXTURE_DEFS = 2,
-    MF_HYBRID_TEXTURE_BYTES = MF_HYBRID_TEXTURE_DEFS * MF_HYBRID_TEXTURE_WIDTH * MF_HYBRID_TEXTURE_HEIGHT * 2
+    MF_HYBRID_TEXTURE_BYTES = MF_HYBRID_TEXTURE_DEFS * MF_HYBRID_TEXTURE_WIDTH * MF_HYBRID_TEXTURE_HEIGHT * 2,
+    MF_HYBRID_LIGHT_PHASES = 80,
+    MF_HYBRID_LIGHT_TICK_DIVISOR = 3,
+    MF_HYBRID_LIGHT_PERIOD = MF_HYBRID_LIGHT_PHASES * MF_HYBRID_LIGHT_TICK_DIVISOR,
+    MF_HYBRID_LIGHT_BYTES = MF_HYBRID_TEXTURE_DEFS * MF_HYBRID_LIGHT_PHASES * 8,
+    MF_HYBRID_LIGHT_VRAM = 0x7fef8u - MF_HYBRID_LIGHT_BYTES
 };
 
 int mf_hybrid_load(int first);
 int mf_hybrid_validate(int first, unsigned offset);
 void mf_hybrid_invalidate(void);
-void mf_hybrid_draw(int camera);
+void mf_hybrid_draw(int camera, unsigned light_tick);
 unsigned mf_hybrid_cycle(void);
 
 #endif

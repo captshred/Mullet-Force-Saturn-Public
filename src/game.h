@@ -180,7 +180,7 @@ typedef struct {
     mf_roxie_gum roxie_gum[MF_ROXIE_GUM_SLOTS];
 #if MF_EUGENE_COMBAT
 #if MF_ARCADE_HYBRID
-    unsigned char dance_floor_entered;
+    unsigned char dance_floor_entered, dance_floor_light_tick;
 #endif
     unsigned char eugene_events, arcade_spawn_wait, arcade_spawn_mix, arcade_kos, arcade_coop;
     mf_eugene_actor eugene[MF_ENEMIES];

@@ -77,6 +77,22 @@ void slDMAWait(void){}
 static SPRITE commands[64];
 static FIXED depths[64];
 static unsigned command_count;
+static unsigned char light_tables[MF_HYBRID_LIGHT_BYTES];
+
+void slDMACopy(void *source,void *destination,unsigned bytes)
+{
+    assert((unsigned long)destination==JO_VDP1_VRAM+MF_HYBRID_LIGHT_VRAM);
+    assert(bytes==sizeof(light_tables) && !bank_mock_ptmr);
+    memcpy(light_tables,source,bytes);
+}
+
+static unsigned table_color(unsigned table,unsigned corner)
+{
+    unsigned index=(table-MF_HYBRID_LIGHT_VRAM/8)*8+corner*2;
+    assert(index<sizeof(light_tables));
+    return (unsigned)light_tables[index]<<8|light_tables[index+1];
+}
+
 int jo_sprite_add(const jo_img *im)
 {
     if (fail_upload && ++uploads==fail_upload) return -1;
@@ -99,7 +115,7 @@ static unsigned peak_commands[2];
 static void check_hybrid(unsigned quads,int camera)
 {
     command_count=0;
-    mf_hybrid_draw(camera);
+    mf_hybrid_draw(camera,0);
     if (!quads) {
         assert(!command_count);
         return;
@@ -120,9 +136,15 @@ static void check_hybrid(unsigned quads,int camera)
             continue;
         }
         assert(left>=0 && cmd->CTRL==FUNC_Texture);
-        assert(cmd->PMOD==(Window_In|ECdis|SPdis|40));
+        assert(cmd->PMOD==(Window_In|ECdis|SPdis|40|CL_Gouraud));
         assert(cmd->SIZE==((MF_HYBRID_TEXTURE_WIDTH/8)<<8|rows));
-        unsigned base=__jo_sprite_def[cmd->YA>=0?218:219].adr;
+        unsigned surface=cmd->YA>=0?0:1;
+        unsigned table=cmd->GRDA-MF_HYBRID_LIGHT_VRAM/8;
+        assert(table==surface*MF_HYBRID_LIGHT_PHASES ||
+               table==surface*MF_HYBRID_LIGHT_PHASES+MF_HYBRID_LIGHT_PHASES/2);
+        assert(table_color(cmd->GRDA,0)==table_color(cmd->GRDA,3));
+        assert(table_color(cmd->GRDA,1)==table_color(cmd->GRDA,2));
+        unsigned base=__jo_sprite_def[218+surface].adr;
         assert(cmd->SRCA>=base && (cmd->SRCA-base)%(rows*MF_HYBRID_TEXTURE_WIDTH/4)==0);
         assert(cmd->SRCA-base<MF_HYBRID_TEXTURE_WIDTH*MF_HYBRID_TEXTURE_HEIGHT/4);
         assert(cmd->YA<=cmd->YC && cmd->YA==cmd->YB && cmd->YC==cmd->YD);
@@ -130,6 +152,7 @@ static void check_hybrid(unsigned quads,int camera)
         if (last_y==cmd->YA) {
             assert(previous_end+1==cmd->XA);
             assert(commands[i-1].XC+1==cmd->XD && commands[i-1].SRCA==cmd->SRCA);
+            assert(table_color(commands[i-1].GRDA,1)==table_color(cmd->GRDA,0));
         }
         last_y=cmd->YA;
         previous_end=cmd->XB;
@@ -168,24 +191,55 @@ static void check_hybrid_reversal(int camera)
     check_hybrid(8,camera);
     assert(command_count==count && !memcmp(reference,commands,count*sizeof(reference[0])));
 }
+static void check_lighting(void)
+{
+    check_hybrid(8,1512);
+    SPRITE reference[64];
+    unsigned count=command_count;
+    memcpy(reference,commands,count*sizeof(reference[0]));
+    for(unsigned phase=0;phase<MF_HYBRID_LIGHT_PHASES;phase++) {
+        command_count=0;
+        mf_hybrid_draw(1512,phase*MF_HYBRID_LIGHT_TICK_DIVISOR);
+        assert(command_count==count);
+        for(unsigned i=1;i+1<count;i++) {
+            unsigned original=reference[i].GRDA-MF_HYBRID_LIGHT_VRAM/8;
+            unsigned surface=original/MF_HYBRID_LIGHT_PHASES;
+            unsigned index=(original+phase)%MF_HYBRID_LIGHT_PHASES;
+            unsigned table=MF_HYBRID_LIGHT_VRAM/8+surface*MF_HYBRID_LIGHT_PHASES+index;
+            assert(commands[i].GRDA==table);
+            unsigned opposite=MF_HYBRID_LIGHT_VRAM/8+surface*MF_HYBRID_LIGHT_PHASES+
+                (index+MF_HYBRID_LIGHT_PHASES/2)%MF_HYBRID_LIGHT_PHASES;
+            assert(table_color(table,1)==table_color(opposite,0));
+            commands[i].GRDA=reference[i].GRDA;
+        }
+        assert(!memcmp(reference,commands,count*sizeof(reference[0])));
+    }
+}
+static void preview_frame(FILE *file,int camera,unsigned tick)
+{
+    command_count=0;
+    mf_hybrid_draw(camera,tick);
+    for (unsigned i=0;i<command_count;i++) {
+        const SPRITE *c=&commands[i];
+        int source=c->SRCA-__jo_sprite_def[218].adr;
+        int table=c->CTRL==FUNC_Texture ? c->GRDA-MF_HYBRID_LIGHT_VRAM/8 : -1;
+        fprintf(file,"%d,%u,%u,%d,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
+                camera,tick,c->CTRL,source,c->SIZE,c->XA,c->YA,c->XB,c->YB,c->XC,c->YC,c->XD,c->YD,table);
+    }
+}
 static void write_hybrid_preview(void)
 {
     const char *path=getenv("MF_HYBRID_PREVIEW_CSV");
     if (!path) return;
     FILE *file=fopen(path,"w");
     assert(file);
-    for (int camera=0;camera<=1840;camera+=8) {
-        command_count=0;
-        mf_hybrid_draw(camera);
-        for (unsigned i=0;i<command_count;i++) {
-            const SPRITE *c=&commands[i];
-            int source=c->SRCA-__jo_sprite_def[218].adr;
-            fprintf(file,"%d,%u,%d,%u,%d,%d,%d,%d,%d,%d,%d,%d\n",
-                    camera,c->CTRL,source,c->SIZE,c->XA,c->YA,c->XB,c->YB,c->XC,c->YC,c->XD,c->YD);
-        }
-    }
+    for (int camera=1088;camera<=1840;camera+=8)
+        preview_frame(file,camera,(camera-1088)/2%MF_HYBRID_LIGHT_PERIOD);
+    for (unsigned tick=0;tick<MF_HYBRID_LIGHT_PERIOD;tick+=MF_HYBRID_LIGHT_TICK_DIVISOR*2)
+        if(tick!=(1512-1088)/2) preview_frame(file,1512,tick);
     assert(!fclose(file));
 }
+
 #endif
 int jo_sprite_add_8bits_image(const jo_img_8bits *im)
 {
@@ -362,6 +416,7 @@ int main(void)
         check_hybrid(0,1121);
         if (!i) {
             for (int camera=1122;camera<=1840;camera++) check_hybrid(8,camera);
+            check_lighting();
             write_hybrid_preview();
         }
         check_hybrid_reversal(1122); /* X1440 is entering the viewport. */

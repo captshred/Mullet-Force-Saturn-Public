@@ -26,19 +26,19 @@ def background():
     ids = np.frombuffer(wall[:1980], dtype=">u2").reshape(11, 90)
     tiles = np.frombuffer(wall[1980:], dtype="u1").reshape(-1, 8, 8)
     indices = tiles[ids].transpose(0, 2, 1, 3).reshape(88, 720)
-    rgb = colors(palette[indices].astype(">u2").tobytes(), 720)
-    world = Image.new("RGB", (2160, 240), tuple(colors(palette.astype(">u2").tobytes(), 256)[0, 151]))
+    rgb = (channels(palette[indices].astype(">u2").tobytes()) * 255 // 31).reshape(88, 720, 3)
+    world = Image.new("RGB", (2160, 240), tuple(channels(palette.astype(">u2").tobytes())[151] * 255 // 31))
     world.paste(painted)
     world.paste(Image.fromarray(rgb.astype("u1")), (1440, 80))
     return world
 
 
-def colors(bank, width):
+def channels(bank):
     words = np.frombuffer(bank, dtype=">u2").astype(np.int32)
-    return np.stack([((words >> s) & 31) * 255 // 31 for s in (0, 5, 10)], axis=1).reshape(-1, width, 3)
+    return np.stack([(words >> s) & 31 for s in (0, 5, 10)], axis=1)
 
 
-def render(world, camera, commands, texture):
+def render(world, camera, commands, texture, lights):
     # Approximate VDP1 with one affine sample per output pixel per scanline.
     # The trace gives hardware commands, but this is not Saturn raster output.
     pixels = np.zeros((240, 320, 3), dtype=np.uint8)
@@ -46,7 +46,7 @@ def render(world, camera, commands, texture):
     if camera % 128:
         pixels[1:, 0] = np.asarray(world.crop((camera-1, 0, camera, 239)))[:, 0]
     clip = (0, 0, 319, 239)
-    for cmd, source, size, ax, ay, bx, by, cx, cy, dx, dy in commands:
+    for cmd, source, size, ax, ay, bx, by, cx, cy, dx, dy, table in commands:
         if cmd == 8:
             clip = ax, ay, cx, cy
             continue
@@ -60,11 +60,13 @@ def render(world, camera, commands, texture):
             x1 = round(bx+(cx-bx)*v)+160
             x = np.arange(max(x0, clip[0]), min(x1, clip[2])+1)
             u = (x-x0)*(width-1)//max(1, x1-x0)
-            if cmd & 16:
-                u = width-1-u
-            pixels[y, x] = texture[first+round(v*(rows-1)), u]
-    image = Image.fromarray(pixels)
-    return image
+            span = max(1, x1-x0)
+            # Approximate native Gouraud interpolation and additive RGB555.
+            light = lights[table]
+            shift = np.rint(light[0] + (x-x0)[:, None] * (light[1]-light[0]) / span).astype(int)
+            texels = texture[first+round(v*(rows-1)), u]
+            pixels[y, x] = np.clip(texels + shift, 0, 31) * 255 // 31
+    return Image.fromarray(pixels)
 
 
 def main():
@@ -80,40 +82,48 @@ def main():
                        cwd=ROOT, env=env, check=True)
         with trace.open() as file:
             for row in csv.reader(file):
-                camera, *command = map(int, row)
-                traces[camera].append(tuple(command))
-    new = colors(materials.OUTPUT.read_bytes(), materials.WIDTH)
+                camera, tick, *command = map(int, row)
+                traces[camera, tick].append(tuple(command))
+    bank = materials.OUTPUT.read_bytes()
+    texture_size = 2 * materials.WIDTH * materials.HEIGHT * 2
+    texels = channels(bank[:texture_size]).reshape(-1, materials.WIDTH, 3)
+    lights = channels(bank[texture_size:]).reshape(-1, 4, 3) - 16
     world = background()
-    sheet = Image.new("RGB", (640, 548), "#11131a")
+
+    def scroll_view(camera):
+        tick = (camera-1088)//2 % (materials.PHASES * materials.LIGHT_TICK_DIVISOR)
+        return render(world, camera, traces[camera, tick], texels, lights)
+
+    def station_view(tick):
+        return render(world, 1512, traces[1512, tick], texels, lights)
+
+    sheet = Image.new("RGB", (640, 808), "#11131a")
     draw = ImageDraw.Draw(sheet)
-    draw.text((8, 7), "Dance Floor Phase 3A - software approximation", fill="white")
-    for index, (camera, title) in enumerate(STOPS):
+    draw.text((8, 7), "Dance Floor Phase 3B - software approximation", fill="white")
+    stops = [*((scroll_view(c), title) for c, title in STOPS),
+             (station_view(24), "Stationary camera / tick 24"),
+             (station_view(72), "Stationary camera / tick 72")]
+    for index, (image, title) in enumerate(stops):
         x, y = index % 2 * 320, 24 + index // 2 * 260
-        sheet.paste(render(world, camera, traces[camera], new), (x, y))
-        draw.text((x+8, y+242), f"X{camera}: {title}", fill="white")
+        sheet.paste(image, (x, y))
+        draw.text((x+8, y+242), title, fill="white")
     sheet.save(output / "transition.png")
-    wall = world.crop((1440, 0, 2160, 240))
-    plan = ImageDraw.Draw(wall)
-    plan.text((8, 8), "Architectural planning only / world X1440-2159", fill="white")
-    for y in (79, 164):
-        plan.line((0, y, 719, y), fill="#80c8e8")
-    plan.ellipse((350, 59, 370, 79), outline="#ffd18a")
-    plan.text((380, 64), "Future disco ball (X1800)", fill="white")
-    plan.rectangle((435, 100, 655, 162), outline="#ffd18a")
-    plan.text((448, 126), "Future DJ stage (X1875-2095)", fill="white")
-    plan.line((240, 177, 695, 177), fill="#ffd18a")
-    plan.text((245, 182), "Candidate timed play area (X1680-2134)", fill="white")
-    wall.save(output / "plan.png")
+
     frames = []
     for camera in [*range(1088, 1840, 16), 1840]:
-        frame = render(world, camera, traces[camera], new)
+        frame = scroll_view(camera)
         preserved = max(0, min(320, 1441-camera))
         if preserved:
             assert frame.crop((0, 0, preserved, 240)).tobytes() == render(
-                world, camera, (), new).crop((0, 0, preserved, 240)).tobytes()
+                world, camera, (), texels, lights).crop((0, 0, preserved, 240)).tobytes()
         frames.append(frame)
-    frames[0].save(output / "scroll.gif", save_all=True,
-                   append_images=frames[1:] + frames[-2:0:-1], duration=80, loop=0)
+    frames[0].save(output / "scroll.gif", save_all=True, append_images=frames[1:],
+                   duration=80, loop=0)
+
+    stationary = [station_view(tick) for tick in range(0, 240, 6)]
+    assert len({image.tobytes() for image in stationary}) > 20
+    stationary[0].save(output / "lighting.gif", save_all=True,
+                       append_images=stationary[1:], duration=100, loop=0)
 
 
 if __name__ == "__main__":

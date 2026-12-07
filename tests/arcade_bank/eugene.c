@@ -242,7 +242,7 @@ static void zones(int coop)
     mf_game_enter_arcade(&g);
     assert(g.roxie_wave==ARCADE_MAIN && !g.arcade_kos && arcade_quota(&g)==(coop?14:8));
 #if MF_ARCADE_HYBRID
-    assert(!g.dance_floor_entered && !mf_dance_floor_hint(&g));
+    assert(!g.dance_floor_entered && !g.dance_floor_light_tick && !mf_dance_floor_hint(&g));
 #endif
 }
 
@@ -255,10 +255,22 @@ static void joining(void)
     defeat(&g,0);
     int wait=g.arcade_spawn_wait;
     assert(wait==ARCADE_RESPAWN);
+#if MF_ARCADE_HYBRID
+    g.dance_floor_light_tick=MF_HYBRID_LIGHT_PERIOD-1;
+#endif
     g.paused=1;
     for(int t=0;t<130;t++)mf_game_step(&g,0,0);
     assert(g.arcade_kos==1 && g.arcade_spawn_wait==wait);
     g.paused=0;
+#if MF_ARCADE_HYBRID
+    assert(g.dance_floor_light_tick==MF_HYBRID_LIGHT_PERIOD-1);
+    int before=g.camera;
+    mf_game_step(&g,0,0);
+    assert(!g.dance_floor_light_tick && g.camera==before);
+    mf_game_step(&g,0,0);
+    assert(g.dance_floor_light_tick==1 && g.camera==before);
+    wait=g.arcade_spawn_wait;
+#endif
     recover_player(&g,1,1);
     assert(arcade_quota(&g)==14 && mf_enemy_limit(&g)==3);
     assert(g.arcade_kos==1 && g.arcade_spawn_wait==wait);

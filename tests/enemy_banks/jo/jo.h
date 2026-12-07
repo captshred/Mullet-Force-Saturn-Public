@@ -30,6 +30,8 @@ typedef struct {
     unsigned short GRDA, DMMY;
 } SPRITE;
 enum { FUNC_Texture=2, FUNC_UserClip=8, Window_In=0x400, ECdis=0x80, SPdis=0x40 };
+enum { CL_Gouraud=4 };
+void slDMACopy(void *, void *, unsigned);
 bool slSetSprite(SPRITE *, FIXED);
 #endif
 #endif

@@ -2334,6 +2334,7 @@ void mf_game_enter_arcade(mf_game *g)
     g->in_arcade=1;
 #if MF_ARCADE_HYBRID
     g->dance_floor_entered=0;
+    g->dance_floor_light_tick=0;
 #endif
 #if MF_ARCADE_DEATH_VOCALS
     g->enemy_death_vocals=0;
@@ -2724,6 +2725,8 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
         arcade_replenish(g);
 #if MF_ARCADE_HYBRID
         dance_floor_visit(g);
+        if(++g->dance_floor_light_tick==MF_HYBRID_LIGHT_PERIOD)
+            g->dance_floor_light_tick=0;
 #endif
         for(i=0;i<MF_DRUMS;i++) {
             mf_drum *can=&g->drums[i];

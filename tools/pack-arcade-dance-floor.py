@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""Build repeating orthographic arcade materials in Saturn RGB555."""
+"""Pack orthographic wood, nightclub fixtures and indexed wall art for Saturn."""
 import argparse
-from hashlib import sha256
 import math
 from pathlib import Path
 import struct
@@ -10,59 +9,136 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 WIDTH, HEIGHT = 128, 48
+WALL_WIDTH, WALL_HEIGHT = 720, 88
+PHASES = 80
+LIGHT_TICK_DIVISOR = 3
 OUTPUT = ROOT / "assets/arcade-dance-floor/ARHYBRID.BIN"
 
-# Inspired by the separately preserved Image 2 illustration.
-NEON = ((4, 104, 141), (145, 20, 113), (13, 81, 176), (145, 37, 97),
-        (177, 63, 17), (20, 109, 147), (154, 20, 110), (37, 34, 133))
+# Straight neon profile and entrance column sampled from Phase 3A's indexed
+# Image 3 treatment. The column is used only at world X1440–1447.
+WALL_PROFILE = bytes.fromhex(
+    "0f2e53e3e4ef6f65341b635d300ba2a6"
+    "bf7dbcccd9d9d9d9d9d9d9d1d1d1d1d1"
+    "cecececec9c9c9c9bbbbbbbbbb77b5b5"
+    "b5b6b6b4b4b4b4aeacacaca75ea11b32"
+    "611b1ba2acb6c9ced1d1d1f14778ddfd"
+    "efe6e6e6e6e6e6e6"
+)
+ENTRANCE = bytes.fromhex(
+    "a466ac6966ac298622365e5e5c5e238422345b5b312233c8a8321b0a0a0b33cb"
+    "5e36365ea3a7b7c4325fa7a7a76f75791c315b5c5c5e63775d5b311c1c0a1db6"
+    "40231d1b1c2240d97666a35ea3a8698bbaaeac6869b64077cebbbababb7f4a77"
+    "d1c9c9cdcdd94abbd1d1d1d1d9de4777ddd9d9d9d9de4777ddddd9d9d9ee4775"
+    "ddddddd9d9de4775ddddddddd9ee4775ddddddddd9ee477fdddddddedade477f"
+    "ddddd9d9d9de477fddddd9d994d9477fddd9d1d194d9478addd1d1d1d1d94791"
+    "ddd1d1d1d1d94793d3d1d1d1d1dd4791d3d1d1d1cfd94791d3d1d1cfced14891"
+    "d3d1cececdcf4091d0cecec9c9ce4091d0cecec9c9ce4a91cecec9c9c9c94a91"
+    "cac9c9c9bbc94791cac9c9bbbbc94791cac9c9bbbbc92991cac9bbbbbbc9298a"
+    "cac7bbbbbbbb298ac7c7bbbb77bb2991c7c7bbbb77bb298ac7bbbb7777bb2991"
+    "c7bbbb7777bb2991c7bbbb7777bb2991c7bb777776bb2991c7bb777776bb298a"
+    "c7bb7777b6bb298ac7bb7777b677298ac7bb77777777298ac7b7777777bb298a"
+    "c7bb7777b677298ac7bb7777b677298acabbbb77b677298ac7b7bb77b577298a"
+    "c7b77777b677298ac7b777777777298ac7b7777777bb298ac7b7777777bb298a"
+    "c7bb777777bb298ac7bb77b577bb298ab7b777b57777298ac77777b5b677298a"
+    "b777b5b673b52978b5b5b4aeaeb42978b6b4acacac69297869aca763a7663c78"
+    "a8a4a45e5ea3337823365da25e5e3d7f221d1b1b1d1b23c26161363636616ab9"
+    "1c35616160a6b0686332221c1b1b23b068331d1c1c223dcfaca8a46161a6698a"
+    "77aeacae69ae2978c9bbbabab9c0298ad0c97fcdcdcf298ad0cececf93d94758"
+    "d0d0d1d1d9de4791d2d1d1d1d9ee4791d2d3ddddddee475ae8ebddddd9ee475a"
+    "cfd1ddeeeef6475acfd99491914e4796cfd99491914e4796cfd99491914e4796"
+    "cfd99491914e4796cfd99491914e4796cfd99491914e4796cfd99491914e4796"
+)
 
 
 def floor(x, y):
     col, u = divmod(x, 16)
     row, v = divmod(y, 8)
-    tile = (col * 17 + row * 11) % 9
-    # Upright bands suggest reflected neon. Every tile edge remains orthogonal.
-    beam = max(0, 1 - abs(u - (6 + col % 3)) / 7)
-    gloss = beam * (.79 + .28 * math.cos(y * math.tau / HEIGHT)
-                    + .21 * math.cos((y + col * 3) * math.tau / 16))
+    board = (col * 17 + row * 11) % 9 - 4
     if u == 0 or v == 0:
-        return 15, 5 + tile, 28 + tile
-    glint = 15 if u == 1 or v == 1 else 0
-    return tuple(int(base + tile + glint + light * max(0, gloss))
-                 for base, light in zip((16, 8, 34), NEON[col]))
+        return 36, 21, 14
+    # Grain runs lengthwise. Mild gloss is neutral so that runtime lighting
+    # can shift it without replacing the underlying wood color.
+    grain = 6 * math.sin(v * 2.8 + .38 * math.sin(u * .45 + col + row))
+    grain += 3 * math.cos(v * 4 + u * .27 + row * 1.5)
+    gloss = 16 * max(0, 1 - abs(u - 8) / 7) * (.7 + .3 * math.cos(y * math.tau / HEIGHT))
+    bevel = 11 if u == 1 or v == 1 else -6 if u == 15 or v == 7 else 0
+    light = board * 2 + grain + gloss + bevel
+    return int(105 + light), int(64 + .85 * light), int(35 + .62 * light)
 
 
 def ceiling(x, y):
     col, u = divmod(x, 16)
     row, v = divmod(y, 8)
     if u == 0 or v == 0:
-        return 54 + 5 * (row % 2), 13, 76
+        return 42, 24, 53
     panel = 5 * math.sin(u * math.pi / 16) * math.sin(v * math.pi / 8)
     light = (col + 2 * row) % 5 == 1
     if light and 3 <= u <= 12 and 3 <= v <= 5:
-        lights = ((250, 95, 182), (79, 224, 255), (173, 102, 250), (251, 187, 96))
-        color = lights[(col + row) % len(lights)]
-        return color if v == 4 else tuple(ch * 3 // 5 for ch in color)
+        level = 122 if (col + row) % 2 else 147
+        return (level + 8, level, level + 12) if v == 4 else (69, 58, 75)
     if light and 2 <= u <= 13 and 2 <= v <= 6:
-        return 81, 30, 57
-    return int(13 + panel), int(8 + panel), int(23 + panel + (col + row) % 4)
+        return 38, 29, 44
+    return int(14 + panel), int(10 + panel), int(22 + panel + (col + row) % 4)
+
+
+def rgb555(r, g, b):
+    return 0x8000 | b << 10 | g << 5 | r
+
+
+def lighting():
+    # VDP1 mode 4 adds each 5-bit Gouraud channel minus the neutral value 16.
+    # Alternating page orientation shares exact endpoint colors on every strip.
+    hues = ((10, -2, 7), (-2, 9, 11), (0, 2, 12), (8, 0, 12), (10, 5, -2))
+
+    def endpoint(phase, strength):
+        group, beat = divmod(phase % PHASES, 16)
+        envelope = math.sin(math.pi * beat / 16) ** 2
+        return rgb555(*(16 + round(c * envelope * strength) for c in hues[group]))
+
+    tables = bytearray()
+    for strength in (.40, 1.0):
+        for phase in range(PHASES):
+            a, b = endpoint(phase, strength), endpoint(phase + PHASES // 2, strength)
+            tables.extend(struct.pack(">4H", a, b, b, a))
+    return bytes(tables)
 
 
 def pack():
-    return b"".join(struct.pack(">H", 0x8000 | (b >> 3) << 10 | (g >> 3) << 5 | r >> 3)
-                    for material in (floor, ceiling)
-                    for y in range(HEIGHT) for x in range(WIDTH)
-                    for r, g, b in (material(x, y),))
+    texels = (rgb555(r >> 3, g >> 3, b >> 3)
+              for material in (floor, ceiling) for y in range(HEIGHT) for x in range(WIDTH)
+              for r, g, b in (material(x, y),))
+    return b"".join(struct.pack(">H", word) for word in texels) + lighting()
+
+
+def wall_pixels():
+    for y, base in enumerate(WALL_PROFILE):
+        # One 16-pixel panel period. End pixels share the same base color;
+        # the recessed bevel is inside each panel and never at a repeat seam.
+        strip = bytearray([base] * 16)
+        if 17 <= y < 57:
+            strip[6:10] = bytes((0x77, 0x4a, 0x29, 0x77))
+        yield ENTRANCE[y*8:y*8+8] + (strip * 45)[:WALL_WIDTH-8]
+
+
+def pack_wall():
+    pixels = tuple(wall_pixels())
+    tiles = {}
+    ids = []
+    for y in range(0, WALL_HEIGHT, 8):
+        for x in range(0, WALL_WIDTH, 8):
+            tile = b"".join(row[x:x+8] for row in pixels[y:y+8])
+            ids.append(tiles.setdefault(tile, len(tiles)))
+    return b"".join(struct.pack(">H", i) for i in ids) + b"".join(tiles)
 
 
 def validate_wall(data):
-    # Existing ARPAL, 90x11 tile IDs followed by 550 opaque indexed tiles.
-    assert len(data) == 90 * 11 * 2 + 550 * 64
     wall_ids = [value for value, in struct.iter_unpack(">H", data[:90 * 11 * 2])]
-    assert set(wall_ids) == set(range(550))
+    assert data == pack_wall()
     assert 0 not in data[90 * 11 * 2:]
-    assert sha256(data).hexdigest() == "f92d360451e05a3c7086d04aad7442628e864d9e3cf1ac400d5742fcf5488e38"
-
+    for y, row in enumerate(wall_pixels()):
+        body = row[8:]
+        assert body[:16] == body[16:32] and body[0] == body[15], y
+        assert all(body[x] == body[x % 16] for x in range(len(body))), y
 
     arcade_map = (ROOT / "assets/mega-arcade/ARMAP.BIN").read_bytes()
     arcade_ids = [value for value, in struct.iter_unpack(">H", arcade_map)]
@@ -81,8 +157,9 @@ def validate_wall(data):
 
 
 def images(bank):
+    words = struct.iter_unpack(">H", bank[:2 * WIDTH * HEIGHT * 2])
     colors = [tuple(((word >> shift) & 31) * 255 // 31 for shift in (0, 5, 10))
-              for word, in struct.iter_unpack(">H", bank)]
+              for word, in words]
     for i in range(2):
         image = Image.new("RGB", (WIDTH, HEIGHT))
         image.putdata(colors[i * WIDTH * HEIGHT:(i + 1) * WIDTH * HEIGHT])
@@ -93,9 +170,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--preview-dir", type=Path)
     args = parser.parse_args()
-    bank = pack()
+    bank, wall = pack(), pack_wall()
+    validate_wall(wall)
     OUTPUT.write_bytes(bank)
+    OUTPUT.with_name("DANCEWAL.BIN").write_bytes(wall)
     if args.preview_dir:
         args.preview_dir.mkdir(parents=True, exist_ok=True)
-        for name, image in zip(("floor", "ceiling"), images(bank)):
+        for name, image in zip(("wood", "ceiling"), images(bank)):
             image.save(args.preview_dir / f"{name}.png")
+        palette = struct.iter_unpack(">H", (ROOT / "assets/mega-arcade/ARPAL.BIN").read_bytes())
+        wall_image = Image.frombytes("P", (WALL_WIDTH, WALL_HEIGHT), b"".join(wall_pixels()))
+        wall_image.putpalette([((v >> s) & 31) * 255 // 31 for v, in palette for s in (0, 5, 10)])
+        wall_image.convert("RGB").save(args.preview_dir / "wall.png")

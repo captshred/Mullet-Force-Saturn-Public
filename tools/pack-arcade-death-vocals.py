@@ -21,6 +21,7 @@ BRUCE_HURT_PROGRAM = 2
 BRUCE_HURT_RATE = 7796
 ACTIVE_GATE_DB = -25
 PCM8_PEAK_LIMIT = 127
+DANCE_FLOOR_GAIN = .85
 
 
 def active_rms(samples, rate):
@@ -71,13 +72,17 @@ def convert(source, target_rms):
     gain = min(target_rms / active_rms(pcm, RATE), PCM8_PEAK_LIMIT / peak)
     quantized = np.rint(pcm * gain)
     assert abs(quantized).max() <= PCM8_PEAK_LIMIT
+    approved_rms = active_rms(quantized, RATE)
+    quantized = np.rint(quantized * DANCE_FLOOR_GAIN)
     new_rms = active_rms(quantized, RATE)
     pcm = quantized.astype("i1").tobytes()
     info = dict(source_sha256=digest(source), source_frames=frames, source_channels=channels,
                 source_bits=8, source_rate=rate, trim_start=first, trim_end=frames-end,
                 pcm_sha256=digest(pcm), pcm_frames=len(pcm), pcm_channels=1,
                 pcm_bits=8, pcm_rate=RATE, peak=int(abs(quantized).max()),
-                previous_active_rms=round(old_rms, 4), active_rms=round(new_rms, 4),
+                previous_active_rms=round(old_rms, 4), approved_active_rms=round(approved_rms, 4),
+                active_rms=round(new_rms, 4), gain_multiplier=DANCE_FLOOR_GAIN,
+                relative_to_approved_db=round(20 * log10(new_rms / approved_rms), 3),
                 relative_to_bruce_db=round(20 * log10(new_rms / target_rms), 3))
     return pcm, info
 

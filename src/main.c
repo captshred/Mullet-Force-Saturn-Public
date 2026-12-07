@@ -885,7 +885,7 @@ static void draw_game(void)
     mf_street_draw(street,street_palette.id,camera);
 #if MF_ARCADE_HYBRID
     if (game.in_arcade && mf_enemy_bank_current() == &mf_arcade_bank_spec)
-        mf_hybrid_draw(camera);
+        mf_hybrid_draw(camera,game.dance_floor_light_tick);
 #endif
 #if MF_MEGA_ARCADE
     if(!game.in_arcade) {

@@ -145,6 +145,11 @@ const mf_enemy_bank_spec mf_arcade_bank_spec={
 _Static_assert(MF_ROXIE_BYTES<=71680u,"Roxie texture budget exceeded");
 _Static_assert(MF_SHARED_BYTES+MF_ROXIE_BYTES+71680u+16384u+HYBRID_BYTES<=458488u,"Arcade reserves exceeded");
 
+#if MF_ARCADE_HYBRID
+_Static_assert(0x10000u+MF_SHARED_BYTES+MF_ROXIE_BYTES+71680u+16384u+HYBRID_BYTES
+               <=MF_HYBRID_LIGHT_VRAM,"Arcade textures and props overlap lighting tables");
+#endif
+
 static void draw_pose(unsigned frame,int x,int y,int height,int direction,int flash)
 {
     if(!resident)return;

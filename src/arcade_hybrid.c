@@ -25,7 +25,7 @@ int mf_hybrid_load(int first)
     int size=0;
     char *data=jo_fs_read_file_in_dir("ARHYBRID.BIN","COMBAT",&size);
     if (!data) return 0;
-    int ok=size==MF_HYBRID_TEXTURE_BYTES;
+    int ok=size==MF_HYBRID_TEXTURE_BYTES+MF_HYBRID_LIGHT_BYTES;
     for (int surface=0;ok && surface<MF_HYBRID_TEXTURE_DEFS;surface++) {
         jo_img image = {
             .width=MF_HYBRID_TEXTURE_WIDTH, .height=MF_HYBRID_TEXTURE_HEIGHT,
@@ -34,6 +34,12 @@ int mf_hybrid_load(int first)
         textures[surface]=jo_sprite_add(&image);
         slDMAWait();
         ok=textures[surface]==first+surface;
+    }
+    if (ok) {
+        /* Immutable tables avoid races with the previous frame's VDP1 reads. */
+        slDMACopy(data+MF_HYBRID_TEXTURE_BYTES,
+                  (void *)(JO_VDP1_VRAM+MF_HYBRID_LIGHT_VRAM),MF_HYBRID_LIGHT_BYTES);
+        slDMAWait();
     }
     jo_free(data);
     return ok;
@@ -50,7 +56,7 @@ int mf_hybrid_validate(int first, unsigned offset)
             return 0;
         offset += TEXTURE_BYTES;
     }
-    return 1;
+    return offset<=MF_HYBRID_LIGHT_VRAM;
 }
 
 unsigned mf_hybrid_cycle(void)
@@ -82,7 +88,7 @@ static const struct { unsigned short scale; unsigned char floor, ceiling; } dept
 #undef DEPTH_ROW
 #undef DEPTH_SCALE
 
-void mf_hybrid_draw(int camera)
+void mf_hybrid_draw(int camera, unsigned light_tick)
 {
     int left=MF_HYBRID_START-camera+1;
     int right=MF_HYBRID_END-camera;
@@ -91,6 +97,7 @@ void mf_hybrid_draw(int camera)
     if (right>=SCREEN_WIDTH) right=SCREEN_WIDTH-1;
     int center=camera+SCREEN_WIDTH/2-1;
     int depth=FIRST_DEPTH;
+    unsigned phase=light_tick/MF_HYBRID_LIGHT_TICK_DIVISOR;
     clip(left,right,0,SCREEN_HEIGHT-1,depth--);
     for (int surface=0;surface<MF_HYBRID_TEXTURE_DEFS;surface++) {
         int step=8/(int)strips, rows=MF_HYBRID_TEXTURE_HEIGHT/(int)strips;
@@ -111,9 +118,15 @@ void mf_hybrid_draw(int camera)
                 int b=(x+PAGE_WIDTH)*depth_rows[top_row].scale/4096;
                 int c=(x+PAGE_WIDTH)*depth_rows[bottom_row].scale/4096;
                 if ((a>right-160 && d>right-160) || (b<=left-160 && c<=left-160)) continue;
+                unsigned page_phase=phase;
+                if (page%2) {
+                    page_phase+=MF_HYBRID_LIGHT_PHASES/2;
+                    if (page_phase>=MF_HYBRID_LIGHT_PHASES) page_phase-=MF_HYBRID_LIGHT_PHASES;
+                }
                 SPRITE command = {
                     .CTRL=FUNC_Texture,
-                    .PMOD=Window_In | ECdis | SPdis | (5 << 3),
+                    .PMOD=Window_In | ECdis | SPdis | (5 << 3) | CL_Gouraud,
+                    .GRDA=MF_HYBRID_LIGHT_VRAM/8+surface*MF_HYBRID_LIGHT_PHASES+page_phase,
                     .SRCA=(offset+row*(MF_HYBRID_TEXTURE_HEIGHT/8)*TEXTURE_ROW_BYTES)/8,
                     .SIZE=((MF_HYBRID_TEXTURE_WIDTH/8)<<8) | rows,
                     .XA=a, .XB=b-1, .XC=c-1, .XD=d,
