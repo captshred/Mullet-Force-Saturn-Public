@@ -200,7 +200,7 @@ static void dev_draw_menu(void)
 #if MF_MEGA_ARCADE
     jo_print(5, 10, "UP/DOWN  A SELECT  B BACK");
 #if MF_ARCADE_HYBRID
-    if (game.in_arcade) jo_print(1, 21, "C QUADS  RIGHT+C CO-OP STRESS");
+    if (game.in_arcade) jo_print(1, 21, "C STRIPS  RIGHT+C CO-OP STRESS");
 #endif
 #else
     jo_print(5, 20, "UP/DOWN  A SELECT  B BACK");
@@ -221,7 +221,7 @@ static void dev_pause_input(unsigned buttons, unsigned held)
         if (held & MF_RIGHT) {
             if (mf_hybrid_stress(&game)) game.paused=0;
             else jo_print(1, 22, "CLEAR ARCADE WITH BOTH HEROES");
-        } else jo_printf(1, 22, "HYBRID QUADS %02d", (int)mf_hybrid_cycle());
+        } else jo_printf(1, 22, "HYBRID STRIPS %02d", (int)mf_hybrid_cycle());
         return;
     }
 #else
@@ -280,7 +280,7 @@ static void dev_camera_input(unsigned held, unsigned pressed)
 #if MF_ARCADE_HYBRID
     if (game.in_arcade) {
         maximum=MF_HYBRID_END-320;
-        if (pressed & MF_C) jo_printf(1, 22, "HYBRID QUADS %02d", (int)mf_hybrid_cycle());
+        if (pressed & MF_C) jo_printf(1, 22, "HYBRID STRIPS %02d", (int)mf_hybrid_cycle());
     }
 #endif
 #endif

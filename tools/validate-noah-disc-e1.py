@@ -72,6 +72,11 @@ def eugene_payloads():
     assert len(tone) == manifest["bytes"] and sha256(tone).hexdigest() == manifest["sha256"]
     assert 0x80000 - manifest["address"] - len(tone) == manifest["free"] > 0
     files["COMBAT/DEATHVOX.TON"] = tone
+    from importlib import import_module
+    packer = import_module("pack-arcade-hybrid-image2")
+    hybrid = packer.OUTPUT.read_bytes()
+    assert len(hybrid) == 2 * 160 * 32 * 2 and hybrid == packer.pack(), "Approved Image 2 textures"
+    files["COMBAT/ARHYBRID.BIN"] = hybrid
     return files
 
 

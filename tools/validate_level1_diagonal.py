@@ -152,7 +152,11 @@ ARCADE_DEATH_VOCALS_PHASE1A_DELTA = {
     "src/arcade_death_transport.h", "src/arcade_death_vocal_data.h", "src/arcade_death_vocals.h",
     "tools/pack-arcade-death-vocals.py", "tests/arcade_bank/death_vocals.c",
 }
-PHASE_DELTA |= HQ_DELTA | ARCADE_HYBRID_PHASE1A_DELTA | ARCADE_DEATH_VOCALS_PHASE1A_DELTA
+ARCADE_HYBRID_IMAGE2_PHASE2A_DELTA = {
+    "assets/arcade-hybrid-image2/ARHYBRID.BIN", "tools/pack-arcade-hybrid-image2.py",
+}
+PHASE_DELTA |= (HQ_DELTA | ARCADE_HYBRID_PHASE1A_DELTA | ARCADE_DEATH_VOCALS_PHASE1A_DELTA
+                | ARCADE_HYBRID_IMAGE2_PHASE2A_DELTA)
 
 
 BRUCE_ASSET_TREE = "84dd2903d3f8120e663a718d025a8ce9eb235f06"
@@ -247,6 +251,7 @@ def validate_hq_scope():
         HQ_DELTA | bruce_scope() | drop_zone_sequence.SCOPE
         | level1_housekeeping.SCOPE | ARCADE_ENEMY_BANK_PHASE_B_DELTA | ROXIE_COMBAT_PHASE_C_DELTA | EUGENE_COMBAT_PHASE_B_DELTA | ARCADE_EXPANSION_DELTA | CLOSED_HAT_DELTA
         | ARCADE_HYBRID_PHASE1A_DELTA | ARCADE_DEATH_VOCALS_PHASE1A_DELTA
+        | ARCADE_HYBRID_IMAGE2_PHASE2A_DELTA
     )
     assert changed <= scope, changed - scope
     return scope

@@ -338,7 +338,8 @@ if [[ ${MF_NOAH_RUN:-0} == 1 ]]; then
 fi
 if [[ $eugene_combat == 1 ]]; then
     sha256sum assets/eugene/EUGENE[01].BIN tools/pack-eugene.py \
-      assets/arcade-death-vocals/{DEATHVOX.TON,manifest.json} tools/pack-arcade-death-vocals.py >> build/SOURCE-SHA256SUMS.txt
+      assets/arcade-death-vocals/{DEATHVOX.TON,manifest.json} tools/pack-arcade-death-vocals.py \
+      assets/arcade-hybrid-image2/ARHYBRID.BIN tools/pack-arcade-hybrid-image2.py >> build/SOURCE-SHA256SUMS.txt
 fi
 source_hash=$(sha256sum build/SOURCE-SHA256SUMS.txt | cut -d' ' -f1)
 printf '#define MF_BUILD_SOURCE "%s"\n' "$source_hash" >> build/build-info.h
@@ -538,7 +539,8 @@ if [[ ${MF_NOAH_RUN:-0} == 1 ]]; then
         cp assets/roxie/ROXIE[01].BIN build/cd/COMBAT/
         arcade_bank_args+=(--arcade-enemy-bank)
         if [[ $eugene_combat == 1 ]]; then
-            cp assets/eugene/EUGENE[01].BIN assets/arcade-death-vocals/DEATHVOX.TON build/cd/COMBAT/
+            cp assets/eugene/EUGENE[01].BIN assets/arcade-death-vocals/DEATHVOX.TON \
+              assets/arcade-hybrid-image2/ARHYBRID.BIN build/cd/COMBAT/
             arcade_bank_args+=(--eugene)
             printf 'Eugene Combat Phase B: enabled\n' >> build/BUILD-INFO.txt
         fi
