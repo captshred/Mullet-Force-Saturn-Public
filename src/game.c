@@ -1,5 +1,8 @@
 #include "performance_audit.h"
 #include "game.h"
+#if MF_ARCADE_DEATH_VOCALS
+#include "arcade_death_vocals.h"
+#endif
 #if MF_ARCADE_HYBRID
 #include "arcade_hybrid.h"
 #endif
@@ -528,9 +531,19 @@ void mf_game_init(mf_game *g)
 #endif
 }
 #if MF_LEVEL1_STAGE_CLEAR
-static void stage_defeat(mf_game *g,int index)
+static void stage_defeat(mf_game *g,int index,int owner)
 {
     /* Called only at the live-HP -> DYING edge, never from despawn/respawn. */
+#if MF_ARCADE_DEATH_VOCALS
+    static const unsigned char cues[] = {
+        [MF_ENEMY_ROXIE]=MF_DEATH_VOCAL_ROXIE, [MF_ENEMY_EUGENE]=MF_DEATH_VOCAL_EUGENE
+    };
+    unsigned kind=g->enemy_class[index];
+    if (g->in_arcade && kind<sizeof(cues) && cues[kind])
+        g->enemy_death_vocals|=((cues[kind]<<1)|(owner&1))<<(index*MF_DEATH_VOCAL_SLOT_BITS);
+#else
+    (void)owner;
+#endif
 #if MF_ROXIE_COMBAT
     if(g->in_arcade && (g->enemy_class[index]==MF_ENEMY_ROXIE
 #if MF_EUGENE_COMBAT
@@ -1219,7 +1232,7 @@ static void fire_damage(mf_game *g,mf_enemy *e,int ignite,int owner)
         e->state=MF_ENEMY_DYING;e->timer=30;e->vx=0;e->burn=e->burn_clock=0;
         g->score+=MF_ENEMY_DEFEAT_SCORE;g->events|=MF_IMPACT;
 #if MF_LEVEL1_STAGE_CLEAR
-        stage_defeat(g,(int)(e-g->enemies));
+        stage_defeat(g,(int)(e-g->enemies),owner);
 #endif
     }
 #if MF_ROXIE_COMBAT
@@ -2160,7 +2173,7 @@ static void player_hits(mf_game *g,mf_player *p)
             impact(g,e->x/256,e->y/256,p->bat?contact_height(p,84):48);if(!e->hp){
                 g->score+=MF_ENEMY_DEFEAT_SCORE;
 #if MF_LEVEL1_STAGE_CLEAR
-                stage_defeat(g,i);
+                stage_defeat(g,i,(int)(p-g->players));
 #endif
             }
         }
@@ -2303,6 +2316,9 @@ void mf_game_enter_arcade(mf_game *g)
 {
     int coop=g->players[0].active && g->players[1].active;
     g->in_arcade=1;
+#if MF_ARCADE_DEATH_VOCALS
+    g->enemy_death_vocals=0;
+#endif
     g->victory_state=MF_VICTORY_FADE_IN;
     g->victory_tick=MF_VICTORY_FADE_TICKS-1;
     g->camera=g->camera_floor=0;
@@ -2432,6 +2448,9 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
     g->events=0;
 #if MF_ROXIE_COMBAT
     g->roxie_events=0;
+#if MF_ARCADE_DEATH_VOCALS
+    g->enemy_death_vocals=0;
+#endif
 #if MF_EUGENE_COMBAT
     g->eugene_events=0;
 #endif

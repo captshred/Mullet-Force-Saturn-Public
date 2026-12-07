@@ -4,6 +4,9 @@
 #include "game.h"
 #include "music.h"
 #include "music_data.h"
+#if MF_ARCADE_DEATH_VOCALS
+#include "arcade_death_transport.h"
+#endif
 #if MF_MEGA_ARCADE
 #include "mega_arcade_data.h"
 #endif
@@ -146,6 +149,11 @@ static int bruce_overlap, bruce_overlap_seen, bruce_laugh_played;
 static unsigned bruce_overlap_at;
 /* Song IDs start at zero independently of the SCSP addresses. */
 enum { BRUCE_JUMP_SONG, BRUCE_CHARGE_SONG, BRUCE_HURT_SONG, BRUCE_LAUGH_SONG, BRUCE_DEATH_CUE };
+#if MF_ARCADE_DEATH_VOCALS
+enum { DEATH_VOCAL_ADDR = BRUCE_SFX_SEQ_ADDR + MF_BRUCE_SEQ_BYTES };
+_Static_assert(!(DEATH_VOCAL_ADDR & 3) && DEATH_VOCAL_ADDR + MF_DEATH_VOCAL_BYTES <= 0x80000,
+               "Arcade death vocals exceed SCSP RAM");
+#endif
 typedef char bruce_sfx_ram_bound[BRUCE_SFX_SEQ_ADDR+MF_BRUCE_SEQ_BYTES<=0x80000?1:-1];
 static const unsigned char bruce_sfx_ticks[4]=MF_BRUCE_SFX_MIN_TICKS;
 static const unsigned char bruce_cue_priority[]={3,2,0,1,4};
@@ -344,7 +352,11 @@ int mf_music_init(void)
 #if MF_VEHICLE_AMBUSH
     /* Preserve all six stock map entries. One more describes the standalone
        vehicle bank. Padding covers the SDK's word-sized initialization copy. */
+#if MF_ARCADE_DEATH_VOCALS
+    unsigned int extended_map[40]={0};
+#else
     unsigned int extended_map[36]={0};
+#endif
     static const unsigned char car_entries[]={
 #if MF_BRUCE_RUNTIME
         0x02,CAR_TON_ADDR>>16,(CAR_TON_ADDR>>8)&255,CAR_TON_ADDR&255,0x80,0,MF_BRUCE_TON_BYTES>>8,MF_BRUCE_TON_BYTES&255,
@@ -352,6 +364,10 @@ int mf_music_init(void)
         0x80,0,MF_BRUCE_SEQ_BYTES>>8,MF_BRUCE_SEQ_BYTES&255,
 #else
         0x02,CAR_TON_ADDR>>16,(CAR_TON_ADDR>>8)&255,CAR_TON_ADDR&255,0x80,0,CAR_TON_BYTES>>8,CAR_TON_BYTES&255,
+#endif
+#if MF_ARCADE_DEATH_VOCALS
+        DEATH_VOCAL_BANK,DEATH_VOCAL_ADDR>>16,(DEATH_VOCAL_ADDR>>8)&255,DEATH_VOCAL_ADDR&255,
+        0x80,0,MF_DEATH_VOCAL_BYTES>>8,MF_DEATH_VOCAL_BYTES&255,
 #endif
         0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff
     };
@@ -365,6 +381,8 @@ int mf_music_init(void)
     for(unsigned i=0;i<sizeof(car_entries);i++)
         ((unsigned char *)extended_map)[MF_CUSTOM_MAP_BYTES-8+i]=car_entries[i];
     map=(char *)extended_map;
+    _Static_assert(2*(MF_CUSTOM_MAP_BYTES-8+sizeof(car_entries))<=sizeof(extended_map),
+                   "SND_Init copies the map length in words");
     size=MF_CUSTOM_MAP_BYTES-8+sizeof(car_entries);
     car_sound_triggered=car_sound_playing=car_sound_setup=0;
 #endif
@@ -398,6 +416,11 @@ int mf_music_init(void)
     car_safe_at=0;
     ok=bruce_cd_upload("BSFX.SEQ",MF_BRUCE_SEQ_BYTES,BRUCE_SFX_SEQ_ADDR)&&ok;
 #endif
+#endif
+#if MF_ARCADE_DEATH_VOCALS
+    int vocal_bytes=0;
+    char *vocal_tone=jo_fs_read_file_in_dir("DEATHVOX.TON","COMBAT",&vocal_bytes);
+    ok=upload_data(vocal_tone,vocal_bytes,MF_DEATH_VOCAL_BYTES,DEATH_VOCAL_ADDR)&&ok;
 #endif
     *(volatile unsigned char *)0x25a004e1=0;
     slSoundOnWait();
@@ -461,6 +484,12 @@ static int start_music(int song)
 #if MF_MEGA_ARCADE
 static int arcade_sequence;
 static unsigned music_stop_tick;
+#if MF_ARCADE_DEATH_VOCALS
+void mf_music_enemy_defeats(unsigned requests)
+{
+    if (ready && arcade_sequence) vocal_enqueue(requests);
+}
+#endif
 typedef char arcade_sequence_fits[MF_ARCADE_SEQ_BYTES<=MF_STAGE_SEQ_BYTES?1:-1];
 
 int mf_music_set_arcade(int interior)
@@ -539,6 +568,9 @@ int mf_music_section_reset(unsigned now, int post_bruce)
 
     car_sound_update(0, 0, 0);
     if (car_sound_playing) return 0;
+#if MF_ARCADE_DEATH_VOCALS
+    if (!vocal_reset()) return 0;
+#endif
     for (port = 0; port < 8; ++port) {
         if (stopped & (1u << port)) continue;
         if (SND_StopSeq(port) != SND_RET_SET) return 0;
@@ -618,7 +650,12 @@ void mf_music_update(int started,int paused,int events,unsigned int now)
         /* A collision awaiting a replacement must not become a stale hit on resume. */
         if(paused)for(i=0;i<3;i++)combat[i].pending=-1;
     }
-    if(paused)return;
+    if(paused) {
+#if MF_ARCADE_DEATH_VOCALS
+        if (arcade_sequence) vocal_service(now,0,1);
+#endif
+        return;
+    }
     for(i=0;i<3;i++)sfx_wait[i]=elapsed>=sfx_wait[i]?0:sfx_wait[i]-elapsed;
     if(protected) {
         for(i=0;i<3;i++) {
@@ -651,4 +688,8 @@ void mf_music_update(int started,int paused,int events,unsigned int now)
 #endif
         combat_update(i,i==2?(int)(events&(MF_WORLD_IMPACT|MF_BRUCE_SFX_LAND|MF_VEHICLE_WARNING)):events,now,elapsed);
     }
+#if MF_ARCADE_DEATH_VOCALS
+    if (arcade_sequence)
+        vocal_service(now,(combat[0].pending==6)|((combat[1].pending==6)<<1),0);
+#endif
 }

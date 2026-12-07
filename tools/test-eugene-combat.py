@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory(prefix='mf-eugene-combat-') as tmp:
     executable = Path(tmp) / 'combat'
     flags = Path(tmp) / 'build-info.h'
     flags.write_text((root / "build/build-info.h").read_text())
-    hybrid = ['-DMF_ARCADE_HYBRID=1'] if args.hybrid else []
+    hybrid = ['-DMF_ARCADE_HYBRID=1', '-DMF_ARCADE_DEATH_VOCALS=1'] if args.hybrid else []
     subprocess.run(['cc', '-std=c99', '-Wall', '-Wextra', '-Werror',
                     '-fsanitize=undefined', '-fno-sanitize-recover=all',
                     '-include', str(flags), '-Isrc',
@@ -29,3 +29,9 @@ with tempfile.TemporaryDirectory(prefix='mf-eugene-combat-') as tmp:
                     'tests/arcade_bank/eugene.c', 'src/bruce.c', 'src/arcade_hud.c', '-o', str(executable)],
                    cwd=root, check=True)
     subprocess.run([str(executable)], cwd=root, check=True)
+    if args.hybrid:
+        subprocess.run(['cc', '-std=c99', '-Wall', '-Wextra', '-Werror',
+                        '-fsanitize=undefined', '-ffunction-sections', '-fdata-sections', '-Wl,--gc-sections',
+                        '-Itests/sound_mock', '-Isrc', 'tests/arcade_bank/death_vocals.c',
+                        '-o', str(executable)], cwd=root, check=True)
+        subprocess.run([str(executable)], cwd=root, check=True)

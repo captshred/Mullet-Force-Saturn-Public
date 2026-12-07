@@ -181,6 +181,9 @@ typedef struct {
 #if MF_EUGENE_COMBAT
     unsigned char eugene_events, arcade_spawn_wait, arcade_spawn_mix, arcade_kos, arcade_coop;
     mf_eugene_actor eugene[MF_ENEMIES];
+#if MF_ARCADE_DEATH_VOCALS
+    unsigned short enemy_death_vocals;
+#endif
     mf_eugene_shot eugene_shots[MF_EUGENE_SHOTS];
 #endif
 #endif

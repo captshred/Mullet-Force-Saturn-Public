@@ -1,0 +1,8 @@
+#ifndef MF_ARCADE_DEATH_VOCALS_H
+#define MF_ARCADE_DEATH_VOCALS_H
+
+/* Cue values are one plus the program index in DEATHVOX.TON. */
+enum { MF_DEATH_VOCAL_NONE, MF_DEATH_VOCAL_ROXIE, MF_DEATH_VOCAL_EUGENE };
+enum { MF_DEATH_VOCAL_SLOT_BITS = 4, MF_DEATH_VOCAL_SLOT_MASK = 15 };
+
+#endif

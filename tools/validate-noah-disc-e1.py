@@ -65,7 +65,14 @@ def roxie_payloads():
 
 def eugene_payloads():
     root = ARCADE_ASSETS.parent / "eugene"
-    return {f"COMBAT/EUGENE{i}.BIN": (root / f"EUGENE{i}.BIN").read_bytes() for i in range(2)}
+    files = {f"COMBAT/EUGENE{i}.BIN": (root / f"EUGENE{i}.BIN").read_bytes() for i in range(2)}
+    vocals = root.parent / "arcade-death-vocals"
+    manifest = json.loads((vocals / "manifest.json").read_text())
+    tone = (vocals / "DEATHVOX.TON").read_bytes()
+    assert len(tone) == manifest["bytes"] and sha256(tone).hexdigest() == manifest["sha256"]
+    assert 0x80000 - manifest["address"] - len(tone) == manifest["free"] > 0
+    files["COMBAT/DEATHVOX.TON"] = tone
+    return files
 
 
 def validate_payloads(files, mega_arcade=False, arcade_enemy_bank=False, eugene=False):

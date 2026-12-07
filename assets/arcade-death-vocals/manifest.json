@@ -1,0 +1,44 @@
+{
+  "address": 505948,
+  "bytes": 15516,
+  "sha256": "6469653e82c813a7663f84225af6fee03f359eb5d615816609781b0900985d00",
+  "free": 2824,
+  "samples": [
+    {
+      "name": "bimbo.wav",
+      "source_sha256": "d5b222b093ddfd24ef1b9097e64562105e0ecb8756471426b5d3d1fd08270e1b",
+      "source_frames": 26543,
+      "source_channels": 2,
+      "source_bits": 8,
+      "source_rate": 44100,
+      "trim_start": 166,
+      "trim_end": 0,
+      "pcm_sha256": "89e8a835577b4da142d1d9ce3291bbc0ce71c013be5f97de351f0b46bb885300",
+      "pcm_frames": 6595,
+      "pcm_channels": 1,
+      "pcm_bits": 8,
+      "pcm_rate": 11025,
+      "peak": 56,
+      "offset": 128,
+      "allocated_bytes": 6600
+    },
+    {
+      "name": "dweeb.wav",
+      "source_sha256": "2b1b0d5aa247d5360a57b607d4ea5a8bf401ab0cd9e6093d022263e2fde2569c",
+      "source_frames": 35317,
+      "source_channels": 2,
+      "source_bits": 8,
+      "source_rate": 44100,
+      "trim_start": 196,
+      "trim_end": 0,
+      "pcm_sha256": "18c3e9402842d14034f4f9eefecf3e928ae7c91d4e204e133b112b77a6847763",
+      "pcm_frames": 8781,
+      "pcm_channels": 1,
+      "pcm_bits": 8,
+      "pcm_rate": 11025,
+      "peak": 56,
+      "offset": 6728,
+      "allocated_bytes": 8788
+    }
+  ]
+}

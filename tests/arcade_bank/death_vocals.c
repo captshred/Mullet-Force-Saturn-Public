@@ -1,0 +1,117 @@
+#include <assert.h>
+#include <stdio.h>
+
+#define MF_LEVEL1_PROGRESSION 1
+#define MF_MEGA_ARCADE 1
+#define MF_BRUCE_RUNTIME 1
+#define MF_VEHICLE_AMBUSH 1
+#define MF_RICKY_ENEMY 1
+#define MF_LEVEL1_STAGE_CLEAR 1
+#define MF_ARCADE_DEATH_VOCALS 1
+typedef signed char Sint8;
+#define JO_PARENT_DIR ".."
+int GFS_NameToId(Sint8 *);
+void jo_fs_cd(const char *);
+char *jo_fs_read_file_in_dir(const char *,const char *,int *);
+int SND_CtrlDirMidi(int,int,int,int,int,int);
+#include "../../src/music.c"
+
+static unsigned starts[2], stops, channel_mask, rejected, bank_writes, volume_writes;
+
+static unsigned impact_at[2], impact_stops, vocal_at[2];
+static int verify_mix;
+
+int SND_SetSeqVl(int port,int volume,int fade)
+{
+    assert(!fade);
+    if (port==7) {
+        assert(volume==90);
+        ++volume_writes;
+    } else assert((port==5 || port==6) && volume==MF_SFX_VOLUME);
+    return SND_RET_SET;
+}
+
+int SND_StartSeq(int port,int bank,int song,int priority)
+{
+    assert((port==5 || port==6) && !bank && song==6 && priority==MF_SFX_PRIORITY);
+    impact_at[port-5]=audio_tick;
+    return SND_RET_SET;
+}
+int SND_StopSeq(int port)
+{
+    assert(port==5);
+    ++impact_stops;
+    return SND_RET_SET;
+}
+int SND_PauseSeq(int port){(void)port;return SND_RET_SET;}
+int SND_ContSeq(int port){(void)port;return SND_RET_SET;}
+void SND_GetSeqStat(SndSeqStat *status,int port){(void)port;status->mode=SND_MD_STOP;}
+
+int SND_CtrlDirMidi(int port,int priority,int command,int channel,int a,int b)
+{
+    static int program[DEATH_VOCAL_CHANNELS];
+    assert(port==7 && priority==0 && channel>=0 && channel<DEATH_VOCAL_CHANNELS);
+    switch(command) {
+    case 0:
+        assert(a==60 && !b && (channel_mask&(1u<<channel)));
+        channel_mask&=~(1u<<channel);
+        ++stops;
+        break;
+    case 1:
+        if (rejected) { --rejected; return 1; }
+        assert(a==60 && b==110 && !(channel_mask&(1u<<channel)));
+        channel_mask|=1u<<channel;
+        ++starts[program[channel]];
+        if (verify_mix) vocal_at[program[channel]]=audio_tick;
+        break;
+    case 3:
+        assert(a==32 && b==3);
+        ++bank_writes;
+        break;
+    case 4:
+        assert(a>=0 && a<2 && !b);
+        program[channel]=a;
+        break;
+    default: assert(0);
+    }
+    return SND_RET_SET;
+}
+
+int main(void)
+{
+    /* P1 Roxie, P2 Eugene and a second Roxie in a single tick. */
+    vocal_enqueue(2u|(5u<<4)|(2u<<8));
+    vocal_service(10,3,0);
+    assert(!bank_writes);
+    rejected=1;
+    vocal_service(11,0,0);
+    assert(starts[0]==1 && starts[1]==1 && bank_writes==3);
+    vocal_service(12,0,0);
+    assert(starts[0]==2 && starts[1]==1 && channel_mask==7 && bank_writes==3 && volume_writes==1);
+    vocal_enqueue(4);
+    vocal_service(13,0,0);
+    assert(channel_mask==7 && !stops);
+    vocal_service(60,0,1);
+    assert(!channel_mask && stops==3);
+    vocal_service(63,0,1);
+    assert(starts[1]==1);
+    vocal_service(64,0,0);
+    assert(starts[1]==2 && channel_mask);
+    vocal_enqueue(2);
+    assert(vocal_reset());
+    vocal_service(65,0,0);
+    assert(!channel_mask && stops==4 && starts[0]==2 && starts[1]==2);
+    ready=arcade_sequence=verify_mix=1;
+    music_state=MUSIC_ARCADE;
+    audio_tick=70;
+    combat[0].playing=1;
+    combat[0].ends_at=80;
+    mf_music_enemy_defeats(2u|(5u<<4));
+    mf_music_update(1,0,MF_COMBAT_CONNECT(0)|MF_COMBAT_CONNECT(1),71);
+    assert(impact_stops==1 && !impact_at[0] && !vocal_at[0]);
+    assert(impact_at[1]==71 && vocal_at[1]==71);
+    mf_music_update(1,0,0,72);
+    assert(impact_at[0]==72 && vocal_at[0]==72 && channel_mask==3);
+    assert(music_state==MUSIC_ARCADE && !mf_music_protected());
+    puts("PASS arcade vocals: original impact gain/timing, overlap, command retry, pause and reset");
+}

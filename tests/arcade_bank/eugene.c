@@ -69,10 +69,18 @@ static void combat(void)
     fire_damage(&g,e,1,0);
     assert(e->state==MF_ENEMY_DYING && g.score==score+MF_ENEMY_DEFEAT_SCORE && g.stage_kills==kos+1);
     assert((g.eugene_events&MF_EUGENE_SFX_DEFEAT) && !(g.events&MF_COMBAT_HUMAN_DEATH(0)));
+#if MF_ARCADE_DEATH_VOCALS
+    assert(g.enemy_death_vocals==(MF_DEATH_VOCAL_EUGENE<<1));
+    assert(g.events&MF_COMBAT_CONNECT(0));
+    g.enemy_death_vocals=0;
+#endif
     fire_damage(&g,e,1,0);
     assert(g.score==score+MF_ENEMY_DEFEAT_SCORE && g.stage_kills==kos+1);
     for(int i=0;i<30;i++)eugene_step(&g,0);
     assert(e->state==MF_ENEMY_ABSENT);
+#if MF_ARCADE_DEATH_VOCALS
+    assert(!g.enemy_death_vocals);
+#endif
 }
 
 static void player_contacts(void)
@@ -92,6 +100,9 @@ static void player_contacts(void)
         player_hits(&g,p);
         int cost=attack==3?3:attack==2?2:1;
         assert(e->hp==MF_EUGENE_HP-cost && e->state==MF_ENEMY_HURT);
+#if MF_ARCADE_DEATH_VOCALS
+        assert(!g.enemy_death_vocals);
+#endif
         assert(g.eugene[0].strong_hurt==(attack>=2));
         assert(mf_hud_enemy_slot(&g,0)==0);
         player_hits(&g,p);
@@ -100,6 +111,10 @@ static void player_contacts(void)
         player_hits(&g,p);
         assert(e->state==MF_ENEMY_DYING && g.stage_kills==1);
         assert(!(g.events&MF_COMBAT_HUMAN_DEATH(0)));
+#if MF_ARCADE_DEATH_VOCALS
+        assert(g.enemy_death_vocals==(MF_DEATH_VOCAL_EUGENE<<1));
+        assert(g.events&MF_COMBAT_CONNECT(0));
+#endif
     }
     uint16_t tiles[4096]={0},colors[256]={0};
     mf_hud_upload(tiles,colors);
@@ -115,7 +130,15 @@ static void defeat(mf_game *g,int slot)
     mf_enemy *e=&g->enemies[slot];
     e->hp=1;
     int ko=g->arcade_kos, score=g->score, global=g->stage_kills;
+#if MF_ARCADE_DEATH_VOCALS
+    g->enemy_death_vocals=0; /* The fixture advances spawn/defeat helpers directly. */
+#endif
     fire_damage(g,e,1,0);
+#if MF_ARCADE_DEATH_VOCALS
+    unsigned cue=g->enemy_class[slot]==MF_ENEMY_EUGENE?MF_DEATH_VOCAL_EUGENE:MF_DEATH_VOCAL_ROXIE;
+    assert((g->enemy_death_vocals>>(slot*MF_DEATH_VOCAL_SLOT_BITS)&MF_DEATH_VOCAL_SLOT_MASK)
+           ==(cue<<1));
+#endif
     fire_damage(g,e,1,0);
     assert(g->arcade_kos==ko+1 && g->stage_kills==global+1);
     assert(g->score==score+MF_ENEMY_DEFEAT_SCORE && e->state==MF_ENEMY_DYING);

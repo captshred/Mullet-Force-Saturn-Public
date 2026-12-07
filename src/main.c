@@ -1576,6 +1576,9 @@ static void update(void)
 #endif
         MF_PERF_END(MF_PERF_LOGIC,logic_start);
         MF_PERF_BEGIN(audio_start);
+#if MF_ARCADE_DEATH_VOCALS
+        mf_music_enemy_defeats(game.enemy_death_vocals);
+#endif
         mf_music_update(game.started,game.paused,game.events,now);
         MF_PERF_END(MF_PERF_AUDIO,audio_start);
 #if MF_MEGA_ARCADE
