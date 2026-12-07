@@ -25,7 +25,7 @@ int SND_SetSeqVl(int port,int volume,int fade)
 {
     assert(!fade);
     if (port==7) {
-        assert(volume==90);
+        assert(volume==105);
         ++volume_writes;
     } else assert((port==5 || port==6) && volume==MF_SFX_VOLUME);
     return SND_RET_SET;

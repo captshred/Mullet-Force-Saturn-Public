@@ -1,8 +1,16 @@
 {
   "address": 505948,
   "bytes": 15516,
-  "sha256": "6469653e82c813a7663f84225af6fee03f359eb5d615816609781b0900985d00",
+  "sha256": "1b20fa2a66e94fc4346165d4599c30c6eabfd26268cc64e6276738329ac246b9",
   "free": 2824,
+  "rms_reference": {
+    "bank": "BSFX.TON",
+    "program": 2,
+    "rate": 7796,
+    "block_ms": 20,
+    "relative_gate_db": -25,
+    "active_rms": 31.7082
+  },
   "samples": [
     {
       "name": "bimbo.wav",
@@ -13,12 +21,15 @@
       "source_rate": 44100,
       "trim_start": 166,
       "trim_end": 0,
-      "pcm_sha256": "89e8a835577b4da142d1d9ce3291bbc0ce71c013be5f97de351f0b46bb885300",
+      "pcm_sha256": "fe8a34c878a99a1b8e78a07279e6f99808f7429f5d4c0ebb6e135de56190fd06",
       "pcm_frames": 6595,
       "pcm_channels": 1,
       "pcm_bits": 8,
       "pcm_rate": 11025,
-      "peak": 56,
+      "peak": 96,
+      "previous_active_rms": 18.4364,
+      "active_rms": 31.7135,
+      "relative_to_bruce_db": 0.001,
       "offset": 128,
       "allocated_bytes": 6600
     },
@@ -31,12 +42,15 @@
       "source_rate": 44100,
       "trim_start": 196,
       "trim_end": 0,
-      "pcm_sha256": "18c3e9402842d14034f4f9eefecf3e928ae7c91d4e204e133b112b77a6847763",
+      "pcm_sha256": "2ab32bf24c2e35b458abdfdff6f87407d6086b99f233cf9a2c5c8a679c0e9e04",
       "pcm_frames": 8781,
       "pcm_channels": 1,
       "pcm_bits": 8,
       "pcm_rate": 11025,
-      "peak": 56,
+      "peak": 127,
+      "previous_active_rms": 12.3686,
+      "active_rms": 28.0383,
+      "relative_to_bruce_db": -1.068,
       "offset": 6728,
       "allocated_bytes": 8788
     }

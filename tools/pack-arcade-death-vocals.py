@@ -4,23 +4,52 @@ import argparse
 from hashlib import sha256
 import io
 import json
+from math import log10
 from pathlib import Path
+import struct
 import wave
 import zipfile
 
 from level1_audio import build_ton
+from level1_housekeeping import sample
 
 ROOT = Path(__file__).resolve().parents[1]
 RATE = 11025
 ADDRESS = 505948
 NAMES = ("bimbo.wav", "dweeb.wav")
+BRUCE_HURT_PROGRAM = 2
+BRUCE_HURT_RATE = 7796
+ACTIVE_GATE_DB = -25
+PCM8_PEAK_LIMIT = 127
+
+
+def active_rms(samples, rate):
+    """RMS of samples in ~20 ms blocks within 25 dB of peak block RMS."""
+    import numpy as np
+
+    blocks = np.array_split(samples, max(1, round(len(samples) / (rate * .020))))
+    power = [np.mean(block ** 2) for block in blocks]
+    gate = max(power) * 10 ** (ACTIVE_GATE_DB / 10)
+    active = np.concatenate([block for block, mean in zip(blocks, power) if mean >= gate])
+    return float(np.sqrt(np.mean(active ** 2)))
+
+
+def bruce_hurt_reference():
+    import numpy as np
+
+    bank = (ROOT / "assets/bruce-sfx/BSFX.TON").read_bytes()
+    layer, offset = sample(bank, BRUCE_HURT_PROGRAM)
+    frames = struct.unpack_from(">H", bank, layer + 8)[0]
+    assert bank[layer + 3] & 0xf0 == 0x10 and bank[layer + 15] == 0
+    pcm = np.frombuffer(bank[offset:offset + frames], dtype="i1").astype(float)
+    return active_rms(pcm, BRUCE_HURT_RATE)
 
 
 def digest(data):
     return sha256(data).hexdigest()
 
 
-def convert(source):
+def convert(source, target_rms):
     import numpy as np
     from scipy.signal import resample_poly
 
@@ -37,11 +66,19 @@ def convert(source):
     pcm -= pcm.mean()
     pcm[:16] *= np.linspace(0, 1, 16)
     pcm[-64:] *= np.linspace(1, 0, 64)
-    pcm = np.rint(pcm * 56 / abs(pcm).max()).astype("i1").tobytes()
+    peak = abs(pcm).max()
+    old_rms = active_rms(np.rint(pcm * 56 / peak), RATE)
+    gain = min(target_rms / active_rms(pcm, RATE), PCM8_PEAK_LIMIT / peak)
+    quantized = np.rint(pcm * gain)
+    assert abs(quantized).max() <= PCM8_PEAK_LIMIT
+    new_rms = active_rms(quantized, RATE)
+    pcm = quantized.astype("i1").tobytes()
     info = dict(source_sha256=digest(source), source_frames=frames, source_channels=channels,
                 source_bits=8, source_rate=rate, trim_start=first, trim_end=frames-end,
                 pcm_sha256=digest(pcm), pcm_frames=len(pcm), pcm_channels=1,
-                pcm_bits=8, pcm_rate=RATE, peak=max(abs(x if x < 128 else x-256) for x in pcm))
+                pcm_bits=8, pcm_rate=RATE, peak=int(abs(quantized).max()),
+                previous_active_rms=round(old_rms, 4), active_rms=round(new_rms, 4),
+                relative_to_bruce_db=round(20 * log10(new_rms / target_rms), 3))
     return pcm, info
 
 
@@ -49,11 +86,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     args = parser.parse_args()
+    target_rms = bruce_hurt_reference()
     samples, report = [], []
     with zipfile.ZipFile(args.archive) as archive:
         for name in NAMES:
             member, = (item for item in archive.namelist() if Path(item).name == name)
-            pcm, info = convert(archive.read(member))
+            pcm, info = convert(archive.read(member), target_rms)
             samples.append(dict(pcm=pcm, frames=len(pcm), rate=RATE, root=60,
                                 bits=8, loop=False, tl=0))
             report.append(dict(name=name, **info))
@@ -66,7 +104,10 @@ def main():
     out.mkdir(exist_ok=True)
     (out / "DEATHVOX.TON").write_bytes(tone)
     (out / "manifest.json").write_text(json.dumps(dict(address=ADDRESS, bytes=len(tone),
-        sha256=digest(tone), free=0x80000-ADDRESS-len(tone), samples=report), indent=2) + "\n")
+        sha256=digest(tone), free=0x80000-ADDRESS-len(tone),
+        rms_reference=dict(bank="BSFX.TON", program=BRUCE_HURT_PROGRAM, rate=BRUCE_HURT_RATE,
+                           block_ms=20, relative_gate_db=ACTIVE_GATE_DB,
+                           active_rms=round(target_rms, 4)), samples=report), indent=2) + "\n")
     ticks = [(s["frames"]*60 + RATE-1)//RATE for s in samples]
     (ROOT / "src/arcade_death_vocal_data.h").write_text(
         "#ifndef MF_ARCADE_DEATH_VOCAL_DATA_H\n#define MF_ARCADE_DEATH_VOCAL_DATA_H\n"
