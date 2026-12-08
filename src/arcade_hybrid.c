@@ -14,10 +14,29 @@ enum {
 
 static int textures[MF_HYBRID_TEXTURE_DEFS] = {-1, -1};
 static unsigned strips = 4;
+static int stage_first = -1;
+
+/* Rear-plane world X and projected screen Y from approved Candidate B.
+   The bottom endpoints carry their own room depth row. */
+static const struct {
+    unsigned char width, height, top, bottom, top_row, bottom_row;
+    short top_left, top_right, bottom_left, bottom_right;
+} stage[] = {
+    {88,  5, 159, 166, 0, 2, 1890, 2103, 1890, 2103},
+    {88,  8, 166, 172, 2, 2, 1890, 2103, 1890, 2103},
+    {72,  8, 133, 142, 1, 0, 1967, 2043, 1955, 2058},
+    {24, 27,  48,  83, 0, 0, 1985, 2024, 1985, 2024},
+};
+_Static_assert(sizeof(stage)/sizeof(stage[0]) == MF_DJ_STAGE_DEFS, "DJ stage definitions");
+
+static unsigned texture_bytes(unsigned width, unsigned height)
+{
+    return (width * height * 2u + 31u) & ~31u;
+}
 
 void mf_hybrid_invalidate(void)
 {
-    textures[0] = textures[1] = -1;
+    textures[0] = textures[1] = stage_first = -1;
 }
 
 int mf_hybrid_load(int first)
@@ -42,7 +61,26 @@ int mf_hybrid_load(int first)
         slDMAWait();
     }
     jo_free(data);
-    return ok;
+    if (!ok) return 0;
+
+    /* Release the larger hybrid upload before reading the stage suffix. */
+    data=jo_fs_read_file_in_dir("DJSTAGE.BIN","COMBAT",&size);
+    if (!data) return 0;
+    ok=size==MF_DJ_STAGE_BYTES;
+    unsigned offset=0;
+    int stage_base=first+MF_HYBRID_TEXTURE_DEFS;
+    for (unsigned i=0;ok && i<MF_DJ_STAGE_DEFS;i++) {
+        unsigned bytes=texture_bytes(stage[i].width,stage[i].height);
+        if (offset+bytes>(unsigned)size) { ok=0; break; }
+        jo_img image={.width=stage[i].width,.height=stage[i].height,.data=(jo_color *)(data+offset)};
+        ok=jo_sprite_add(&image)==stage_base+(int)i;
+        slDMAWait();
+        offset+=bytes;
+    }
+    jo_free(data);
+    if (!ok || offset!=MF_DJ_STAGE_BYTES) return 0;
+    stage_first=stage_base;
+    return 1;
 }
 
 int mf_hybrid_validate(int first, unsigned offset)
@@ -55,6 +93,14 @@ int mf_hybrid_validate(int first, unsigned offset)
             __jo_sprite_def[id].adr * 8u != offset)
             return 0;
         offset += TEXTURE_BYTES;
+    }
+    if (stage_first!=first+MF_HYBRID_TEXTURE_DEFS) return 0;
+    for (unsigned i=0;i<MF_DJ_STAGE_DEFS;i++) {
+        int id=stage_first+(int)i;
+        if (jo_sprite_get_width(id)!=stage[i].width || jo_sprite_get_height(id)!=stage[i].height ||
+            __jo_sprite_pic[id].color_mode!=COL_32K || __jo_sprite_def[id].adr*8u!=offset)
+            return 0;
+        offset+=texture_bytes(stage[i].width,stage[i].height);
     }
     return offset<=MF_HYBRID_LIGHT_VRAM;
 }
@@ -88,7 +134,37 @@ static const struct { unsigned short scale; unsigned char floor, ceiling; } dept
 #undef DEPTH_ROW
 #undef DEPTH_SCALE
 
-void mf_hybrid_draw(int camera, unsigned light_tick)
+static int stage_x(int world, int center, unsigned row)
+{
+    return (world-center)*depth_rows[row].scale/depth_rows[0].scale;
+}
+
+static void draw_stage(int camera)
+{
+    if (stage_first<0) return;
+    int center=camera+SCREEN_WIDTH/2-1;
+    for (unsigned i=0;i<MF_DJ_STAGE_DEFS;i++) {
+        int a=stage_x(stage[i].top_left,center,stage[i].top_row);
+        int b=stage_x(stage[i].top_right,center,stage[i].top_row);
+        int d=stage_x(stage[i].bottom_left,center,stage[i].bottom_row);
+        int c=stage_x(stage[i].bottom_right,center,stage[i].bottom_row);
+        if ((b<=-160 && c<=-160) || (a>=160 && d>=160)) continue;
+        SPRITE command={
+            /* Replacement RGB555 with transparent zero (ball silhouette).
+               Keep the SDK system clip active and disable texture end codes. */
+            .CTRL=FUNC_Texture, .PMOD=ECdis | (5 << 3),
+            .SRCA=__jo_sprite_def[stage_first+i].adr,
+            .SIZE=((stage[i].width/8)<<8) | stage[i].height,
+            .XA=a, .XB=b-1, .XC=c-1, .XD=d,
+            .YA=stage[i].top-120, .YB=stage[i].top-120,
+            .YC=stage[i].bottom-121, .YD=stage[i].bottom-121,
+        };
+        /* After the room surfaces and clip restore, before shadows and actors. */
+        slSetSprite(&command,jo_int2fixed(RESTORE_DEPTH-1-(int)i));
+    }
+}
+
+static void draw_room(int camera, unsigned light_tick)
 {
     int left=MF_HYBRID_START-camera+1;
     int right=MF_HYBRID_END-camera;
@@ -138,4 +214,10 @@ void mf_hybrid_draw(int camera, unsigned light_tick)
         }
     }
     clip(0,SCREEN_WIDTH-1,0,SCREEN_HEIGHT-1,RESTORE_DEPTH);
+}
+
+void mf_hybrid_draw(int camera, unsigned light_tick)
+{
+    draw_room(camera,light_tick);
+    draw_stage(camera);
 }

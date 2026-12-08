@@ -80,7 +80,8 @@ def eugene_payloads():
     assert hybrid == packer.pack(), "Dance Floor materials"
     wall = packer.OUTPUT.with_name("DANCEWAL.BIN").read_bytes()
     packer.validate_wall(wall)
-    files.update({"COMBAT/ARHYBRID.BIN": hybrid, "COMBAT/DANCEWAL.BIN": wall})
+    files["COMBAT/ARHYBRID.BIN"] = hybrid
+    files.update(import_module("validate-dj-stage").payloads())
     victory = root.parent / "bruce-victory"
     report = json.loads((victory / "manifest.json").read_text())
     for name, section in (("YOUWIN.SEQ", "jingle"), ("CHUG.TON", "chug")):

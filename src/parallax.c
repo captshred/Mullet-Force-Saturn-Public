@@ -17,7 +17,7 @@ enum {
     DANCE_WALL_COLUMNS = MF_HYBRID_WIDTH / 8,
     DANCE_WALL_FIRST_ROW = 10, DANCE_WALL_ROWS = 11,
     DANCE_WALL_MAP_BYTES = DANCE_WALL_COLUMNS * DANCE_WALL_ROWS * 2,
-    DANCE_WALL_TILES = 28,
+    DANCE_WALL_TILES = MF_DJ_WALL_TILES,
     DANCE_WALL_BYTES = DANCE_WALL_MAP_BYTES + DANCE_WALL_TILES * 64,
     HYBRID_BACKDROP_TILES = 1 + DANCE_WALL_TILES
 };
@@ -455,7 +455,7 @@ static int world_install(void)
     if(background==&arcade) {
         _Static_assert(DANCE_WALL_BYTES + MF_ARCADE_BLOCKS*512u <= MF_WORLD_RAW_BYTES,
                        "Dance wall overlaps expanded arcade tiles");
-        if(!world_asset_read("DANCEWAL.BIN",dance_wall,DANCE_WALL_BYTES))return 0;
+        if(!world_asset_read("DJWALL.BIN",dance_wall,DANCE_WALL_BYTES))return 0;
         for(i=0;i<DANCE_WALL_MAP_BYTES;i+=2)
             if(((unsigned)dance_wall[i]<<8)+dance_wall[i+1]>=DANCE_WALL_TILES)return 0;
     }

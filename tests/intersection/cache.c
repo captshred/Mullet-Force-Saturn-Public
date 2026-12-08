@@ -1,7 +1,12 @@
+#define _GNU_SOURCE
+#include <sys/mman.h>
+#include <stdint.h>
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 #define JO_MALLOC_TRY_REUSE_BLOCK 1
+#define JO_PARENT_DIR ".."
+void jo_fs_cd(const char *path);
 void *jo_malloc_with_behaviour(unsigned,int);
 #include "parallax.c"
 unsigned char street_a0[131072],street_b0[131072];
@@ -86,17 +91,50 @@ static void load(void) {
  for(unsigned i=0;i<1664;i++)world_upload(i,i);
  world_cache_reset();
 }
+#if MF_ARCADE_HYBRID
+static unsigned arcade_pins, arcade_far_pins;
+static unsigned char expected_wall[DANCE_WALL_BYTES];
+
+static unsigned arcade_pattern(int col,int y)
+{
+ if(col<180) {
+  if(col<0)col=0;
+  unsigned at=((col/16*MF_ARCADE_ROWS+y)*16+col%16)*2;
+  return (unsigned)map_data[at]<<8 | map_data[at+1];
+ }
+ if(y<10 || y>=21)return MF_ARCADE_TILES;
+ if(col>=270)col=269;
+ unsigned at=((y-10)*90+col-180)*2;
+ return MF_ARCADE_TILES+1+((unsigned)expected_wall[at]<<8)+expected_wall[at+1];
+}
+
+static unsigned arcade_word(unsigned source,int row,int pair)
+{
+ if(source==MF_ARCADE_TILES)return 0x9797;
+ const unsigned char *tile=source<MF_ARCADE_TILES?packed_heap+source*64:
+     expected_wall+DANCE_WALL_MAP_BYTES+(source-MF_ARCADE_TILES-1)*64;
+ unsigned at=row*8+pair*2;
+ return (unsigned)tile[at]<<8 | tile[at+1];
+}
+#endif
 static void visible(int camera) {
  world_rect view=world_window(camera);
  for(int col=view.left;col<view.right;col++)for(int y=view.top;y<view.bottom;y++) {
   unsigned physical=(unsigned)col&127,p=((unsigned short *)street_b0)[physical/64*4096+y*64+physical%64];
   assert((p&0xf000)==0x1000 && !(p&1));unsigned slot=(p&4095)/2;assert(slot<1664);
-  unsigned source=world_render_pattern(col,y);assert(world_source[slot]==source && world_slot[source]==(int)slot);
+  unsigned source=world_render_pattern(col,y);
+#if MF_ARCADE_HYBRID
+  if(world_arcade)assert(source==arcade_pattern(col,y));
+#endif
+  assert(world_source[slot]==source && world_slot[source]==(int)slot);
   for(int row=0;row<8;row++)for(int pair=0;pair<4;pair++) {
    unsigned word=((unsigned short *)street_a0)[slot*32+row*4+pair];
    int source_col=col<0?0:col>=MF_INTERSECTION_WIDTH/8?MF_INTERSECTION_WIDTH/8-1:col;
    unsigned at=(y*8+row)*MF_INTERSECTION_WIDTH+source_col*8+pair*2;
    unsigned expected=col<160 && y<7?0:(panorama[at]<<8)|panorama[at+1];
+#if MF_ARCADE_HYBRID
+   if(world_arcade)expected=arcade_word(source,row,pair);
+#endif
    assert(word==expected);
   }
  }
@@ -107,6 +145,49 @@ static void update(int camera) {
  unsigned short before[1664];memcpy(before,world_source,sizeof before);world_map_update(camera);
  unsigned count=0;for(unsigned i=0;i<1664;i++)count+=before[i]!=world_source[i];uploads+=count;if(count>peak)peak=count;
 }
+#if MF_ARCADE_HYBRID
+static void check_dj_streaming(void)
+{
+ uintptr_t page=MF_WORLD_PACK_ADDRESS & ~(uintptr_t)0xfff;
+ size_t mapped_bytes=MF_WORLD_PACK_LIMIT-page;
+ void *room=mmap((void *)page,mapped_bytes,PROT_READ|PROT_WRITE,
+                 MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED_NOREPLACE,-1,0);
+ assert(room==(void *)page);
+ file("assets/arcade-dance-floor/DJWALL.BIN",expected_wall,sizeof expected_wall);
+ memcpy(dance_wall,expected_wall,sizeof expected_wall);
+ background=&arcade;
+ world_arcade=1;
+ file("assets/mega-arcade/ARPACK.BIN",world_packed,MF_ARCADE_PACK_BYTES);
+ file("assets/mega-arcade/AROFF.BIN",world_offsets,MF_ARCADE_OFFSET_BYTES);
+ file("assets/mega-arcade/ARMAP.BIN",world_chunks,MF_ARCADE_MAP_BYTES);
+ assert(world_expand());
+ for(unsigned i=0;i<1664;i++)world_upload(i,i);
+ world_cache_reset();
+ unsigned previous_peak=peak;
+ peak=0;
+ for(int reverse=0;reverse<2;reverse++)for(int i=0;i<=1840;i++) {
+  int camera=reverse?1840-i:i;
+  update(camera);
+  visible(camera);
+  if(i)visible(camera+(reverse?1:-1));
+  unsigned pinned=0;
+  for(unsigned j=0;j<MF_ARCADE_TILES+HYBRID_BACKDROP_TILES;j++)pinned+=refs[j]!=0;
+  if(pinned>arcade_pins)arcade_pins=pinned;
+  if(camera==1840 && pinned>arcade_far_pins)arcade_far_pins=pinned;
+ }
+ unsigned sequential=peak;
+ const int jumps[]={1122,1840,1440,1700,1838,1840,1280,1600,0,1840};
+ for(unsigned i=0;i<sizeof(jumps)/sizeof(jumps[0]);i++){
+  update(jumps[i]);
+  visible(jumps[i]);
+ }
+ assert(arcade_pins==1320 && arcade_far_pins==257);
+ printf("PASS DJ wall streamed both directions and rapid jumps: %u pinned peak, %u far-right, %u sequential tile uploads peak (%u B)\n",
+        arcade_pins,arcade_far_pins,sequential,sequential*64);
+ peak=previous_peak;
+ assert(!munmap(room,mapped_bytes));
+}
+#endif
 int main(void) {
  check_pack_read();
  load();
@@ -136,4 +217,7 @@ int main(void) {
  }
  assert(!world_decode(MF_INTERSECTION_BLOCKS));
  printf("PASS diagonal tile codec, all cameras both ways, current and prior ring guards pinned, VRAM bounds, cold resets and invalid streams. Peak %u tile uploads (%u bytes).\n",sequential_peak,sequential_peak*64);
+#if MF_ARCADE_HYBRID
+ check_dj_streaming();
+#endif
 }

@@ -12,7 +12,8 @@ with tempfile.TemporaryDirectory(prefix='intersection-tests-') as d:
  # These fixtures compile the exterior profile without the arcade-only game ABI.
  build_info = R/'build/build-info.h'
  fixture_info = Path(d)/'build-info.h'
- fixture_info.write_text(build_info.read_text().replace(
+ native_profile = build_info.read_text()
+ fixture_info.write_text(native_profile.replace(
      '#define MF_ROXIE_COMBAT 1\n', '#define MF_ROXIE_COMBAT 0\n').replace(
      '#define MF_EUGENE_COMBAT 1\n', '#define MF_EUGENE_COMBAT 0\n'))
  common=['cc','-std=c99','-g','-fsanitize=undefined','-fno-sanitize-recover=all','-ffunction-sections','-fdata-sections','-include',str(fixture_info),'-I'+d,'-I'+str(R/'src'),'-I'+str(R/'build'),'-Wl,--gc-sections']
@@ -22,7 +23,12 @@ with tempfile.TemporaryDirectory(prefix='intersection-tests-') as d:
   if path=='tests/ricky/jump-chain.c':unit.write_text(source.replace('c<=960','c<=MF_WORLD_CAMERA_MAX').replace('<=1254*256','<=MF_WORLD_RIGHT*256'))
   if path=='tests/ricky/combat.c':unit.write_text(source.replace('assert(g.stage==MF_STAGE_SETTLING);','assert(g.stage==MF_STAGE_LEVEL1);g.stage=MF_STAGE_SETTLING;g.stage_timer=MF_STAGE_SETTLE_TICKS;'))
   if path=='tests/bat_command_buffer_test.c':unit.write_text(source.replace('return original_fast_bat_tests();','return 0;'))
-  run([*common,'-I'+str(R/'tests'),*(['-I'+str(R/'tests/parallax_mock')] if path.endswith('/cache.c') else []),str(unit),*(['src/game.c'] if path in ('tests/punch_combo_test.c','tests/bat_command_buffer_test.c') else []),'-o',exe]);run([exe])
+  cache_flags = []
+  if path.endswith('/cache.c'):
+   cache_flags.append('-I'+str(R/'tests/parallax_mock'))
+   if '#define MF_EUGENE_COMBAT 1' in native_profile:
+    cache_flags.extend(['-DMF_ARCADE_HYBRID=1', '-DMF_MEGA_ARCADE=1'])
+  run([*common,'-I'+str(R/'tests'),*cache_flags,str(unit),*(['src/game.c'] if path in ('tests/punch_combo_test.c','tests/bat_command_buffer_test.c') else []),'-o',exe]);run([exe])
  # Reuse the approved three-enemy renderer fixtures against current main/code.
  # The renderer fixture also expects the original exterior upload order.
  fixture_info.write_text(fixture_info.read_text().replace(
