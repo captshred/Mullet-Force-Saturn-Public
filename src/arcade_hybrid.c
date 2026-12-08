@@ -155,7 +155,7 @@ static int stage_x(int world, int center, unsigned row)
     return (world-center)*depth_rows[row].scale/depth_rows[0].scale;
 }
 
-static void draw_stage(int camera)
+static __attribute__((noinline)) void draw_stage(int camera, unsigned tick)
 {
     if (stage_first<0) return;
     int center=camera+SCREEN_WIDTH/2-1;
@@ -175,6 +175,12 @@ static void draw_stage(int camera)
             .YA=stage[i].top-120, .YB=stage[i].top-120,
             .YC=stage[i].bottom-121, .YD=stage[i].bottom-121,
         };
+        if (i==1) {
+            /* Reuse the floor ramp and reverse the sweep at mid-cycle. */
+            unsigned phase=(tick<120?tick:240-tick)>>3;
+            command.PMOD|=CL_Gouraud;
+            command.GRDA=MF_HYBRID_LIGHT_VRAM/8+phase;
+        }
         /* After the room surfaces and clip restore, before shadows and actors. */
         slSetSprite(&command,jo_int2fixed(RESTORE_DEPTH-1-(int)i));
     }
@@ -332,13 +338,28 @@ static __attribute__((noinline,optimize("Os"))) void draw_disco_ball(int center,
     }
 }
 
+static __attribute__((noinline)) void draw_equalizer(int camera,int center,unsigned tick)
+{
+    /* Dim only the luminous ends of three existing cabinet bands.
+       The shared peak recurs at the room-clock loop boundary. */
+    if (camera<1680 || tick<8) return;
+    for (unsigned band=0;band<3;band++) {
+        unsigned step=(tick+band*5u)&15u;
+        unsigned cover=step<4 ? 3-step : (step-4)>>2;
+        if (cover)
+            disco_glint(1993+(int)band*11-center,band==1?151:154,
+                        5,cover,DISCO_RGB(2,0,3),702,0);
+    }
+}
+
 void mf_hybrid_draw(int camera, unsigned light_tick)
 {
+    if (light_tick>=MF_HYBRID_LIGHT_PERIOD) light_tick=0;
     draw_room(camera,light_tick);
-    draw_stage(camera);
+    draw_stage(camera,light_tick);
     if (stage_first<0 || camera+SCREEN_WIDTH<=MF_HYBRID_START+1) return;
     int center=camera+SCREEN_WIDTH/2-1;
-    if (light_tick>=MF_HYBRID_LIGHT_PERIOD) light_tick=0;
     draw_reflections(center,light_tick);
     draw_disco_ball(center,light_tick);
+    draw_equalizer(camera,center,light_tick);
 }

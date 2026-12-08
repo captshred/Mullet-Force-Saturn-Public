@@ -119,17 +119,26 @@ bool slSetSprite(SPRITE *command,FIXED depth)
 }
 
 static unsigned peak_commands[2], peak_stage;
-static unsigned peak_effects[3], peak_abc[2][3];
+static unsigned peak_effects[3], peak_abc[2][3], peak_booth[2];
 
 static unsigned trim_disco_commands(int camera)
 {
-    unsigned count[3]={0,0,0};
+    unsigned count[4]={0,0,0,0};
     unsigned first=command_count;
+    for (unsigned i=0;i<command_count;i++) {
+        if (depths[i]==708*65536) {
+            assert(commands[i].GRDA>=MF_HYBRID_LIGHT_VRAM/8);
+            assert(commands[i].GRDA<MF_HYBRID_LIGHT_VRAM/8+MF_HYBRID_LIGHT_PHASES);
+            assert(commands[i].SRCA==__jo_sprite_def[221].adr);
+            commands[i].GRDA=0;
+            commands[i].PMOD&=~CL_Gouraud;
+        }
+    }
     while (first && depths[first-1]<=705*65536) --first;
     for (unsigned i=first;i<command_count;i++) {
         const SPRITE *c=&commands[i];
         int depth=depths[i]/65536;
-        assert(depth>=703 && depth<=705 && camera>=1122);
+        assert(depth>=702 && depth<=705 && camera>=1122);
         if (i) assert(depths[i]<=depths[i-1]);
         assert(!c->GRDA);
         if (depth==703) {
@@ -138,12 +147,15 @@ static unsigned trim_disco_commands(int camera)
         } else {
             assert(c->CTRL==FUNC_Polygon && c->PMOD==(ECdis | SPdis) && (c->COLR&0x8000));
         }
-        ++count[depth-703];
+        if (depth==702) {
+            assert(camera>=1680 && c->YA>=25 && c->YC<=37);
+            ++count[3];
+        } else ++count[depth-703];
     }
-    assert(count[0]<=3 && count[1]<=4 && count[2]<=3);
+    assert(count[0]<=3 && count[1]<=4 && count[2]<=3 && count[3]<=3);
     for (unsigned i=0;i<3;i++) if (peak_effects[i]<count[i]) peak_effects[i]=count[i];
     command_count=first;
-    return count[0]+count[1]+count[2];
+    return count[0]+count[1]+count[2]+count[3];
 }
 static unsigned check_stage_commands(int camera)
 {
@@ -339,6 +351,7 @@ static void check_disco_motion(unsigned strips)
         for (unsigned tick=0;tick<MF_HYBRID_LIGHT_PERIOD;tick++) {
             command_count=0;
             mf_hybrid_draw(camera,tick);
+            if (command_count>peak_booth[strips==16]) peak_booth[strips==16]=command_count;
             unsigned facets=0, stars=0, spots=0, room=command_count;
             while (room && depths[room-1]<=705*65536) {
                 int depth=depths[--room]/65536;
@@ -361,9 +374,9 @@ static void preview_frame(FILE *file,FILE *effects,int camera,unsigned tick)
     if (effects) {
         for (unsigned i=0;i<command_count;i++) {
             const SPRITE *c=&commands[i];
-            if (depths[i]>705*65536) continue;
+            if (depths[i]>705*65536 && depths[i]!=708*65536) continue;
             fprintf(effects,"%d,%u,%d,%u,%u,%d,%d,%d,%d,%d,%d,%d,%d\n",camera,tick,
-                    depths[i]/65536,c->CTRL,c->COLR,c->XA,c->YA,c->XB,c->YB,c->XC,c->YC,c->XD,c->YD);
+                    depths[i]/65536,c->CTRL,depths[i]==708*65536?c->GRDA:c->COLR,c->XA,c->YA,c->XB,c->YB,c->XC,c->YC,c->XD,c->YD);
         }
     }
     trim_disco_commands(camera);
@@ -665,6 +678,8 @@ int main(void)
            peak_commands[0],peak_commands[1],peak_stage);
     assert(peak_abc[0][0]==32 && peak_abc[0][1]==35 && peak_abc[0][2]==38);
     assert(peak_abc[1][0]==50 && peak_abc[1][1]==53 && peak_abc[1][2]==56);
+    assert(peak_booth[0]==40 && peak_booth[1]==58);
+    printf("PASS DJ animation peak default/high: %u/%u\n",peak_booth[0],peak_booth[1]);
     printf("PASS disco peak default/high: A %u/%u, B %u/%u, C %u/%u\n",
            peak_abc[0][0],peak_abc[1][0],peak_abc[0][1],peak_abc[1][1],peak_abc[0][2],peak_abc[1][2]);
 #else
