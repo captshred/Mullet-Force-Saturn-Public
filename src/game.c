@@ -1696,7 +1696,10 @@ static const mf_section_definition sections[MF_SECTION_COUNT] = {
     {"BRUCE MINI-BOSS", MF_BRUCE_LOT_FIRST, MF_BRUCE_LOT_FIRST, MF_BRUCE_REVEAL_CAMERA},
     {"MEGA ARCADE APRON", MF_BRUCE_ARCADE_DOORS, MF_BRUCE_ARCADE_DOORS, MF_WORLD_CAMERA_MAX},
 #if MF_MEGA_ARCADE
-    {"MEGA ARCADE INTERIOR", 0, MF_ARCADE_ENTRY_X, 0}
+    {"MEGA ARCADE INTERIOR", 0, MF_ARCADE_ENTRY_X, 0},
+#if MF_ARCADE_HYBRID && MF_EUGENE_COMBAT
+    {"DANCE FLOOR", 0, 0, 0},
+#endif
 #endif
 };
 
@@ -1715,7 +1718,7 @@ mf_section mf_section_current(const mf_game *g, mf_section previous)
     }
 #if MF_LEVEL1_PROGRESSION
 #if MF_MEGA_ARCADE
-    if (g->in_arcade) return MF_SECTION_ARCADE;
+    if (g->in_arcade) return mf_section_is_arcade(previous) ? previous : MF_SECTION_ARCADE;
 #endif
     if (g->victory_state) return MF_SECTION_BRUCE;
 #endif
@@ -1747,7 +1750,7 @@ void mf_section_init(mf_game *g, mf_section section)
     g->started = 1;
     g->debug = debug;
 #if MF_MEGA_ARCADE
-    if(section==MF_SECTION_ARCADE) {
+    if(mf_section_is_arcade(section)) {
         if(coop)recover_player(g,1,1);
         g->victory_right_player=1;
         g->victory_state=MF_VICTORY_LOAD_ARCADE;
@@ -2377,6 +2380,22 @@ void mf_game_enter_arcade(mf_game *g)
         g->hud_target[i]=0;
     }
 }
+#if MF_DEV_MODE && MF_ARCADE_HYBRID && MF_EUGENE_COMBAT
+__attribute__((noinline,optimize("Os"))) void mf_dev_enter_dance_floor(mf_game *g)
+{
+    /* The normal handoff already cleared combat state and initialized audio
+       and both graphics banks. Start from the indoor post-clear state. */
+    arcade_begin(g,ARCADE_CLEARED);
+    g->dance_floor_entered=1;
+    g->camera=MF_HYBRID_START-(g->players[1].active?108:102);
+    for(int i=0;i<MF_PLAYERS;i++) {
+        if(!g->players[i].active)continue;
+        g->players[i].x=(MF_HYBRID_START+40+24*i)*256;
+        g->players[i].facing=1;
+    }
+}
+#endif
+
 #endif
 
 static void victory_step(mf_game *g)

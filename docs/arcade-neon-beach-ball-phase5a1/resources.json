@@ -1,0 +1,110 @@
+{
+  "16": {
+    "align_bytes": 32,
+    "frame_bytes": 128,
+    "rgb555_rmse_4bpp": 3.252,
+    "rgb555_rmse_arpal": 2.52,
+    "configurations": {
+      "1": {
+        "definitions": 1,
+        "lut4": 160,
+        "lut4_free": 1912,
+        "cram8": 256,
+        "rgb555": 512
+      },
+      "2": {
+        "definitions": 2,
+        "lut4": 288,
+        "lut4_free": 1784,
+        "cram8": 512,
+        "rgb555": 1024
+      },
+      "4": {
+        "definitions": 4,
+        "lut4": 544,
+        "lut4_free": 1528,
+        "cram8": 1024,
+        "rgb555": 2048
+      },
+      "8": {
+        "definitions": 8,
+        "lut4": 1056,
+        "lut4_free": 1016,
+        "cram8": 2048,
+        "rgb555": 4096
+      }
+    }
+  },
+  "24": {
+    "align_bytes": 32,
+    "frame_bytes": 288,
+    "rgb555_rmse_4bpp": 2.965,
+    "rgb555_rmse_arpal": 2.566,
+    "configurations": {
+      "1": {
+        "definitions": 1,
+        "lut4": 320,
+        "lut4_free": 1752,
+        "cram8": 576,
+        "rgb555": 1152
+      },
+      "2": {
+        "definitions": 2,
+        "lut4": 608,
+        "lut4_free": 1464,
+        "cram8": 1152,
+        "rgb555": 2304
+      },
+      "4": {
+        "definitions": 4,
+        "lut4": 1184,
+        "lut4_free": 888,
+        "cram8": 2304,
+        "rgb555": 4608
+      },
+      "8": {
+        "definitions": 8,
+        "lut4": 2336,
+        "lut4_free": -264,
+        "cram8": 4608,
+        "rgb555": 9216
+      }
+    }
+  },
+  "32": {
+    "align_bytes": 32,
+    "frame_bytes": 512,
+    "rgb555_rmse_4bpp": 2.868,
+    "rgb555_rmse_arpal": 2.571,
+    "configurations": {
+      "1": {
+        "definitions": 1,
+        "lut4": 544,
+        "lut4_free": 1528,
+        "cram8": 1024,
+        "rgb555": 2048
+      },
+      "2": {
+        "definitions": 2,
+        "lut4": 1056,
+        "lut4_free": 1016,
+        "cram8": 2048,
+        "rgb555": 4096
+      },
+      "4": {
+        "definitions": 4,
+        "lut4": 2080,
+        "lut4_free": -8,
+        "cram8": 4096,
+        "rgb555": 8192
+      },
+      "8": {
+        "definitions": 8,
+        "lut4": 4128,
+        "lut4_free": -2056,
+        "cram8": 8192,
+        "rgb555": 16384
+      }
+    }
+  }
+}

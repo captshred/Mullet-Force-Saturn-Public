@@ -260,7 +260,7 @@ CLOSED_HAT_DELTA = {
 
 
 DJ_STAGE_INSTALL = {
-    "tests/noah_boot_disc_test.py",
+    "tests/noah_boot_disc_test.py", "tests/arcade_bank/eugene.c",
     "assets/arcade-dance-floor/DJWALL.BIN", "assets/arcade-dance-floor/DJSTAGE.BIN",
     "assets/arcade-dance-floor/DJSHINE.BIN", "tests/enemy_banks/jo/jo.h",
     "tools/relocate-dj-wall.py", "tools/validate-dj-stage.py", "tests/arcade_bank/lifecycle.c",
@@ -281,6 +281,7 @@ DJ_STAGE_REVIEW = (
     "docs/arcade-dj-animation-phase4d3/",
     "docs/arcade-dj-stage-relocation-phase4e/",
     "docs/arcade-dj-stage-relocation-final/",
+    "docs/arcade-neon-beach-ball-phase5a1/",
 )
 
 

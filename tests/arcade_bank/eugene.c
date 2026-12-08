@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <string.h>
 #include <stdio.h>
 #include "../../src/game.c"
 #include "arcade_hud.h"
@@ -348,9 +349,59 @@ static void restroom_pickups(int join_before,int join_after)
     assert(g.juice_cans[0].state==MF_JUICE_COLLECTED && g.juice_cans[1].state==MF_JUICE_COLLECTED);
 }
 
+#if MF_ARCADE_HYBRID
+static void dance_floor_warp(void)
+{
+    mf_game g;
+    mf_game_init(&g);
+    assert(!strcmp(mf_section_name(MF_SECTION_DANCE_FLOOR),"DANCE FLOOR"));
+    assert(mf_section_is_arcade(MF_SECTION_DANCE_FLOOR));
+    for(int coop=0;coop<=1;coop++) {
+        g.players[1].active=coop;
+        for(int pass=0;pass<3;pass++) {
+            if(pass==1) {
+                mf_section_init(&g,MF_SECTION_ARCADE);
+                mf_game_enter_arcade(&g);
+                arcade_replenish(&g);
+                assert(live_enemies(&g)>0);
+            }
+            mf_section_init(&g,MF_SECTION_DANCE_FLOOR);
+            assert(g.victory_state==MF_VICTORY_LOAD_ARCADE && !g.in_arcade);
+            mf_game_enter_arcade(&g);
+            mf_dev_enter_dance_floor(&g);
+            assert(g.in_arcade && g.roxie_wave==ARCADE_CLEARED && !live_enemies(&g));
+            assert(mf_section_current(&g,MF_SECTION_DANCE_FLOOR)==MF_SECTION_DANCE_FLOOR);
+            assert(!g.camera_floor && !g.dance_floor_light_tick && !mf_dance_floor_hint(&g));
+            assert(g.players[1].active==coop);
+            for(int p=0;p<=coop;p++) {
+                assert(g.players[p].x==(MF_HYBRID_START+40+24*p)*256);
+                assert(g.players[p].facing==1 && g.players[p].y==MF_ARCADE_ENTRY_Y*256);
+            }
+            for(unsigned tick=0;tick<MF_VICTORY_FADE_TICKS+5;tick++)mf_game_step(&g,0,0);
+            assert(g.dance_floor_light_tick && !live_enemies(&g));
+            int spawn_camera=g.camera;
+            for(int step=0;step<600;step++) {
+                for(int p=0;p<=coop;p++)move_player_world(&g,p,2*256);
+                update_camera(&g);
+            }
+            assert(g.players[0].x==(MF_HYBRID_END-26)*256 && g.camera==MF_HYBRID_END-320);
+            for(int step=0;step<500;step++) {
+                for(int p=0;p<=coop;p++)move_player_world(&g,p,-2*256);
+                update_camera(&g);
+            }
+            assert(g.camera<spawn_camera && !g.camera_floor);
+        }
+    }
+    puts("PASS developer dance-floor warp from street/arcade, restart, solo/co-op, light clock, reverse scrolling and original right boundary");
+}
+#endif
+
 int main(void)
 {
     zones(0);zones(1);joining();combat();player_contacts();
+#if MF_ARCADE_HYBRID
+    dance_floor_warp();
+#endif
     restroom_pickups(0,0);restroom_pickups(1,0);restroom_pickups(0,1);
     puts("PASS arcade quotas, solo/co-op caps, timed offscreen entrances, gates, backtracking, join/leave, checkpoint, can hits and Eugene combat");
 }

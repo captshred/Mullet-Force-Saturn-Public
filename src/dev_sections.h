@@ -14,9 +14,26 @@ typedef enum {
     MF_SECTION_BRUCE, MF_SECTION_APRON,
 #if MF_MEGA_ARCADE
     MF_SECTION_ARCADE,
+#if MF_ARCADE_HYBRID && MF_EUGENE_COMBAT
+    MF_SECTION_DANCE_FLOOR,
+#endif
 #endif
     MF_SECTION_COUNT
 } mf_section;
+
+#if MF_MEGA_ARCADE
+static inline int mf_section_is_arcade(mf_section section)
+{
+#if MF_ARCADE_HYBRID && MF_EUGENE_COMBAT
+    return section == MF_SECTION_ARCADE || section == MF_SECTION_DANCE_FLOOR;
+#else
+    return section == MF_SECTION_ARCADE;
+#endif
+}
+#if MF_ARCADE_HYBRID && MF_EUGENE_COMBAT
+void mf_dev_enter_dance_floor(mf_game *game);
+#endif
+#endif
 
 const char *mf_section_name(mf_section section);
 mf_section mf_section_current(const mf_game *game, mf_section previous);

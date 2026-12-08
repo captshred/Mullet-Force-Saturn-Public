@@ -191,6 +191,9 @@ static void dev_draw_menu(void)
 #endif
         return;
     }
+#if MF_ARCADE_HYBRID && MF_EUGENE_COMBAT
+    if (dev_selecting) jo_clear_screen_line(21);
+#endif
     jo_print(5, 11, dev_selecting ? "SECTION SELECT" : "DEVELOPER MENU");
     count = dev_selecting ? MF_SECTION_COUNT : DEV_MENU_COUNT;
     for (row = 0; row < count; ++row)
@@ -200,7 +203,7 @@ static void dev_draw_menu(void)
 #if MF_MEGA_ARCADE
     jo_print(5, 10, "UP/DOWN  A SELECT  B BACK");
 #if MF_ARCADE_HYBRID
-    if (game.in_arcade) jo_print(1, 21, "C STRIPS  RIGHT+C CO-OP STRESS");
+    if (game.in_arcade && !dev_selecting) jo_print(1, 21, "C STRIPS  RIGHT+C CO-OP STRESS");
 #endif
 #else
     jo_print(5, 20, "UP/DOWN  A SELECT  B BACK");
@@ -233,6 +236,9 @@ static void dev_pause_input(unsigned buttons, unsigned held)
         return;
     }
     if (buttons & MF_B) {
+#if MF_ARCADE_HYBRID && MF_EUGENE_COMBAT
+        jo_clear_screen_line(21);
+#endif
         dev_selecting = 0;
         dev_cursor = DEV_SELECT;
         return;
@@ -1288,7 +1294,7 @@ static void update(void)
         pending[0] = pending[1] = 0;
         last_vblank = now;
 #if MF_ARCADE_ENEMY_BANK
-        if(dev_target!=MF_SECTION_ARCADE) {
+        if(!mf_section_is_arcade((mf_section)dev_target)) {
             const mf_enemy_bank_spec *target=dev_target>=MF_SECTION_BRUCE?&mf_bruce_bank_spec:&mf_ricky_bank_spec;
             if(mf_enemy_bank_diagnostics()->state==MF_BANK_DRAIN)mf_enemy_bank_service(now);
             if(mf_enemy_bank_diagnostics()->state==MF_BANK_FAILED) {
@@ -1309,7 +1315,7 @@ static void update(void)
         if (mf_music_section_reset(now, dev_target == MF_SECTION_APRON)) {
             current_section = (mf_section)dev_target;
 #if MF_MEGA_ARCADE
-            if(current_section!=MF_SECTION_ARCADE && arcade_background) {
+            if(!mf_section_is_arcade(current_section) && arcade_background) {
                 if(!mf_parallax_set_arcade(0,street_palette.data) || !mf_music_set_arcade(0)) {
                     asset_failure(862,"ARCADE EXIT",0);
                     dev_target=-1;
@@ -1430,6 +1436,9 @@ static void update(void)
             }
             if(mf_music_start_arcade()) {
                 mf_game_enter_arcade(&game);
+#if MF_DEV_MODE && MF_ARCADE_HYBRID && MF_EUGENE_COMBAT
+                if(current_section==MF_SECTION_DANCE_FLOOR)mf_dev_enter_dance_floor(&game);
+#endif
                 clear_text();
                 overlay=-1;
             }
