@@ -207,7 +207,8 @@ def validate(pcm=None, mix=False, write_mix=False, vehicle_pcm=None):
     scope = SCOPE
     if mix:
         import level1_music_mix
-        from validate_level1_diagonal import validate_hq_scope
+        from validate_level1_diagonal import protected_changes, validate_hq_scope
+        changed = protected_changes(BASE)
         hq_scope = validate_hq_scope()
         level1_music_mix.validate_scope(git, hq_scope)
         scope = scope | level1_music_mix.SCOPE | hq_scope

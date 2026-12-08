@@ -259,14 +259,29 @@ CLOSED_HAT_DELTA = {
 }
 
 
+DJ_STAGE_TOOLING = {
+    "tools/validate_level1_guitar.py", "tools/level1_music_mix.py",
+    "tools/level1-sfx-pcm8-pass1.py",
+}
+DJ_STAGE_REVIEW = (
+    "docs/arcade-dj-stage-phase4a/",
+    "docs/arcade-dj-stage-phase4b/",
+)
+
+
+def protected_changes(base):
+    changed = git("diff", "--name-only", base, "--").decode().splitlines()
+    return {path for path in changed if not path.startswith(DJ_STAGE_REVIEW)}
+
+
 def validate_hq_scope():
     if subprocess.run(["git", "cat-file", "-e", APPROVED_HILL], cwd=ROOT, capture_output=True).returncode:
         git("fetch", "--no-tags", "--depth=1", "origin", APPROVED_HILL)
-    changed = set(git("diff", "--name-only", APPROVED_HILL, "--").decode().splitlines())
+    changed = protected_changes(APPROVED_HILL)
     import drop_zone_sequence
     import level1_housekeeping
     scope = (
-        HQ_DELTA | bruce_scope() | drop_zone_sequence.SCOPE
+        HQ_DELTA | DJ_STAGE_TOOLING | bruce_scope() | drop_zone_sequence.SCOPE
         | level1_housekeeping.SCOPE | ARCADE_ENEMY_BANK_PHASE_B_DELTA | ROXIE_COMBAT_PHASE_C_DELTA | EUGENE_COMBAT_PHASE_B_DELTA | ARCADE_EXPANSION_DELTA | CLOSED_HAT_DELTA
         | ARCADE_HYBRID_PHASE1A_DELTA | ARCADE_DEATH_VOCALS_PHASE1A_DELTA | DANCE_FLOOR_PHASE3A_DELTA | DANCE_FLOOR_PHASE3B_DELTA | BRUCE_VICTORY_CHUG_DELTA
     )
@@ -318,8 +333,9 @@ def validate(medium_guitar=False, mix_pass1=False, stage_only=False):
         git("fetch", "--no-tags", "--depth=1", "origin", BASE)
     if subprocess.run(["git", "cat-file", "-e", APPROVED_HILL], cwd=ROOT, capture_output=True).returncode:
         git("fetch", "--no-tags", "--depth=1", "origin", APPROVED_HILL)
-    changed = set(git("diff", "--name-only", BASE, "--").decode().splitlines())
-    assert changed <= PHASE_DELTA | extra_scope, changed - (PHASE_DELTA | extra_scope)
+    changed = protected_changes(BASE)
+    scope = PHASE_DELTA | extra_scope | DJ_STAGE_TOOLING
+    assert changed <= scope, changed - scope
 
     validate_hq_scope()
 

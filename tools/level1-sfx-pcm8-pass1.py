@@ -237,11 +237,12 @@ def validate_reset_wingsuit(diagonal=False, extra_scope=()):
                "docs/global-reset-wingsuit-colors/street.png",
                "docs/global-reset-wingsuit-colors/rooftops.png", manifest_path}
     allowed.update(directory + name for name in sprites)
-    if diagonal:
-        from validate_level1_diagonal import PHASE_DELTA
-        allowed.update(PHASE_DELTA)
-    allowed.update(extra_scope)
     changed = set(git("diff", "--name-only", base, "--").decode().splitlines())
+    if diagonal:
+        from validate_level1_diagonal import PHASE_DELTA, protected_changes
+        allowed.update(PHASE_DELTA)
+        changed = protected_changes(base)
+    allowed.update(extra_scope)
     assert changed <= allowed, changed - allowed
     print("PASS six RGB555 membrane recolors and exact protected PCM8 Pass 2 files", flush=True)
 

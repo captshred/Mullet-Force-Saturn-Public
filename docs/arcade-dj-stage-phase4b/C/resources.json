@@ -1,0 +1,58 @@
+{
+  "added_wall_tiles": 213,
+  "added_wall_bytes": 13632,
+  "wall_payload_bytes": 17404,
+  "wall_payload_sha256": "6ec189e8b33d255698884b663d461e3e7b0b4099b8d8e5407b6008f99aae4e2a",
+  "wall_map_cells_replaced": 233,
+  "extra_cram_bytes": 0,
+  "wall_rgb555_mean_absolute_channel_error": 1.0,
+  "far_right_pins": 231,
+  "adjacent_peak": 1320,
+  "lookahead_peak": 1350,
+  "label": "Compact",
+  "sprite_mode": "lut",
+  "sprite_definitions": 4,
+  "sprite_commands_at_limit": 4,
+  "sprite_commands_peak": 4,
+  "sprite_bank_bytes": 1024,
+  "sprite_bank_sha256": "b9171ca14e7637cc247145e5b137e1133c1ee18b5dad66806c1bb3f4e5b7704e",
+  "sprite_lut_bytes": 128,
+  "vdp1_unreserved_remaining": 5944,
+  "sprite_definitions_remaining": 31,
+  "cache_slots_remaining": 314,
+  "low_wram_indoor_arena_remaining": 294404,
+  "textures": [
+    {
+      "name": "deck",
+      "width": 64,
+      "height": 5,
+      "offset": 32,
+      "stored_bytes": 160,
+      "lut_offset": 0
+    },
+    {
+      "name": "lip",
+      "width": 80,
+      "height": 8,
+      "offset": 224,
+      "stored_bytes": 320,
+      "lut_offset": 192
+    },
+    {
+      "name": "equipment",
+      "width": 64,
+      "height": 8,
+      "offset": 576,
+      "stored_bytes": 256,
+      "lut_offset": 544
+    },
+    {
+      "name": "ball",
+      "width": 16,
+      "height": 18,
+      "offset": 864,
+      "stored_bytes": 160,
+      "lut_offset": 832
+    }
+  ]
+}

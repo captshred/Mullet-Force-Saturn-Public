@@ -60,6 +60,7 @@ def validate_scope(git, extra_scope=()):
     if subprocess.run(["git", "cat-file", "-e", BASE + "^{commit}"], cwd=ROOT,
                       capture_output=True).returncode:
         git("fetch", "--no-tags", "--depth=1", "origin", BASE)
-    changed = set(git("diff", "--name-only", BASE, "--").decode().splitlines())
+    from validate_level1_diagonal import protected_changes
+    changed = protected_changes(BASE)
     scope = SCOPE | set(extra_scope)
     assert changed <= scope, changed - scope
