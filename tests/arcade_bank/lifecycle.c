@@ -148,7 +148,7 @@ static unsigned trim_disco_commands(int camera)
             assert(c->CTRL==FUNC_Polygon && c->PMOD==(ECdis | SPdis) && (c->COLR&0x8000));
         }
         if (depth==702) {
-            assert(camera>=1680 && c->YA>=25 && c->YC<=37);
+            assert(camera>=1530 && c->YA>=25 && c->YC<=37);
             ++count[3];
         } else ++count[depth-703];
     }
@@ -166,7 +166,7 @@ static unsigned check_stage_commands(int camera)
             assert(!stage_count);
             continue;
         }
-        assert(camera>=1440 && c->YA>=48-120 && c->YC<172-120 && c->YA<=c->YC);
+        assert(camera>=1422 && c->YA>=48-120 && c->YC<172-120 && c->YA<=c->YC);
         assert(c->GRDA==0 && depths[i]<710*65536 && depths[i]>400*65536);
         if (i) assert(depths[i]<depths[i-1]);
         int id=220;
@@ -325,24 +325,24 @@ static void check_disco_motion(unsigned strips)
 {
     SPRITE reference[64];
     command_count=0;
-    mf_hybrid_draw(1840,11);
-    unsigned effect_count=trim_disco_commands(1840);
+    mf_hybrid_draw(1690,11);
+    unsigned effect_count=trim_disco_commands(1690);
     assert(effect_count>4);
     memcpy(reference,commands+command_count,effect_count*sizeof(reference[0]));
     command_count=0;
-    mf_hybrid_draw(1839,11);
-    assert(trim_disco_commands(1839)==effect_count);
+    mf_hybrid_draw(1689,11);
+    assert(trim_disco_commands(1689)==effect_count);
     for (unsigned i=0;i<effect_count;i++) {
         SPRITE command=commands[command_count+i];
         --command.XA; --command.XB; --command.XC; --command.XD;
         assert(!memcmp(&command,reference+i,sizeof(command)));
     }
     command_count=0;
-    mf_hybrid_draw(1840,MF_HYBRID_LIGHT_PERIOD);
+    mf_hybrid_draw(1690,MF_HYBRID_LIGHT_PERIOD);
     unsigned zero_count=command_count;
     memcpy(reference,commands,zero_count*sizeof(reference[0]));
     command_count=0;
-    mf_hybrid_draw(1840,0);
+    mf_hybrid_draw(1690,0);
     assert(command_count==zero_count && !memcmp(reference,commands,zero_count*sizeof(reference[0])));
 
     /* Count actual command peaks across every camera/tick combination. */
@@ -596,15 +596,15 @@ int main(void)
         check_hybrid_reversal(1122); /* X1440 is entering the viewport. */
         check_hybrid_reversal(1440); /* Camera itself crosses X1440. */
         command_count=0;
-        mf_hybrid_draw(1840,0);
-        trim_disco_commands(1840);
-        assert(check_stage_commands(1840)==4);
+        mf_hybrid_draw(1690,0);
+        trim_disco_commands(1690);
+        assert(check_stage_commands(1690)==4);
         SPRITE reference_stage[4];
         memcpy(reference_stage,commands+command_count-4,sizeof(reference_stage));
         command_count=0;
-        mf_hybrid_draw(1839,87);
-        trim_disco_commands(1839);
-        assert(check_stage_commands(1839)==4);
+        mf_hybrid_draw(1689,87);
+        trim_disco_commands(1689);
+        assert(check_stage_commands(1689)==4);
         assert(memcmp(reference_stage,commands+command_count-4,sizeof(reference_stage)));
         assert(mf_hybrid_cycle()==16);
         if (!i) {
@@ -614,14 +614,14 @@ int main(void)
         }
         check_hybrid(16,1296);
         command_count=0;
-        mf_hybrid_draw(1840,87);
-        trim_disco_commands(1840);
-        assert(check_stage_commands(1840)==4);
+        mf_hybrid_draw(1690,87);
+        trim_disco_commands(1690);
+        assert(check_stage_commands(1690)==4);
         assert(!memcmp(reference_stage,commands+command_count-4,sizeof(reference_stage)));
         assert(mf_hybrid_cycle()==0);
         command_count=0;
-        mf_hybrid_draw(1840,21);
-        trim_disco_commands(1840);
+        mf_hybrid_draw(1690,21);
+        trim_disco_commands(1690);
         assert(command_count==4 && !memcmp(reference_stage,commands,sizeof(reference_stage)));
         check_hybrid(0,1296);
         assert(mf_hybrid_cycle()==8);

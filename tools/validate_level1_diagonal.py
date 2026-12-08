@@ -263,7 +263,7 @@ DJ_STAGE_INSTALL = {
     "tests/noah_boot_disc_test.py",
     "assets/arcade-dance-floor/DJWALL.BIN", "assets/arcade-dance-floor/DJSTAGE.BIN",
     "assets/arcade-dance-floor/DJSHINE.BIN", "tests/enemy_banks/jo/jo.h",
-    "tools/validate-dj-stage.py", "tests/arcade_bank/lifecycle.c",
+    "tools/relocate-dj-wall.py", "tools/validate-dj-stage.py", "tests/arcade_bank/lifecycle.c",
     "tests/intersection/cache.c",
 }
 DJ_STAGE_TOOLING = {
@@ -280,6 +280,7 @@ DJ_STAGE_REVIEW = (
     "docs/arcade-disco-ball-phase4d2/",
     "docs/arcade-dj-animation-phase4d3/",
     "docs/arcade-dj-stage-relocation-phase4e/",
+    "docs/arcade-dj-stage-relocation-final/",
 )
 
 

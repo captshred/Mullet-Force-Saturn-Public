@@ -9,7 +9,8 @@ enum {
     FLOOR_EDGE = 164, CEILING_EDGE = 79, HORIZON = 122,
     TEXTURE_ROW_BYTES = MF_HYBRID_TEXTURE_WIDTH * 2,
     TEXTURE_BYTES = MF_HYBRID_TEXTURE_HEIGHT * TEXTURE_ROW_BYTES,
-    PAGE_START = MF_HYBRID_START, PAGE_WIDTH = 304
+    PAGE_START = MF_HYBRID_START, PAGE_WIDTH = 304,
+    DJ_STAGE_SHIFT = 150
 };
 
 static int textures[MF_HYBRID_TEXTURE_DEFS] = {-1, -1};
@@ -22,10 +23,10 @@ static const struct {
     unsigned char width, height, top, bottom, top_row, bottom_row;
     short top_left, top_right, bottom_left, bottom_right;
 } stage[] = {
-    {88,  5, 159, 166, 0, 2, 1890, 2103, 1890, 2103},
-    {88,  8, 166, 172, 2, 2, 1890, 2103, 1890, 2103},
-    {72,  8, 133, 142, 1, 0, 1967, 2043, 1955, 2058},
-    {24, 27,  48,  83, 0, 0, 1985, 2024, 1985, 2024},
+    {88,  5, 159, 166, 0, 2, 1890-DJ_STAGE_SHIFT, 2103-DJ_STAGE_SHIFT, 1890-DJ_STAGE_SHIFT, 2103-DJ_STAGE_SHIFT},
+    {88,  8, 166, 172, 2, 2, 1890-DJ_STAGE_SHIFT, 2103-DJ_STAGE_SHIFT, 1890-DJ_STAGE_SHIFT, 2103-DJ_STAGE_SHIFT},
+    {72,  8, 133, 142, 1, 0, 1967-DJ_STAGE_SHIFT, 2043-DJ_STAGE_SHIFT, 1955-DJ_STAGE_SHIFT, 2058-DJ_STAGE_SHIFT},
+    {24, 27,  48,  83, 0, 0, 1985-DJ_STAGE_SHIFT, 2024-DJ_STAGE_SHIFT, 1985-DJ_STAGE_SHIFT, 2024-DJ_STAGE_SHIFT},
 };
 _Static_assert(sizeof(stage)/sizeof(stage[0]) == MF_DJ_STAGE_DEFS, "DJ stage definitions");
 
@@ -283,7 +284,7 @@ static __attribute__((noinline,optimize("Os"))) void disco_glint(int x,int y,uns
 static __attribute__((optimize("Os"))) void draw_reflections(int center,unsigned tick)
 {
     /* The wall spot stays left of the stage art. Floor spots sort below actors. */
-    static const short world_x[]={1845,1925,2005};
+    static const short world_x[]={1845-DJ_STAGE_SHIFT,1925-DJ_STAGE_SHIFT,2005-DJ_STAGE_SHIFT};
     static const unsigned char y[]={128,38,198};
     static const unsigned short tint[]={DISCO_RGB(9,2,10),DISCO_RGB(2,10,11),DISCO_RGB(10,5,11)};
     if (!strips) return;
@@ -342,12 +343,12 @@ static __attribute__((noinline)) void draw_equalizer(int camera,int center,unsig
 {
     /* Dim only the luminous ends of three existing cabinet bands.
        The shared peak recurs at the room-clock loop boundary. */
-    if (camera<1680 || tick<8) return;
+    if (camera<1680-DJ_STAGE_SHIFT || tick<8) return;
     for (unsigned band=0;band<3;band++) {
         unsigned step=(tick+band*5u)&15u;
         unsigned cover=step<4 ? 3-step : (step-4)>>2;
         if (cover)
-            disco_glint(1993+(int)band*11-center,band==1?151:154,
+            disco_glint(1993-DJ_STAGE_SHIFT+(int)band*11-center,band==1?151:154,
                         5,cover,DISCO_RGB(2,0,3),702,0);
     }
 }

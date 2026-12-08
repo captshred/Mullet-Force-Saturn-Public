@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Lock the DJ stage textures and verify that the wall delta is door-only."""
+"""Lock the DJ stage textures and verify the final stage translation and fixed stairwell."""
 from hashlib import sha256
 import json
 from pathlib import Path
 import struct
+import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 APPROVED = ROOT / "docs/arcade-dj-stage-phase4b/B"
@@ -32,24 +33,24 @@ def payloads():
     assert stage == (APPROVED / "sprites.bin").read_bytes()
     assert len(wall) == MAP_BYTES + 294 * 64
     assert len(stage) == report["sprite_bank_bytes"] == 4768
-    assert sha256(wall).hexdigest() == "f0721f8ee0bbffcebb358254da642cb10ae5e28459cdae6a607071940e24404a"
+    assert sha256(wall).hexdigest() == "b54176d114d1b6f930736be18f5b3f7a6a5854ac219e7d42846520707f2bc26a"
     assert sha256(stage).hexdigest() == report["sprite_bank_sha256"] == "f64f57e3b304ddf11db99c1b43d151ae8ba3ca8f09c0efef716b542124dbdc32"
-    previous = (ASSETS / "DANCEWAL.BIN").read_bytes()
-    assert wall[MAP_BYTES:len(previous)] == previous[MAP_BYTES:]
-    old_map, wall_map = ids(previous[:MAP_BYTES]), ids(wall[:MAP_BYTES])
+    clean = (ASSETS / "DANCEWAL.BIN").read_bytes()
+    assert wall[MAP_BYTES:len(clean)] == clean[MAP_BYTES:]
+    wall_map = ids(wall[:MAP_BYTES])
     assert max(wall_map) == 293 and len(set(wall_map) - set(range(28))) == 266
-    assert all(old == new or col % 90 >= 57 for col, (old, new) in enumerate(zip(old_map, wall_map)))
     assert all(wall[MAP_BYTES:]), "NBG1 wall must use opaque ARPAL entries"
-    # Native X265–316, Y101–163 at camera X1840 maps to this rear-wall crop.
-    changed = 0
-    for y, (old, new) in enumerate(zip(wall_rows(installed), wall_rows(wall), strict=True)):
-        assert len(old) == len(new) == 720
-        if 20 <= y < 83:
-            assert old[:664] == new[:664] and old[716:] == new[716:]
-            changed += sum(a != b for a, b in zip(old[664:716], new[664:716]))
-        else:
-            assert old == new
-    assert changed
+
+    baseline = subprocess.check_output(
+        ["git", "show", "5a48e91a5acca6672610247c94e2a7ae8d648155:assets/arcade-dance-floor/DJWALL.BIN"],
+        cwd=ROOT,
+    )
+    for original, bare, moved in zip(wall_rows(baseline), wall_rows(clean), wall_rows(wall), strict=True):
+        stage_pixels = {x for x in range(664) if original[x] != bare[x]}
+        assert all(150 <= x for x in stage_pixels)
+        expected = bytes(original[x+150] if x+150 in stage_pixels else bare[x] if x in stage_pixels else original[x]
+                         for x in range(720))
+        assert moved == expected and moved[664:] == original[664:]
 
     offset = 0
     for item, (width, height) in zip(report["textures"], [(88, 5), (88, 8), (72, 8), (24, 27)], strict=True):
@@ -66,4 +67,4 @@ def payloads():
 
 if __name__ == "__main__":
     payloads()
-    print("PASS door-only indexed wall delta, 266 added tiles and exact Candidate B VDP1 payload")
+    print("PASS exact 150-pixel indexed wall translation, fixed stairwell, 266 added tiles and exact Candidate B VDP1 payload")

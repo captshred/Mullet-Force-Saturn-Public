@@ -181,7 +181,7 @@ static void check_dj_streaming(void)
   update(jumps[i]);
   visible(jumps[i]);
  }
- assert(arcade_pins==1320 && arcade_far_pins==284);
+ assert(arcade_pins==1320 && arcade_far_pins==205 && sequential==8);
  printf("PASS DJ wall streamed both directions and rapid jumps: %u pinned peak, %u far-right, %u sequential tile uploads peak (%u B)\n",
         arcade_pins,arcade_far_pins,sequential,sequential*64);
  peak=previous_peak;

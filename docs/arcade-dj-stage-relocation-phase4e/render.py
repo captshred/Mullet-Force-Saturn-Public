@@ -39,7 +39,10 @@ art, baseline = animation.approved, animation.baseline
 
 
 def relocated_source(shift):
-    source = (ROOT / "src/arcade_hybrid.c").read_text()
+    source = subprocess.check_output(
+        ["git", "show", "5a48e91a5acca6672610247c94e2a7ae8d648155:src/arcade_hybrid.c"],
+        cwd=ROOT, text=True,
+    )
     # Shift the world operands only. Projection, clipping, sorting, tick and room
     # code remain the production implementation.
     anchors = (1890, 2103, 1967, 2043, 1955, 2058, 1985, 2024, 1845, 1925, 2005, 1993, 1680)
@@ -47,7 +50,7 @@ def relocated_source(shift):
                   lambda m: str(int(m[0]) - shift), source)
 
 
-def trace(shift):
+def trace(shift, source=None):
     with TemporaryDirectory(prefix="phase4e-") as folder:
         scratch = Path(folder)
         (scratch / "assets").symlink_to(ROOT / "assets", target_is_directory=True)
@@ -58,7 +61,7 @@ def trace(shift):
                 (scratch / "src" / path.name).symlink_to(path)
         (scratch / "tests/enemy_banks").symlink_to(ROOT / "tests/enemy_banks", target_is_directory=True)
         shutil.copy(ROOT / "tools/test-arcade-enemy-bank.py", scratch / "tools")
-        (scratch / "src/arcade_hybrid.c").write_text(relocated_source(shift))
+        (scratch / "src/arcade_hybrid.c").write_text(relocated_source(shift) if source is None else source)
         test = (ROOT / "tests/arcade_bank/lifecycle.c").read_text()
         test = test.replace("int main(void)", (OUT / "trace.c").read_text() + "\nint main(void)")
         hook = "assert(MF_SHARED_BYTES+mf_enemy_bank_bytes()==449280);"
@@ -89,8 +92,8 @@ def check_cache(payload):
             if asset.name != "arcade-dance-floor":
                 (scratch / "assets" / asset.name).symlink_to(asset)
         source = (ROOT / "tests/intersection/cache.c").read_text()
-        source = source.replace("arcade_pins==1320 && arcade_far_pins==284",
-                                "arcade_pins<=MF_INTERSECTION_CACHE_TILES")
+        source = re.sub(r"assert\(arcade_pins==1320 && arcade_far_pins==\d+(?: && sequential==8)?\);",
+                        "assert(arcade_pins<=MF_INTERSECTION_CACHE_TILES);", source)
         unit = scratch / "cache.c"
         unit.write_text(source)
         info = (build / "build-info.h").read_text()
@@ -209,7 +212,10 @@ def main():
                 commands.append(shlex.split(line))
         assert len(commands) == 2
     native_commands = commands
-    original_payload = (ASSETS / "DJWALL.BIN").read_bytes()
+    original_payload = subprocess.check_output(
+        ["git", "show", "5a48e91a5acca6672610247c94e2a7ae8d648155:assets/arcade-dance-floor/DJWALL.BIN"],
+        cwd=ROOT,
+    )
     base_payload = (ASSETS / "DANCEWAL.BIN").read_bytes()
     original_wall, clean = decode(original_payload), decode(base_payload)
     palette = art.unpack((ROOT / "assets/mega-arcade/ARPAL.BIN").read_bytes())

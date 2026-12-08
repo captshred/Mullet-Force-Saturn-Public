@@ -1,0 +1,22 @@
+{
+  "shift": 150,
+  "wall_tiles": 294,
+  "wall_bytes": 20796,
+  "baseline_commands": {
+    "default": 40,
+    "high": 58,
+    "off": 13
+  },
+  "commands": {
+    "default": 40,
+    "high": 58,
+    "off": 13
+  },
+  "high_wram_headroom": 1276,
+  "far_right_pins": 197,
+  "adjacent_peak": 1320,
+  "lookahead_peak": 1350,
+  "streamed_pin_peak": 1320,
+  "streamed_far_right_pins": 205,
+  "sequential_upload_peak": 8
+}
