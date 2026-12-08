@@ -103,8 +103,9 @@ def main():
     packer = runpy.run_path(str(ROOT / 'tools/pack-mega-arcade.py'))
     native, mapping = packer['pack_music']((ROOT / 'assets/cd/STAGE.SEQ').read_bytes())
     assert native == files['ARCADE.SEQ'] and mapping == manifest['music']
-    assert (mapping['original_tick'], mapping['adjusted_tick'], mapping['loop_ticks']) == (216480, 214560, 63360)
-    print(f'PASS Mega Arcade assets: {len(tiles)} unique cells, {max_live} adjacent pinned cells, exact SEQ tail and loop')
+    assert (mapping['original_tick'], mapping['adjusted_tick'], mapping['intro_ticks'],
+            mapping['loop_original_tick'], mapping['loop_ticks']) == (216480, 214560, 63360, 1920, 277920)
+    print(f'PASS Mega Arcade assets: {len(tiles)} unique cells, {max_live} adjacent pinned cells, exact SEQ entrance and full loop')
 
 
 if __name__ == '__main__':

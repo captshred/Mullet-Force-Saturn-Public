@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pack orthographic wood, nightclub fixtures and indexed wall art for Saturn."""
+"""Pack orthographic neon tiles, nightclub fixtures and indexed wall art for Saturn."""
 import argparse
 import math
 from pathlib import Path
@@ -50,20 +50,23 @@ ENTRANCE = bytes.fromhex(
 )
 
 
+NEON = ((4, 104, 141), (145, 20, 113), (13, 81, 176), (145, 37, 97),
+        (177, 63, 17), (20, 109, 147), (154, 20, 110), (37, 34, 133))
+
+
 def floor(x, y):
     col, u = divmod(x, 16)
     row, v = divmod(y, 8)
-    board = (col * 17 + row * 11) % 9 - 4
+    tile = (col * 17 + row * 11) % 9
+    # Upright bands suggest reflected neon. Every tile edge remains orthogonal.
+    beam = max(0, 1 - abs(u - (6 + col % 3)) / 7)
+    gloss = beam * (.79 + .28 * math.cos(y * math.tau / HEIGHT)
+                    + .21 * math.cos((y + col * 3) * math.tau / 16))
     if u == 0 or v == 0:
-        return 36, 21, 14
-    # Grain runs lengthwise. Mild gloss is neutral so that runtime lighting
-    # can shift it without replacing the underlying wood color.
-    grain = 6 * math.sin(v * 2.8 + .38 * math.sin(u * .45 + col + row))
-    grain += 3 * math.cos(v * 4 + u * .27 + row * 1.5)
-    gloss = 16 * max(0, 1 - abs(u - 8) / 7) * (.7 + .3 * math.cos(y * math.tau / HEIGHT))
-    bevel = 11 if u == 1 or v == 1 else -6 if u == 15 or v == 7 else 0
-    light = board * 2 + grain + gloss + bevel
-    return int(105 + light), int(64 + .85 * light), int(35 + .62 * light)
+        return 15, 5 + tile, 28 + tile
+    glint = 15 if u == 1 or v == 1 else 0
+    return tuple(int(base + tile + glint + light * max(0, gloss))
+                 for base, light in zip((16, 8, 34), NEON[col]))
 
 
 def ceiling(x, y):
@@ -95,11 +98,11 @@ def lighting():
         envelope = math.sin(math.pi * beat / 16) ** 2
         return rgb555(*(16 + round(c * envelope * strength) for c in hues[group]))
 
-    tables = bytearray()
-    for strength in (.40, 1.0):
-        for phase in range(PHASES):
-            a, b = endpoint(phase, strength), endpoint(phase + PHASES // 2, strength)
-            tables.extend(struct.pack(">4H", a, b, b, a))
+    # Keep the floor's original Phase 3A RGB555 appearance through all phases.
+    tables = bytearray(struct.pack(">4H", *([rgb555(16,16,16)]*4))*PHASES)
+    for phase in range(PHASES):
+        a, b = endpoint(phase, 1.0), endpoint(phase + PHASES // 2, 1.0)
+        tables.extend(struct.pack(">4H", a, b, b, a))
     return bytes(tables)
 
 
@@ -176,7 +179,7 @@ if __name__ == "__main__":
     OUTPUT.with_name("DANCEWAL.BIN").write_bytes(wall)
     if args.preview_dir:
         args.preview_dir.mkdir(parents=True, exist_ok=True)
-        for name, image in zip(("wood", "ceiling"), images(bank)):
+        for name, image in zip(("floor", "ceiling"), images(bank)):
             image.save(args.preview_dir / f"{name}.png")
         palette = struct.iter_unpack(">H", (ROOT / "assets/mega-arcade/ARPAL.BIN").read_bytes())
         wall_image = Image.frombytes("P", (WALL_WIDTH, WALL_HEIGHT), b"".join(wall_pixels()))

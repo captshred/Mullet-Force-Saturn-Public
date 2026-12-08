@@ -24,8 +24,12 @@
     "adjusted_tick": 214560,
     "adjusted_end_tick": 277920,
     "tempo_microseconds": 365854,
-    "loop_ticks": 63360,
-    "prior_sustains": 4
+    "loop_ticks": 277920,
+    "prior_sustains": 4,
+    "intro_ticks": 63360,
+    "loop_original_measure": 2,
+    "loop_adjusted_measure": 1,
+    "loop_original_tick": 1920
   },
   "files": {
     "ARPACK.BIN": {
@@ -45,8 +49,8 @@
       "sha256": "bf424b5c0966a7d4959fc0c7dacdb94bd4287675f2594a41bc18fc787fcddc89"
     },
     "ARCADE.SEQ": {
-      "bytes": 11316,
-      "sha256": "2486c939b419cec4bcf8f994e4eb42fdce5ff267aca1a70d9acdfec7280bd981"
+      "bytes": 51376,
+      "sha256": "f6e2515eb589f7c055e70a3469df96c0ab048bad6c16d7ad9968c91f3074ce87"
     }
   }
 }

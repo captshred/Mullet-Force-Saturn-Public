@@ -167,7 +167,10 @@ static unsigned bruce_overlap_at;
 enum { BRUCE_JUMP_SONG, BRUCE_CHARGE_SONG, BRUCE_HURT_SONG, BRUCE_LAUGH_SONG, BRUCE_DEATH_CUE };
 #if MF_ARCADE_DEATH_VOCALS
 enum { CHUG_ADDR = BRUCE_SFX_SEQ_ADDR + MF_BRUCE_SEQ_BYTES,
-       CHUG_BANK = 4, TONE_ARCADE = 2 };
+       CHUG_BANK = 4, TONE_ARCADE = 2,
+       WIN_GUITAR_ADDR = MF_STAGE_SEQ_ADDR + MF_YOUWIN_GUITAR_OFFSET };
+_Static_assert(MF_YOUWIN_GUITAR_OFFSET+MF_YOUWIN_GUITAR_BYTES==MF_YOUWIN_BYTES,
+               "Victory guitar descriptor must be inside the jingle payload");
 _Static_assert((int)DEATH_VOCAL_BANK == (int)BRUCE_SFX_BANK && MF_DEATH_VOCAL_BYTES <= MF_BRUCE_TON_BYTES,
                "Arcade vocals must fit the stage-owned tone bank");
 _Static_assert(CHUG_ADDR+MF_CHUG_BYTES<=0x80000 && MF_YOUWIN_BYTES<=MF_STAGE_SEQ_BYTES,
@@ -404,7 +407,7 @@ int mf_music_init(void)
     /* Preserve all six stock map entries. One more describes the standalone
        vehicle bank. Padding covers the SDK's word-sized initialization copy. */
 #if MF_ARCADE_DEATH_VOCALS
-    unsigned int extended_map[40]={0};
+    unsigned int extended_map[44]={0};
 #else
     unsigned int extended_map[36]={0};
 #endif
@@ -419,6 +422,10 @@ int mf_music_init(void)
 #if MF_ARCADE_DEATH_VOCALS
         CHUG_BANK,CHUG_ADDR>>16,(CHUG_ADDR>>8)&255,CHUG_ADDR&255,
         0x80,0,MF_CHUG_BYTES>>8,MF_CHUG_BYTES&255,
+        /* Descriptor alias in the sequence area, selected only by You Win.
+           Its tone points forward into the resident, unmodified stage PCM. */
+        MF_YOUWIN_GUITAR_BANK,WIN_GUITAR_ADDR>>16,(WIN_GUITAR_ADDR>>8)&255,WIN_GUITAR_ADDR&255,
+        0x80,0,MF_YOUWIN_GUITAR_BYTES>>8,MF_YOUWIN_GUITAR_BYTES&255,
 #endif
         0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff
     };

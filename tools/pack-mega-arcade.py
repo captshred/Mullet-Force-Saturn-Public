@@ -64,7 +64,7 @@ def pack_background(source):
     return files, stats, table
 
 
-def pack_music(original):
+def pack_music_tail(original):
     assert hashlib.sha256(original).hexdigest() == BASE_SEQ_SHA
     street, = struct.unpack_from('>I', original, 2)
     ppqn, tempo_count, stream, loop_offset, end, tempo = struct.unpack_from('>HHHHII', original, street)
@@ -98,6 +98,42 @@ def pack_music(original):
                       original_tick=start+1920, adjusted_tick=start, adjusted_end_tick=end,
                       tempo_microseconds=tempo, loop_ticks=duration,
                       prior_sustains=sum(a < start < b for a, b, *_ in approved['notes']))
+
+
+def pack_music(original):
+    """Use the same native intro/loop layout as the Bruce entrance score."""
+    entrance, info = pack_music_tail(original)
+    approved = decode(original)
+    first = decode(entrance)
+    tail = list(packets(entrance[24:]))
+    prefix = encode(packet for packet in tail if packet[2] != b"\x82")
+    street, = struct.unpack_from(">I", original, 2)
+    stream, = struct.unpack_from(">H", original, street+4)
+    loop = encode(list(packets(original[street+stream:])))
+    intro, duration = first["end"], approved["end"]
+    tempo = info["tempo_microseconds"]
+    bank = struct.pack(">HIHHHHHIIII", 1, 8, 0, 480, 2, 24, 16,
+                       intro, tempo, duration, tempo)
+    # If no original event anchors the end of the entrance, its existing
+    # terminal loop marker becomes the shared loop marker via the offset.
+    intro_events = [packet for packet in tail if packet[2] != b"\x82"]
+    assert intro_events
+    boundary_delta = intro-intro_events[-1][0]
+    assert loop[:2] == bytes((0x82,0))
+    delta = encode([(boundary_delta,b"",b"\x82")])
+    bank += prefix + delta + loop[2:] + b"\x83"
+    bank += bytes(-len(bank)%4)
+    native = decode(bank)
+    assert native["notes"] == first["notes"] + [(a+intro,b+intro,*rest)
+                                                   for a,b,*rest in approved["notes"]]
+    assert native["loops"] == [intro,intro+duration] and native["end"] == intro+duration
+    assert native["tempos"] == [(intro,tempo),(duration,tempo)]
+    for key in ("controls","programs","bends"):
+        assert native[key] == first[key] + [(a+intro,*rest) for a,*rest in approved[key]]
+    assert len(bank) <= len(original), len(bank)
+    info.update(intro_ticks=intro, loop_ticks=duration, loop_original_measure=2,
+                loop_adjusted_measure=1, loop_original_tick=1920)
+    return bank, info
 
 
 def main():

@@ -310,20 +310,17 @@
     "bpm": 156,
     "tempo_microseconds": 384615,
     "duration_seconds": 3.07692,
-    "channel_volume": {
-      "GTR1": 78,
-      "GTR2": 78,
-      "BASS": 120,
-      "DRUMS": 120
-    },
-    "sequence_volume": 100,
+    "channel_volume": 127,
+    "sequence_volume": 108,
+    "guitar_tone_bank": 5,
+    "guitar_tl_steps": 5,
     "bass_transpose": -12,
     "bass_output_range": [
       24,
       37
     ],
-    "bytes": 2032,
-    "sha256": "a8221fd5af65f6a346a9491a5fedbcc8424680d03660d06c5b6b27e624e31bb0",
+    "bytes": 2148,
+    "sha256": "4782268e2d8bf55fffecdf2fdc36195a3a25267ceb3ca8ac1091cdb784a4e6b4",
     "resident": {
       "bass": {
         "program": 2,
@@ -399,22 +396,25 @@
       "43": "low_tom",
       "35": "kick"
     },
-    "peak_gated_notes": 5
+    "peak_gated_notes": 5,
+    "guitar_descriptor_offset": 2048,
+    "guitar_descriptor_bytes": 100
   },
   "chug": {
-    "source_sha256": "066608f9fe00c0d9850aaffb66f0bb51a10f0c0048c4e7d406b568cb37b27cc5",
-    "source_frames": 53623,
+    "source_filename": "Glug.wav",
+    "source_sha256": "c27bc4f645263881669067cbe86e79ae3204546740058567dfe0ba139950d5fb",
+    "source_frames": 42899,
     "source_rate": 44100,
     "source_channels": 2,
     "source_bits": 8,
     "trimmed_source_frames": 0,
     "pcm_rate": 7795.852262581686,
-    "pcm_frames": 9480,
-    "peak": 120,
-    "rms": 14.024,
-    "bytes": 9572,
-    "sha256": "9e3286b519fb53a15161e561b62bb2cde336496414457d9d0a3a2b8e38c167e8",
+    "pcm_frames": 7584,
+    "peak": 125,
+    "rms": 7.748,
+    "bytes": 7676,
+    "sha256": "77372bd4fd6e4af6b9f764cd7a95a1fc02780bbfe271653abc4f84f8c271a6d3",
     "address": 505948,
-    "free": 8768
+    "free": 10664
   }
 }

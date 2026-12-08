@@ -99,7 +99,7 @@ def main():
 
     sheet = Image.new("RGB", (640, 808), "#11131a")
     draw = ImageDraw.Draw(sheet)
-    draw.text((8, 7), "Dance Floor Phase 3B - software approximation", fill="white")
+    draw.text((8, 7), "Dance Floor - software approximation", fill="white")
     stops = [*((scroll_view(c), title) for c, title in STOPS),
              (station_view(24), "Stationary camera / tick 24"),
              (station_view(72), "Stationary camera / tick 72")]

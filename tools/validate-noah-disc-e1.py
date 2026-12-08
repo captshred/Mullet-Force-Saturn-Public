@@ -2,6 +2,7 @@
 """Verify legacy RUN and street exclusions from the Noah disc against the approved asset layout."""
 import argparse
 import json
+import struct
 from hashlib import sha256
 from pathlib import Path
 
@@ -88,6 +89,33 @@ def eugene_payloads():
         files[f"COMBAT/{name}"] = data
     assert report["chug"]["address"] == manifest["address"] + 27004 + 168
     assert 0x80000 - report["chug"]["address"] - report["chug"]["bytes"] == report["chug"]["free"] > 0
+    from level1_housekeeping import sample
+    from seq import decode
+    audio = import_module("pack-bruce-victory-chug")
+    jingle = files["COMBAT/YOUWIN.SEQ"]
+    stage_tone = (root.parent / "cd/STAGE.TON").read_bytes()
+    descriptor = jingle[audio.GUITAR_OFFSET:]
+    assert descriptor == audio.guitar_descriptor(stage_tone)
+    layer, guitar_relative = sample(descriptor, 0)
+    assert descriptor[layer+15] == 5
+    assert (audio.STAGE_SEQ_ADDR + audio.GUITAR_OFFSET + guitar_relative ==
+            audio.STAGE_TON_ADDR + sample(stage_tone, 0)[1])
+    score = decode(jingle)
+    assert score["end"] == 3840 and score["tempos"] == [(3840, 384615)]
+    assert {c for _, _, c, _, _ in score["notes"] if c < 3} == {0, 1, 2}
+    assert {(c, v) for _, c, cc, v in score["controls"] if cc in (7, 11)} == {
+        (c, 127) for c in (0, 1, 2, 4, 12, 13, 14, 15)
+    }
+    assert all(p == 0 for _, c, p in score["programs"] if c < 3)
+    assert all(v == audio.GUITAR_BANK for _, c, cc, v in score["controls"] if c < 3 and cc == 32)
+    bass = [n for _, _, c, n, _ in score["notes"] if c == 4]
+    assert (min(bass), max(bass)) == (24, 37)
+    glug = files["COMBAT/CHUG.TON"]
+    layer, pcm = sample(glug, 0)
+    frames, = struct.unpack_from(">H", glug, layer+8)
+    assert glug[layer+3] & 0xf0 == 0x10 and glug[layer+15] == 0 and glug[layer+25] == 90
+    assert report["chug"]["trimmed_source_frames"] == 0 and frames == report["chug"]["pcm_frames"]
+    assert max(abs(value) for value, in struct.iter_unpack("b", glug[pcm:pcm+frames])) == 125
     return files
 
 
