@@ -70,7 +70,8 @@ def eugene_payloads():
     manifest = json.loads((vocals / "manifest.json").read_text())
     tone = (vocals / "DEATHVOX.TON").read_bytes()
     assert len(tone) == manifest["bytes"] and sha256(tone).hexdigest() == manifest["sha256"]
-    assert 0x80000 - manifest["address"] - len(tone) == manifest["free"] > 0
+    assert manifest["residency"] == "arcade" and manifest["shared_tone_bank"] == 2
+    assert manifest["address"] == 478776 and len(tone) <= 27004
     files["COMBAT/DEATHVOX.TON"] = tone
     from importlib import import_module
     packer = import_module("pack-arcade-dance-floor")
@@ -85,7 +86,7 @@ def eugene_payloads():
         data = (victory / name).read_bytes()
         assert len(data) == report[section]["bytes"] and sha256(data).hexdigest() == report[section]["sha256"]
         files[f"COMBAT/{name}"] = data
-    assert report["chug"]["address"] == manifest["address"] + manifest["bytes"]
+    assert report["chug"]["address"] == manifest["address"] + 27004 + 168
     assert 0x80000 - report["chug"]["address"] - report["chug"]["bytes"] == report["chug"]["free"] > 0
     return files
 

@@ -21,6 +21,7 @@ static int modes[8],starts,stops,last_song,last_priority,uploads,fail_start,fail
 static int laugh_stops, overlap_starts, combat_starts;
 #if MF_ARCADE_DEATH_VOCALS
 static int win_starts, win_uploads, chug_starts, chug_offs, reject_chug;
+static int fail_vocal_read, arcade_seq_uploads, arcade_tone_uploads;
 #endif
 
 void SND_GetSeqStat(SndSeqStat *status,int port)
@@ -89,6 +90,13 @@ char *jo_fs_read_file(const char *name,int *length)
 
 char *jo_fs_read_file_in_dir(const char *name,const char *dir,int *length)
 {
+#if MF_ARCADE_DEATH_VOCALS
+    if(dir[0]=='C') {
+        if(name[0]=='D' && fail_vocal_read)return NULL;
+        *length=name[0]=='D'?MF_DEATH_VOCAL_BYTES:MF_ARCADE_SEQ_BYTES;
+        return malloc(*length);
+    }
+#endif
     assert(name[0]=='B' && dir[0]=='R');
     *length=MF_BRUCE_TON_BYTES;
     return malloc(*length);
@@ -99,12 +107,20 @@ void slDMACopy(void *src,void *dst,unsigned bytes)
 {
 #if MF_ARCADE_DEATH_VOCALS
     if((unsigned long)dst==0x25a00000u+MF_STAGE_SEQ_ADDR) {
-        assert(src && (bytes==MF_YOUWIN_BYTES || bytes==MF_STAGE_SEQ_BYTES));
+        assert(src && (bytes==MF_YOUWIN_BYTES || bytes==MF_STAGE_SEQ_BYTES || bytes==MF_ARCADE_SEQ_BYTES));
+        if(bytes==MF_ARCADE_SEQ_BYTES)++arcade_seq_uploads;
         if(bytes==MF_YOUWIN_BYTES)++win_uploads;
         return;
     }
 #endif
     assert(src && (unsigned long)dst==0x25a00000u+CAR_TON_ADDR);
+#if MF_ARCADE_DEATH_VOCALS
+    if(bytes==MF_DEATH_VOCAL_BYTES) {
+        assert(bruce_voice<0 && bruce_final_done && !modes[0]);
+        ++arcade_tone_uploads;
+        return;
+    }
+#endif
     assert(bytes==CAR_TON_BYTES || bytes==MF_BRUCE_TON_BYTES);
     ++uploads;
 }
@@ -146,25 +162,41 @@ static void victory_and_chug(void)
     mf_music_update(1,1,0,500);
     mf_music_update(1,0,0,502);
     modes[0]=SND_MD_STOP;
-    mf_music_update(1,0,0,680);
+    mf_music_update(1,0,0,500+MF_YOUWIN_TICKS);
     assert(!mf_music_victory_done());
-    mf_music_update(1,0,0,681);
+    mf_music_update(1,0,0,501+MF_YOUWIN_TICKS);
     assert(mf_music_victory_done() && win_starts==1);
-    assert(!mf_music_section_reset(682,0));
-    assert(mf_music_section_reset(685,0) && !mf_music_victory_done() && !win_loaded);
+    /* Manual entry gates on the music stop, reads both assets before DMA,
+       and leases the old Bruce region without touching either chug channel. */
+    mf_music_update(0,0,0,502+MF_YOUWIN_TICKS);
+    assert(!mf_music_set_arcade(1));
+    mf_music_update(0,0,0,503+MF_YOUWIN_TICKS);
+    fail_vocal_read=1;
+    assert(!mf_music_set_arcade(1));
+    assert(!arcade_seq_uploads && !arcade_tone_uploads && bruce_tone_owner==1);
+    fail_vocal_read=0;
+    assert(mf_music_set_arcade(1) && arcade_seq_uploads==1 && arcade_tone_uploads==1);
+    assert(bruce_tone_owner==TONE_ARCADE && !win_loaded);
+    assert(mf_music_bruce_bank(0,689)==MF_BRUCE_BANK_READY && mf_music_start_arcade());
+    assert(!mf_music_set_arcade(0));
 
-    bruce_encounter=bruce_tone_owner=0;
     reject_chug=1;
     mf_music_juice_pickups(2);
-    mf_music_update(1,0,0,690);
+    mf_music_update(1,0,0,691);
     assert(!chug_starts);
     reject_chug=0;
-    mf_music_update(1,0,MF_WORLD_IMPACT,691);
+    mf_music_update(1,0,MF_WORLD_IMPACT,692);
     assert(chug_starts==2);
-    mf_music_update(1,0,0,692);
+    mf_music_update(1,0,0,693);
     assert(chug_starts==2 && !chug_offs);
-    assert(!mf_music_section_reset(693,0));
-    assert(mf_music_section_reset(696,0) && chug_offs==2);
+    assert(!mf_music_section_reset(694,0));
+    assert(!mf_music_set_arcade(0));
+    assert(mf_music_section_reset(697,0) && chug_offs==2);
+    assert(mf_music_set_arcade(0) && bruce_tone_owner==0);
+    mf_music_juice_pickups(1);
+    mf_music_update(1,0,0,698);
+    assert(chug_starts==3);
+    puts("PASS arcade entry two-file rollback, tone-bank lease, and guarded vehicle restoration");
     puts("PASS native victory stop, vocal retirement, 30-VBlank gap, retry, pause, completion, and full-velocity chug overlap");
 }
 #endif
@@ -227,6 +259,10 @@ int main(void)
     assert(!bruce_legacy_death_update(0,298));
     assert(mf_music_bruce_bank(1,298)==MF_BRUCE_BANK_TRANSFERRED && uploads==3);
 
+#if MF_ARCADE_DEATH_VOCALS
+    /* The prior overlap fixture has no score; the next fixtures own fresh state. */
+    win_state=WIN_IDLE;
+#endif
     /* Two successive section restarts clear both leased controls and one-shot state. */
     for(unsigned now=300;now<320;now+=10){
         bruce_audio_update(MF_BRUCE_SFX_LAUGH,now,0,0);

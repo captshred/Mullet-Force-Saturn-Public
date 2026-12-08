@@ -4,6 +4,7 @@ import argparse
 from hashlib import sha256
 import io
 import json
+import math
 from pathlib import Path
 import struct
 from tempfile import TemporaryDirectory
@@ -18,6 +19,11 @@ from level1_housekeeping import sample
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "assets/bruce-victory"
+WIN_TEMPO = round(60_000_000 / 156)
+WIN_MASTER = 100
+PART_VOLUME = {"GTR1": 78, "GTR2": 78, "BASS": 120, "DRUMS": 120}
+BRUCE_PCM_RATE = 44100 / 2**2.5
+CHUG_ADDRESS = 505948
 PARTS = {"GTR1": (0,), "GTR2": (1, 2), "BASS": (4,), "DRUMS": (12, 13, 14, 15)}
 
 
@@ -57,7 +63,7 @@ def import_jingle(archive, directory):
         reports[part]["velocity_range"] = [min(n[4] for n in notes), max(n[4] for n in notes)]
         reports[part]["channels"] = [c+1 for c in channels]
         for c in channels:
-            for cc, value in ((32, 1), (7, 127), (11, 127), (10, 64)):
+            for cc, value in ((32, 1), (7, PART_VOLUME[part]), (11, 127), (10, 64)):
                 events.append((0, b"", bytes((0xb0+c, cc, value))))
             for event in track:
                 if event["status"] == 224 and event["tick"] >= origin:
@@ -74,7 +80,7 @@ def import_jingle(archive, directory):
             role = ROUTING[36 if key == 35 else key] if part == "DRUMS" else (
                 "bass" if part == "BASS" else "open_guitar")
             program, root = tones[role]
-            output_key = root if part == "DRUMS" else key
+            output_key = root if part == "DRUMS" else key - (12 if part == "BASS" else 0)
             if part == "DRUMS":
                 used[str(key)] = role
             events.append((a, b"", bytes((0xc0+c, program))))
@@ -84,7 +90,7 @@ def import_jingle(archive, directory):
             expected.append((a, b, c, output_key, velocity))
     events.append((end, b"", bytes((0xb0, 32, 1))))
     events.sort(key=lambda item: item[0])
-    bank = struct.pack(">HIHHHHHII", 1, 8, 0, 480, 1, 16, 8, end, 375000)
+    bank = struct.pack(">HIHHHHHII", 1, 8, 0, 480, 1, 16, 8, end, WIN_TEMPO)
     bank += encode(events) + b"\x83"
     bank += bytes(-len(bank)%4)
     decoded = seq.decode(bank)
@@ -97,7 +103,10 @@ def import_jingle(archive, directory):
         width = 1 if stage_tone[layer+3] & 16 else 2
         resident[role] = dict(program=program, root=root, pcm_address=336988+offset,
                               bytes=frames*width, sha256=digest(stage_tone[offset:offset+frames*width]))
-    return bank, dict(tracks=reports, discarded_source_offset=origin, duration_seconds=3,
+    return bank, dict(tracks=reports, discarded_source_offset=origin, source_bpm=160, bpm=156,
+                      tempo_microseconds=WIN_TEMPO, duration_seconds=end*WIN_TEMPO/480_000_000,
+                      channel_volume=PART_VOLUME, sequence_volume=WIN_MASTER,
+                      bass_transpose=-12, bass_output_range=[24,37],
                       bytes=len(bank), sha256=digest(bank), resident=resident, drums=used,
                       peak_gated_notes=peak([(a,b) for a,b,*_ in expected]))
 
@@ -114,21 +123,23 @@ def import_chug(archive):
             wav.getnchannels(), wav.getsampwidth(), wav.getframerate(), wav.getnframes())
         assert (channels,width,rate) == (2,1,44100)
         mono = np.frombuffer(wav.readframes(frames), dtype="u1").reshape(-1,2).mean(1)-128
-    # Keep both gulps and their timing. Remove the initial low-level room noise.
-    cut = round(.30 * rate)
-    pcm = resample_poly(mono[cut:], 1, 16)
-    pcm -= pcm.mean()
-    pcm[:8] *= np.linspace(0,1,8)
-    pcm[-24:] *= np.linspace(1,0,24)
-    pcm = np.rint(pcm * (127 / max(abs(pcm)))).astype("i1")
-    # The TON helper knows 44100; +48 in the root plays this PCM four octaves down.
-    tone = build_ton([dict(pcm=pcm.tobytes(), rate=44100, root=108, bits=8,
+    # Match the Bruce tone's native 30-semitone pitch ratio. The rational
+    # approximation controls resampling only, not the Saturn playback rate.
+    from fractions import Fraction
+    ratio = Fraction(BRUCE_PCM_RATE / rate).limit_denominator(16384)
+    resampled = resample_poly(mono, ratio.numerator, ratio.denominator)
+    assert max(abs(resampled)) < 127
+    pcm = np.rint(resampled).astype("i1")
+    tone = build_ton([dict(pcm=pcm.tobytes(), rate=44100, root=90, bits=8,
                            frames=len(pcm), loop=False, tl=0)])
-    assert 521464+len(tone) <= 524288
+    assert abs(len(pcm)/BRUCE_PCM_RATE - frames/rate) <= 1/BRUCE_PCM_RATE
+    assert CHUG_ADDRESS+len(tone) <= 524288
     return tone, dict(source_sha256=digest(source), source_frames=frames, source_rate=rate,
-                      source_channels=channels, source_bits=8, trimmed_source_frames=cut,
-                      pcm_rate=rate/16, pcm_frames=len(pcm), peak=127, bytes=len(tone),
-                      sha256=digest(tone), address=521464, free=524288-521464-len(tone))
+                      source_channels=channels, source_bits=8, trimmed_source_frames=0,
+                      pcm_rate=BRUCE_PCM_RATE, pcm_frames=len(pcm),
+                      peak=int(max(abs(pcm))), rms=round(float(np.sqrt(np.mean(pcm.astype(float)**2))), 3),
+                      bytes=len(tone), sha256=digest(tone), address=CHUG_ADDRESS,
+                      free=524288-CHUG_ADDRESS-len(tone))
 
 
 def main():
@@ -143,10 +154,11 @@ def main():
     (OUT/"YOUWIN.SEQ").write_bytes(jingle)
     (OUT/"CHUG.TON").write_bytes(tone)
     (OUT/"manifest.json").write_text(json.dumps(dict(jingle=jingle_report, chug=tone_report), indent=2)+"\n")
-    ticks = -(-tone_report["pcm_frames"]*960//44100)
+    ticks = math.ceil(tone_report["pcm_frames"]*60/tone_report["pcm_rate"])
+    win_ticks = math.ceil(jingle_report["duration_seconds"]*60)
     (ROOT/"src/bruce_victory_audio_data.h").write_text(
         "#ifndef MF_BRUCE_VICTORY_AUDIO_DATA_H\n#define MF_BRUCE_VICTORY_AUDIO_DATA_H\n"
-        f"#define MF_YOUWIN_BYTES {len(jingle)}u\n#define MF_YOUWIN_TICKS 180u\n"
+        f"#define MF_YOUWIN_BYTES {len(jingle)}u\n#define MF_YOUWIN_TICKS {win_ticks}u\n#define MF_YOUWIN_VOLUME {WIN_MASTER}\n"
         f"#define MF_CHUG_BYTES {len(tone)}u\n#define MF_CHUG_TICKS {ticks}u\n#endif\n")
 
 

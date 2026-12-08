@@ -74,7 +74,7 @@ int SND_CtrlDirMidi(int port,int priority,int command,int channel,int a,int b)
         if (verify_mix) vocal_at[program[channel]]=audio_tick;
         break;
     case 3:
-        assert(a==32 && b==3);
+        assert(a==32 && b==DEATH_VOCAL_BANK && b==2);
         ++bank_writes;
         break;
     case 4:

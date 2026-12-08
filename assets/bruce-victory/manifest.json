@@ -306,9 +306,24 @@
       }
     },
     "discarded_source_offset": 1489440,
-    "duration_seconds": 3,
+    "source_bpm": 160,
+    "bpm": 156,
+    "tempo_microseconds": 384615,
+    "duration_seconds": 3.07692,
+    "channel_volume": {
+      "GTR1": 78,
+      "GTR2": 78,
+      "BASS": 120,
+      "DRUMS": 120
+    },
+    "sequence_volume": 100,
+    "bass_transpose": -12,
+    "bass_output_range": [
+      24,
+      37
+    ],
     "bytes": 2032,
-    "sha256": "e472174e1a6cb1bc227ed8762c18720f7645f023e9832de17c37eb794b59cbf7",
+    "sha256": "a8221fd5af65f6a346a9491a5fedbcc8424680d03660d06c5b6b27e624e31bb0",
     "resident": {
       "bass": {
         "program": 2,
@@ -392,13 +407,14 @@
     "source_rate": 44100,
     "source_channels": 2,
     "source_bits": 8,
-    "trimmed_source_frames": 13230,
-    "pcm_rate": 2756.25,
-    "pcm_frames": 2525,
-    "peak": 127,
-    "bytes": 2620,
-    "sha256": "b52d17c2f2d4387fb82d7a9157a028d3826c24bce201003145353c882c534756",
-    "address": 521464,
-    "free": 204
+    "trimmed_source_frames": 0,
+    "pcm_rate": 7795.852262581686,
+    "pcm_frames": 9480,
+    "peak": 120,
+    "rms": 14.024,
+    "bytes": 9572,
+    "sha256": "9e3286b519fb53a15161e561b62bb2cde336496414457d9d0a3a2b8e38c167e8",
+    "address": 505948,
+    "free": 8768
   }
 }

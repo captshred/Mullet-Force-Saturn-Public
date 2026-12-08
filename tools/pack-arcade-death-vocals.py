@@ -15,7 +15,7 @@ from level1_housekeeping import sample
 
 ROOT = Path(__file__).resolve().parents[1]
 RATE = 11025
-ADDRESS = 505948
+ADDRESS = 478776
 NAMES = ("bimbo.wav", "dweeb.wav")
 BRUCE_HURT_PROGRAM = 2
 BRUCE_HURT_RATE = 7796
@@ -109,7 +109,7 @@ def main():
     out.mkdir(exist_ok=True)
     (out / "DEATHVOX.TON").write_bytes(tone)
     (out / "manifest.json").write_text(json.dumps(dict(address=ADDRESS, bytes=len(tone),
-        sha256=digest(tone), free=0x80000-ADDRESS-len(tone),
+        sha256=digest(tone), residency="arcade", shared_tone_bank=2,
         rms_reference=dict(bank="BSFX.TON", program=BRUCE_HURT_PROGRAM, rate=BRUCE_HURT_RATE,
                            block_ms=20, relative_gate_db=ACTIVE_GATE_DB,
                            active_rms=round(target_rms, 4)), samples=report), indent=2) + "\n")

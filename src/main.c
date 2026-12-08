@@ -1378,7 +1378,11 @@ static void update(void)
         draw_asset_diagnostics();return;
     }
 #if MF_BRUCE_RUNTIME && MF_VEHICLE_AMBUSH
-    int sound_bank=mf_music_bruce_bank(mf_enemy_bank_current()==&mf_bruce_bank_spec
+    int sound_bank=
+#if MF_ARCADE_DEATH_VOCALS
+        game.victory_state==MF_VICTORY_LOAD_ARCADE ? MF_BRUCE_BANK_READY :
+#endif
+        mf_music_bruce_bank(mf_enemy_bank_current()==&mf_bruce_bank_spec
 #if MF_MEGA_ARCADE
         && !game.in_arcade && game.victory_state!=MF_VICTORY_LOAD_ARCADE
 #endif

@@ -172,6 +172,7 @@ BRUCE_VICTORY_CHUG_DELTA = {
     "assets/bruce-victory/YOUWIN.SEQ", "assets/bruce-victory/CHUG.TON",
     "assets/bruce-victory/manifest.json", "src/bruce_victory_audio_data.h",
     "tools/pack-bruce-victory-chug.py", "docs/bruce-victory-chug-phase1a.md",
+    "docs/bruce-victory-chug-phase1b.md",
 }
 PHASE_DELTA |= HQ_DELTA | ARCADE_HYBRID_PHASE1A_DELTA | ARCADE_DEATH_VOCALS_PHASE1A_DELTA | DANCE_FLOOR_PHASE3A_DELTA | DANCE_FLOOR_PHASE3B_DELTA | BRUCE_VICTORY_CHUG_DELTA
 

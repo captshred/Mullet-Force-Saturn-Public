@@ -1,8 +1,9 @@
 {
-  "address": 505948,
+  "address": 478776,
   "bytes": 15516,
   "sha256": "4649da35e39a735405d734d6f2af1dc1197ff62f42a2f4c27850f5bc8ba8ab1e",
-  "free": 2824,
+  "residency": "arcade",
+  "shared_tone_bank": 2,
   "rms_reference": {
     "bank": "BSFX.TON",
     "program": 2,
