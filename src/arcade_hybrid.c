@@ -79,6 +79,17 @@ int mf_hybrid_load(int first)
     }
     jo_free(data);
     if (!ok || offset!=MF_DJ_STAGE_BYTES) return 0;
+
+    data=jo_fs_read_file_in_dir("DJSHINE.BIN","COMBAT",&size);
+    if (!data) return 0;
+    ok=size==MF_DJ_SPARKLE_BYTES;
+    if (ok) {
+        jo_img image={.width=MF_DJ_SPARKLE_SIZE,.height=MF_DJ_SPARKLE_SIZE,.data=(jo_color *)data};
+        ok=jo_sprite_add(&image)==stage_base+MF_DJ_STAGE_DEFS;
+        slDMAWait();
+    }
+    jo_free(data);
+    if (!ok) return 0;
     stage_first=stage_base;
     return 1;
 }
@@ -102,7 +113,12 @@ int mf_hybrid_validate(int first, unsigned offset)
             return 0;
         offset+=texture_bytes(stage[i].width,stage[i].height);
     }
-    return offset<=MF_HYBRID_LIGHT_VRAM;
+    int sparkle=stage_first+MF_DJ_STAGE_DEFS;
+    return jo_sprite_get_width(sparkle)==MF_DJ_SPARKLE_SIZE &&
+           jo_sprite_get_height(sparkle)==MF_DJ_SPARKLE_SIZE &&
+           __jo_sprite_pic[sparkle].color_mode==COL_32K &&
+           __jo_sprite_def[sparkle].adr*8u==offset &&
+           offset+MF_DJ_SPARKLE_BYTES<=MF_HYBRID_LIGHT_VRAM;
 }
 
 unsigned mf_hybrid_cycle(void)
@@ -236,8 +252,93 @@ static void draw_room(int camera, unsigned light_tick)
     clip(0,SCREEN_WIDTH-1,0,SCREEN_HEIGHT-1,RESTORE_DEPTH);
 }
 
+enum {
+    REFLECTION_DEPTH=705, FACET_DEPTH=704, SPARKLE_DEPTH=703,
+    TURN_TICKS=60
+};
+_Static_assert(MF_HYBRID_LIGHT_PERIOD%TURN_TICKS==0,"Disco turn must loop with the room clock");
+
+#define DISCO_RGB(r,g,b) (0x8000u | (r) | (g)<<5 | (b)<<10)
+
+static __attribute__((noinline,optimize("Os"))) void disco_glint(int x,int y,unsigned rx,unsigned ry,unsigned color,int depth,int diamond)
+{
+    if (x+(int)rx<-160 || x-(int)rx>=160) return;
+    y-=120;
+    SPRITE command={
+        .CTRL=FUNC_Polygon, .PMOD=ECdis | SPdis, .COLR=color,
+        .XA=diamond?x:x-(int)rx, .YA=y-(int)ry,
+        .XB=x+(int)rx, .YB=diamond?y:y-(int)ry,
+        .XC=diamond?x:x+(int)rx, .YC=y+(int)ry,
+        .XD=x-(int)rx, .YD=diamond?y:y+(int)ry,
+    };
+    slSetSprite(&command,jo_int2fixed(depth));
+}
+
+static __attribute__((optimize("Os"))) void draw_reflections(int center,unsigned tick)
+{
+    /* The wall spot stays left of the stage art. Floor spots sort below actors. */
+    static const short world_x[]={1845,1925,2005};
+    static const unsigned char y[]={128,38,198};
+    static const unsigned short tint[]={DISCO_RGB(9,2,10),DISCO_RGB(2,10,11),DISCO_RGB(10,5,11)};
+    if (!strips) return;
+    for (unsigned i=0;i<3;i++) {
+        unsigned phase=(tick+i*17u)%TURN_TICKS;
+        unsigned travel=phase<30?phase:60-phase;
+        unsigned color=tint[i]+(travel/3)*0x421u;
+        disco_glint(world_x[i]-center+(int)travel*2-30,y[i]+(int)travel/6,
+                    2+travel/9,i==2?2:1,color,REFLECTION_DEPTH,1);
+    }
+}
+
+static __attribute__((noinline,optimize("Os"))) void draw_disco_ball(int center,unsigned tick)
+{
+    static const unsigned char span[]={10,14,16,12};
+    static const unsigned short tint[]={
+        DISCO_RGB(16,19,21),DISCO_RGB(10,18,20),DISCO_RGB(18,9,20),DISCO_RGB(12,13,21)
+    };
+    static const signed char flash_x[]={-11,8,4,-4,13,-9,1,11};
+    static const unsigned char flash_y[]={68,65,77,63,71,75,68,75};
+    int ball=(stage[3].top_left+stage[3].top_right)/2-center;
+    if (ball+28<-160 || ball-28>=160) return;
+
+    /* A highlight band crosses the globe without touching the suspension.
+       Each row arrives at a different longitude; glints narrow at the limbs. */
+    for (unsigned i=0;i<4;i++) {
+        unsigned turn=(tick+i*8u)%TURN_TICKS;
+        unsigned limb=turn<30?turn:60-turn;
+        if (limb<5) continue;
+        unsigned color=tint[i]+(limb/3)*0x421u;
+        int x=ball+(int)(turn*2u*span[i]/TURN_TICKS)-span[i];
+        disco_glint(x,63+(int)i*4,1+limb/13,1,color,FACET_DEPTH,0);
+    }
+
+    for (unsigned i=0;i<3;i++) {
+        unsigned step=tick+i*19u;
+        unsigned age=step%TURN_TICKS;
+        if (!age || age>=43) continue;
+        unsigned point=((step/TURN_TICKS)*2u+i*3u)&7u;
+        unsigned peak=i==0?13u:9u+i;
+        unsigned radius=1+peak*(age<7?age*5u:43u-age)/36u;
+        unsigned tall=radius+radius/4u;
+        int x=ball+flash_x[point], y=(int)flash_y[point]-120;
+        SPRITE command={
+            .CTRL=FUNC_Texture, .PMOD=ECdis | (5 << 3),
+            .SRCA=__jo_sprite_def[stage_first+MF_DJ_STAGE_DEFS].adr,
+            .SIZE=(1<<8)|MF_DJ_SPARKLE_SIZE,
+            .XA=x-(int)radius, .XB=x+(int)radius, .XC=x+(int)radius, .XD=x-(int)radius,
+            .YA=y-(int)tall, .YB=y-(int)tall, .YC=y+(int)tall, .YD=y+(int)tall,
+        };
+        slSetSprite(&command,jo_int2fixed(SPARKLE_DEPTH));
+    }
+}
+
 void mf_hybrid_draw(int camera, unsigned light_tick)
 {
     draw_room(camera,light_tick);
     draw_stage(camera);
+    if (stage_first<0 || camera+SCREEN_WIDTH<=MF_HYBRID_START+1) return;
+    int center=camera+SCREEN_WIDTH/2-1;
+    if (light_tick>=MF_HYBRID_LIGHT_PERIOD) light_tick=0;
+    draw_reflections(center,light_tick);
+    draw_disco_ball(center,light_tick);
 }

@@ -83,6 +83,13 @@ def eugene_payloads():
     ), "Approved RGB555 floor and ceiling texels"
     wall = packer.OUTPUT.with_name("DANCEWAL.BIN").read_bytes()
     packer.validate_wall(wall)
+    assert sha256(hybrid).hexdigest() == "3a15713342fb65730228ee7fc5e1bb8690ccbfd1431985d5cd1067c89bdb3431", "Approved Phase 4D.1 choreography"
+    shine = (packer.OUTPUT.parent / "DJSHINE.BIN").read_bytes()
+    assert len(shine) == 128 and sha256(shine).hexdigest() == "1fd40781641f2705872099962221fd579abc71c9313af11af5e17f7c06473f7b"
+    pixels = struct.unpack(">64H", shine)
+    assert all(color == 0 or color & 0x8000 for color in pixels)
+    assert pixels[0] == pixels[7] == pixels[56] == pixels[63] == 0 and pixels[27] == 0xffff
+    files["COMBAT/DJSHINE.BIN"] = shine
     files["COMBAT/ARHYBRID.BIN"] = hybrid
     files.update(import_module("validate-dj-stage").payloads())
     victory = root.parent / "bruce-victory"

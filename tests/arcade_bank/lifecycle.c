@@ -59,7 +59,7 @@ char *jo_fs_read_file_in_dir(const char *name,const char *dir,int *size)
     assert(!strcmp(dir,"COMBAT"));
     const char *folder=name[0]=='E'?"eugene":"roxie";
 #if MF_ARCADE_HYBRID
-    if (!strcmp(name,"ARHYBRID.BIN") || !strcmp(name,"DJSTAGE.BIN")) folder="arcade-dance-floor";
+    if (!strcmp(name,"ARHYBRID.BIN") || !strcmp(name,"DJSTAGE.BIN") || !strcmp(name,"DJSHINE.BIN")) folder="arcade-dance-floor";
 #endif
     snprintf(path,sizeof(path),"assets/%s/%s",folder,name);
     FILE *f=fopen(path,"rb");
@@ -100,11 +100,13 @@ int jo_sprite_add(const jo_img *im)
     static const int dimensions[4][2]={{88,5},{88,8},{72,8},{24,27}};
     if (id<220) {
         assert(im->width==MF_HYBRID_TEXTURE_WIDTH && im->height==MF_HYBRID_TEXTURE_HEIGHT);
+    } else if (id<224) {
+        assert(im->width==dimensions[id-220][0] && im->height==dimensions[id-220][1]);
     } else {
-        assert(id<224 && im->width==dimensions[id-220][0] && im->height==dimensions[id-220][1]);
+        assert(id==224 && im->width==8 && im->height==8);
     }
     const unsigned char *pixels=(const unsigned char *)im->data;
-    for (unsigned i=0;i<im->width*im->height*2u;i+=2) assert((pixels[i]&0x80) || (id==223 && !pixels[i] && !pixels[i+1]));
+    for (unsigned i=0;i<im->width*im->height*2u;i+=2) assert((pixels[i]&0x80) || (id>=223 && !pixels[i] && !pixels[i+1]));
     if (id<220) assert(pixels[0]!=pixels[2*im->width+2] || pixels[1]!=pixels[2*im->width+3]);
     return push(im->width,im->height,COL_32K);
 }
@@ -116,7 +118,33 @@ bool slSetSprite(SPRITE *command,FIXED depth)
     return true;
 }
 
-static unsigned peak_commands[2], peak_combined[2], peak_stage;
+static unsigned peak_commands[2], peak_stage;
+static unsigned peak_effects[3], peak_abc[2][3];
+
+static unsigned trim_disco_commands(int camera)
+{
+    unsigned count[3]={0,0,0};
+    unsigned first=command_count;
+    while (first && depths[first-1]<=705*65536) --first;
+    for (unsigned i=first;i<command_count;i++) {
+        const SPRITE *c=&commands[i];
+        int depth=depths[i]/65536;
+        assert(depth>=703 && depth<=705 && camera>=1122);
+        if (i) assert(depths[i]<=depths[i-1]);
+        assert(!c->GRDA);
+        if (depth==703) {
+            assert(c->CTRL==FUNC_Texture && c->PMOD==(ECdis | (5 << 3)));
+            assert(c->SRCA==__jo_sprite_def[224].adr && c->SIZE==0x108);
+        } else {
+            assert(c->CTRL==FUNC_Polygon && c->PMOD==(ECdis | SPdis) && (c->COLR&0x8000));
+        }
+        ++count[depth-703];
+    }
+    assert(count[0]<=3 && count[1]<=4 && count[2]<=3);
+    for (unsigned i=0;i<3;i++) if (peak_effects[i]<count[i]) peak_effects[i]=count[i];
+    command_count=first;
+    return count[0]+count[1]+count[2];
+}
 static unsigned check_stage_commands(int camera)
 {
     unsigned stage_count=0;
@@ -143,9 +171,8 @@ static void check_hybrid(unsigned quads,int camera)
 {
     command_count=0;
     mf_hybrid_draw(camera,0);
-    unsigned total=command_count;
+    trim_disco_commands(camera);
     command_count-=check_stage_commands(camera);
-    if (quads && total>peak_combined[quads==16]) peak_combined[quads==16]=total;
     if (!quads) {
         assert(!command_count);
         return;
@@ -235,6 +262,7 @@ static void check_lighting(unsigned strips)
         for (unsigned tick=0;tick<MF_HYBRID_LIGHT_PERIOD;tick++) {
             command_count=0;
             mf_hybrid_draw(camera,tick);
+            trim_disco_commands(camera);
             command_count-=check_stage_commands(camera);
             assert(command_count==count);
             for (unsigned i=1;i+1<count;i++) {
@@ -281,10 +309,64 @@ static void check_lighting(unsigned strips)
     }
     assert(changing[0] && changing[1]);
 }
-static void preview_frame(FILE *file,int camera,unsigned tick)
+static void check_disco_motion(unsigned strips)
+{
+    SPRITE reference[64];
+    command_count=0;
+    mf_hybrid_draw(1840,11);
+    unsigned effect_count=trim_disco_commands(1840);
+    assert(effect_count>4);
+    memcpy(reference,commands+command_count,effect_count*sizeof(reference[0]));
+    command_count=0;
+    mf_hybrid_draw(1839,11);
+    assert(trim_disco_commands(1839)==effect_count);
+    for (unsigned i=0;i<effect_count;i++) {
+        SPRITE command=commands[command_count+i];
+        --command.XA; --command.XB; --command.XC; --command.XD;
+        assert(!memcmp(&command,reference+i,sizeof(command)));
+    }
+    command_count=0;
+    mf_hybrid_draw(1840,MF_HYBRID_LIGHT_PERIOD);
+    unsigned zero_count=command_count;
+    memcpy(reference,commands,zero_count*sizeof(reference[0]));
+    command_count=0;
+    mf_hybrid_draw(1840,0);
+    assert(command_count==zero_count && !memcmp(reference,commands,zero_count*sizeof(reference[0])));
+
+    /* Count actual command peaks across every camera/tick combination. */
+    unsigned *max=peak_abc[strips==16];
+    for (int camera=1122;camera<=1840;camera++) {
+        for (unsigned tick=0;tick<MF_HYBRID_LIGHT_PERIOD;tick++) {
+            command_count=0;
+            mf_hybrid_draw(camera,tick);
+            unsigned facets=0, stars=0, spots=0, room=command_count;
+            while (room && depths[room-1]<=705*65536) {
+                int depth=depths[--room]/65536;
+                facets+=depth==704;
+                stars+=depth==703;
+                spots+=depth==705;
+            }
+            unsigned a=room+facets, b=a+stars, c=b+spots;
+            if (a>max[0]) max[0]=a;
+            if (b>max[1]) max[1]=b;
+            if (c>max[2]) max[2]=c;
+        }
+    }
+}
+
+static void preview_frame(FILE *file,FILE *effects,int camera,unsigned tick)
 {
     command_count=0;
     mf_hybrid_draw(camera,tick);
+    if (effects) {
+        for (unsigned i=0;i<command_count;i++) {
+            const SPRITE *c=&commands[i];
+            if (depths[i]>705*65536) continue;
+            fprintf(effects,"%d,%u,%d,%u,%u,%d,%d,%d,%d,%d,%d,%d,%d\n",camera,tick,
+                    depths[i]/65536,c->CTRL,c->COLR,c->XA,c->YA,c->XB,c->YB,c->XC,c->YC,c->XD,c->YD);
+        }
+    }
+    trim_disco_commands(camera);
     if (!getenv("MF_DJ_STAGE_PREVIEW")) command_count-=check_stage_commands(camera);
     for (unsigned i=0;i<command_count;i++) {
         const SPRITE *c=&commands[i];
@@ -300,18 +382,22 @@ static void write_hybrid_preview(void)
     if (!path) return;
     FILE *file=fopen(path,"w");
     assert(file);
+    const char *fx_path=getenv("MF_DISCO_BALL_PREVIEW_CSV");
+    FILE *effects=fx_path?fopen(fx_path,"w"):NULL;
+    assert(!fx_path || effects);
     for (int camera=1088;camera<=1840;camera+=8)
-        preview_frame(file,camera,(camera-1088)/2%MF_HYBRID_LIGHT_PERIOD);
+        preview_frame(file,effects,camera,(camera-1088)/2%MF_HYBRID_LIGHT_PERIOD);
     for (unsigned tick=0;tick<MF_HYBRID_LIGHT_PERIOD;tick+=MF_HYBRID_LIGHT_TICK_DIVISOR*2)
-        if(tick!=(1512-1088)/2) preview_frame(file,1512,tick);
+        if(tick!=(1512-1088)/2) preview_frame(file,effects,1512,tick);
     if (getenv("MF_DISCO_PREVIEW")) {
         for (int camera=1512;camera<=1840;camera+=328)
             for (unsigned tick=0;tick<MF_HYBRID_LIGHT_PERIOD;tick+=2)
                 if (tick!=(unsigned)(camera-1088)/2%MF_HYBRID_LIGHT_PERIOD &&
                     (camera!=1512 || tick%(MF_HYBRID_LIGHT_TICK_DIVISOR*2)))
-                    preview_frame(file,camera,tick);
+                    preview_frame(file,effects,camera,tick);
     }
     assert(!fclose(file));
+    if (effects) assert(!fclose(effects));
 }
 
 #endif
@@ -485,38 +571,44 @@ int main(void)
         swap(&mf_arcade_bank_spec);
 #if MF_EUGENE_COMBAT
 #if MF_ARCADE_HYBRID
-        assert(last+1==224 && end-0x10000==449152);
-        assert(MF_SHARED_BYTES+mf_enemy_bank_bytes()==449152);
+        assert(last+1==225 && end-0x10000==449280);
+        assert(MF_SHARED_BYTES+mf_enemy_bank_bytes()==449280);
         check_hybrid(0,1121);
         if (!i) {
             for (int camera=1122;camera<=1840;camera++) check_hybrid(8,camera);
             check_lighting(8);
+            check_disco_motion(8);
             write_hybrid_preview();
         }
         check_hybrid_reversal(1122); /* X1440 is entering the viewport. */
         check_hybrid_reversal(1440); /* Camera itself crosses X1440. */
         command_count=0;
         mf_hybrid_draw(1840,0);
+        trim_disco_commands(1840);
         assert(check_stage_commands(1840)==4);
         SPRITE reference_stage[4];
         memcpy(reference_stage,commands+command_count-4,sizeof(reference_stage));
         command_count=0;
         mf_hybrid_draw(1839,87);
+        trim_disco_commands(1839);
         assert(check_stage_commands(1839)==4);
         assert(memcmp(reference_stage,commands+command_count-4,sizeof(reference_stage)));
         assert(mf_hybrid_cycle()==16);
         if (!i) {
             for (int camera=1122;camera<=1840;camera++) check_hybrid(16,camera);
             check_lighting(16);
+            check_disco_motion(16);
         }
         check_hybrid(16,1296);
         command_count=0;
         mf_hybrid_draw(1840,87);
+        trim_disco_commands(1840);
         assert(check_stage_commands(1840)==4);
         assert(!memcmp(reference_stage,commands+command_count-4,sizeof(reference_stage)));
         assert(mf_hybrid_cycle()==0);
         command_count=0;
         mf_hybrid_draw(1840,21);
+        trim_disco_commands(1840);
         assert(command_count==4 && !memcmp(reference_stage,commands,sizeof(reference_stage)));
         check_hybrid(0,1296);
         assert(mf_hybrid_cycle()==8);
@@ -547,7 +639,7 @@ int main(void)
     assert(!memcmp(preserved,__jo_sprite_def,sizeof(preserved)) && colors[2][0]==0x4444);
 #if MF_EUGENE_COMBAT
 #if MF_ARCADE_HYBRID
-    fail_upload=78; /* Fail on the third stage texture, after the room is installed. */
+    fail_upload=80; /* Fail on the sparkle after all four stage pieces are installed. */
 #else
     fail_upload=44; /* Fail in Eugene after Roxie and slot-3 palette install. */
 #endif
@@ -568,9 +660,13 @@ int main(void)
     assert(colors[0][0]==0x1111 && colors[1][0]==0x2222 && colors[2][0]==0x4444);
 #if MF_ARCADE_HYBRID
     check_hybrid(0,1296);
-    assert(peak_stage==4);
-    printf("PASS 48 swaps, 449152 bytes / 224 definitions, 0/8/16 strips, clipping, UV reversal and stage rollback; room peaks %u/%u and stage peak %u; combined %u/%u commands\n",
-           peak_commands[0],peak_commands[1],peak_stage,peak_combined[0],peak_combined[1]);
+    assert(peak_stage==4 && peak_effects[0]==3 && peak_effects[1]==4 && peak_effects[2]==3);
+    printf("PASS 48 swaps, 449280 bytes / 225 definitions, 0/8/16 strips, clipping, UV reversal and stage rollback; room peaks %u/%u and stage peak %u commands\n",
+           peak_commands[0],peak_commands[1],peak_stage);
+    assert(peak_abc[0][0]==32 && peak_abc[0][1]==35 && peak_abc[0][2]==38);
+    assert(peak_abc[1][0]==50 && peak_abc[1][1]==53 && peak_abc[1][2]==56);
+    printf("PASS disco peak default/high: A %u/%u, B %u/%u, C %u/%u\n",
+           peak_abc[0][0],peak_abc[1][0],peak_abc[0][1],peak_abc[1][1],peak_abc[0][2],peak_abc[1][2]);
 #else
     puts("PASS 48 swaps, 419808 mixed arcade bytes / 218 definitions, can damage IDs, explosion and juice draws, palette and rollback");
 #endif

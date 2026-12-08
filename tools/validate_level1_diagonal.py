@@ -261,6 +261,7 @@ CLOSED_HAT_DELTA = {
 
 DJ_STAGE_INSTALL = {
     "assets/arcade-dance-floor/DJWALL.BIN", "assets/arcade-dance-floor/DJSTAGE.BIN",
+    "assets/arcade-dance-floor/DJSHINE.BIN", "tests/enemy_banks/jo/jo.h",
     "tools/validate-dj-stage.py", "tests/arcade_bank/lifecycle.c",
     "tests/intersection/cache.c",
 }
@@ -275,6 +276,7 @@ DJ_STAGE_REVIEW = (
     "docs/arcade-dj-stage-phase4c1/",
     "docs/arcade-dj-stage-door-phase4c2/",
     "docs/arcade-disco-lighting-phase4d1/",
+    "docs/arcade-disco-ball-phase4d2/",
 )
 
 
