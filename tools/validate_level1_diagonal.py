@@ -260,6 +260,7 @@ CLOSED_HAT_DELTA = {
 
 
 DJ_STAGE_INSTALL = {
+    "tests/noah_boot_disc_test.py",
     "assets/arcade-dance-floor/DJWALL.BIN", "assets/arcade-dance-floor/DJSTAGE.BIN",
     "assets/arcade-dance-floor/DJSHINE.BIN", "tests/enemy_banks/jo/jo.h",
     "tools/validate-dj-stage.py", "tests/arcade_bank/lifecycle.c",

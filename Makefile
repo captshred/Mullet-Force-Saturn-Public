@@ -14,7 +14,7 @@ check:
 	@if grep -qx "#define MF_NOAH_RUN 1" build/build-info.h; then \
         arcade_args=; if grep -qx "#define MF_ARCADE_ENEMY_BANK 1" build/build-info.h; then arcade_args=--arcade-enemy-bank; fi; \
         if grep -qx "#define MF_EUGENE_COMBAT 1" build/build-info.h; then arcade_args="$$arcade_args --eugene"; fi; \
-        python3 tools/validate-noah-disc-e1.py --disc build/mullet-force.bin --mega-arcade $$arcade_args; fi
+        python3 tools/validate-noah-disc-e1.py --disc build/mullet-force.bin --boot-executable build/game.raw --mega-arcade $$arcade_args; fi
 endif
 test-torch-fuel:
 	$(CC) -std=c99 -Wall -Wextra -Werror -DMF_LEVEL1_PROGRESSION=1 -DMF_DEV_MODE=1 -DMF_LEVEL2_WINGSUIT=1 -DMF_DEV_STAGE_SKIP=1 -DMF_DASH_ENABLED=1 -DMF_LEVEL1_STAGE_CLEAR=1 -DMF_BRUCE_RUNTIME=1 -DMF_VEHICLE_AMBUSH=1 -DMF_RICKY_ENEMY=1 -Isrc tests/torch_fuel_test.c src/bruce.c -o /tmp/mf-torch-fuel
@@ -41,6 +41,7 @@ test-mega-arcade:
 	/tmp/mf-mega-arcade
 	python3 tools/validate-mega-arcade.py
 test: test-mega-arcade test-arcade-hud test-rat-birds test-torch-fuel test-mullet-juice test-heavy-knockback test-street-boot
+	python3 tests/noah_boot_disc_test.py
 	python3 tools/validate_level1_diagonal.py --reveal-art
 	$(CC) -std=c99 -Wall -Wextra -Werror -DMF_LEVEL1_PROGRESSION=1 -DMF_DEV_MODE=1 -DMF_LEVEL2_WINGSUIT=1 -DMF_DEV_STAGE_SKIP=1 -DMF_DASH_ENABLED=1 -DMF_LEVEL1_STAGE_CLEAR=1 -DMF_BRUCE_RUNTIME=1 -DMF_VEHICLE_AMBUSH=1 -DMF_RICKY_ENEMY=1 -Isrc tests/level1_progression_test.c src/bruce.c -o /tmp/mf-level1-progression
 	/tmp/mf-level1-progression

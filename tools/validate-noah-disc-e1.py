@@ -37,7 +37,7 @@ ROOT_LOOKUPS = {
     "SHADOW.TGA": 224, "ST0.TGA": 225, "STAGE.SEQ": 226, "STAGE.TON": 227,
 }
 ROOT_BYTES = 6 * SECTOR
-BOOT_EXECUTABLE_LBA = 39
+BOOT_LOAD_ADDRESS = 0x06004000
 
 
 def word(record, offset):
@@ -177,11 +177,43 @@ def validate_stage(stage, mega_arcade=False, arcade_enemy_bank=False, eugene=Fal
     validate_payloads(files, mega_arcade, arcade_enemy_bank, eugene)
 
 
-def inspect_disc(image, removed=()):
+def inspect_disc(image, removed=(), boot_executable=None):
     assert image[:16] == b"SEGA SEGASATURN " and len(image) % SECTOR == 0
     pvd = image[16 * SECTOR:17 * SECTOR]
     assert pvd[:7] == b"\x01CD001\x01"
     root = pvd[156:190]
+    root_records = directory_records(image, root)
+    # Saturn starts with the first program record, following dot and dot-dot
+    # in the first root sector. Its LBA is assigned by the ISO authoring tool.
+    first = root_records[:3]
+    assert [name for name, _ in first] == [".", "..", "0.BIN"], "First program must be root 0.BIN"
+    root_offset = word(root, 2) * SECTOR
+    prefix = b"".join(record for _, record in first)
+    assert image[root_offset:root_offset+len(prefix)] == prefix, "Boot records must be contiguous"
+    boot = first[2][1]
+    assert boot[33:33+boot[32]] == b"0.BIN;1", "Invalid boot identifier"
+    assert boot[25] == boot[1] == boot[26] == boot[27] == 0, "Boot program must be one regular extent"
+    assert int.from_bytes(image[0xf0:0xf4], "big") == BOOT_LOAD_ADDRESS, "Wrong IP.BIN program load address"
+
+    def sectors(lba, size):
+        return lba, lba+(size+SECTOR-1)//SECTOR
+
+    # Protect the system area, volume descriptors and both byte orders of the
+    # path table independently of how many sectors the directories take.
+    for terminator in range(16, len(image)//SECTOR):
+        header = image[terminator*SECTOR:terminator*SECTOR+7]
+        assert header[1:] == b"CD001\x01", "Invalid ISO volume descriptor"
+        if header[0] == 255:
+            break
+    else:
+        raise AssertionError("Missing ISO volume descriptor terminator")
+    occupied = [(0, terminator+1)]
+    path_bytes = word(pvd, 132)
+    for offset, order in ((140, "little"), (144, "little"), (148, "big"), (152, "big")):
+        lba = int.from_bytes(pvd[offset:offset+4], order)
+        if lba and path_bytes:
+            occupied.append(sectors(lba, path_bytes))
+
     files = {}
     metadata = []
     root_names = []
@@ -191,13 +223,15 @@ def inspect_disc(image, removed=()):
 
     def walk(directory, parent, prefix):
         names = []
-        for name, record in directory_records(image, directory):
+        for name, record in (directory_records(image, directory) if prefix else root_records):
             path = prefix + name
             if path in removed:
                 continue
             lba, size = extent(record)
             start = lba * SECTOR
             assert start + size <= len(image), path
+            if path != "0.BIN" and size:
+                occupied.append(sectors(lba, size))
             names.append(name)
             metadata.append(f"{path}\t{len(record)}\t{record[25]}\t{record[33:33 + record[32]].hex()}\n")
             if name == ".":
@@ -210,19 +244,24 @@ def inspect_disc(image, removed=()):
                 walk(record, directory, path + "/")
             elif path != "0.BIN":
                 files[path] = image[start:start + size]
-            else:
-                assert start == BOOT_EXECUTABLE_LBA * SECTOR and size > 0, "Boot executable extent moved"
+
         if prefix:
             assert len(names) <= GFS_LIMIT, prefix
         else:
             root_names.extend(names)
 
     walk(root, root, "")
+    lba, size = extent(boot)
+    start, end = sectors(lba, size)
+    assert size > 0 and end <= min(len(image)//SECTOR, word(pvd, 80)), "Invalid boot executable extent"
+    assert all(end <= left or start >= right for left, right in occupied), "Boot executable overlaps another ISO extent"
+    if boot_executable is not None:
+        assert image[lba*SECTOR:lba*SECTOR+size] == boot_executable, "ISO boot executable differs from the native link"
     return files, metadata, root_names, word(root, 10)
 
 
-def validate_disc(image, mega_arcade=False, arcade_enemy_bank=False, eugene=False):
-    files, metadata, names, root_bytes = inspect_disc(image)
+def validate_disc(image, mega_arcade=False, arcade_enemy_bank=False, eugene=False, boot_executable=None):
+    files, metadata, names, root_bytes = inspect_disc(image, boot_executable=boot_executable)
     assert len(names) <= GFS_LIMIT, "Root directory exceeds the GFS window"
     if mega_arcade:
         arcade_rows = tuple(f"{name}\t" for name in arcade_payloads())
@@ -252,13 +291,17 @@ if __name__ == "__main__":
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--stage", type=Path)
     source.add_argument("--disc", type=Path)
+    parser.add_argument("--boot-executable", type=Path, help="byte-check the ISO first program against the native link")
     parser.add_argument("--mega-arcade", action="store_true")
     parser.add_argument("--arcade-enemy-bank", action="store_true")
     parser.add_argument("--eugene", action="store_true")
     args = parser.parse_args()
     if args.stage:
+        if args.boot_executable:
+            parser.error("--boot-executable requires --disc")
         validate_stage(args.stage, args.mega_arcade, args.arcade_enemy_bank, args.eugene)
         print("PASS Noah production staging: exactly the approved legacy RUN and street exclusions")
     else:
-        validate_disc(args.disc.read_bytes(), args.mega_arcade, args.arcade_enemy_bank, args.eugene)
+        boot_executable = args.boot_executable.read_bytes() if args.boot_executable else None
+        validate_disc(args.disc.read_bytes(), args.mega_arcade, args.arcade_enemy_bank, args.eugene, boot_executable)
         print("PASS Noah production disc: exact assets and directory records, required lookups within GFS window")
