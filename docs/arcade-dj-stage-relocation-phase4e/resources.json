@@ -1,0 +1,84 @@
+{
+  "baseline": {
+    "tiles": 294,
+    "wall_bytes": 20796,
+    "commands": {
+      "default": 40,
+      "high": 58,
+      "off": 13
+    },
+    "streamed_pin_peak": 1320,
+    "streamed_far_right_pins": 284,
+    "sequential_upload_peak": 8,
+    "far_right_pins": 284,
+    "adjacent_peak": 1320,
+    "lookahead_peak": 1350,
+    "high_wram_headroom": 1276
+  },
+  "A": {
+    "shift": 160,
+    "stage": [
+      1730,
+      1943
+    ],
+    "camera": 1680,
+    "tiles": 294,
+    "wall_bytes": 20796,
+    "commands": {
+      "default": 40,
+      "high": 58,
+      "off": 13
+    },
+    "far_right_pins": 189,
+    "adjacent_peak": 1320,
+    "lookahead_peak": 1350,
+    "streamed_pin_peak": 1320,
+    "streamed_far_right_pins": 197,
+    "sequential_upload_peak": 8,
+    "high_wram_headroom": 1276
+  },
+  "B": {
+    "shift": 192,
+    "stage": [
+      1698,
+      1911
+    ],
+    "camera": 1648,
+    "tiles": 294,
+    "wall_bytes": 20796,
+    "commands": {
+      "default": 39,
+      "high": 57,
+      "off": 13
+    },
+    "far_right_pins": 158,
+    "adjacent_peak": 1320,
+    "lookahead_peak": 1350,
+    "streamed_pin_peak": 1320,
+    "streamed_far_right_pins": 165,
+    "sequential_upload_peak": 8,
+    "high_wram_headroom": 1276
+  },
+  "C": {
+    "shift": 240,
+    "stage": [
+      1650,
+      1863
+    ],
+    "camera": 1600,
+    "tiles": 294,
+    "wall_bytes": 20796,
+    "commands": {
+      "default": 40,
+      "high": 58,
+      "off": 13
+    },
+    "far_right_pins": 108,
+    "adjacent_peak": 1320,
+    "lookahead_peak": 1350,
+    "streamed_pin_peak": 1320,
+    "streamed_far_right_pins": 117,
+    "sequential_upload_peak": 8,
+    "high_wram_headroom": 1276
+  }
+}
