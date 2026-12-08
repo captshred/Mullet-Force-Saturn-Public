@@ -272,6 +272,7 @@ DJ_STAGE_REVIEW = (
     "docs/arcade-dj-stage-phase4a/",
     "docs/arcade-dj-stage-phase4b/",
     "docs/arcade-dj-stage-phase4c/",
+    "docs/arcade-dj-stage-phase4c1/",
 )
 
 
