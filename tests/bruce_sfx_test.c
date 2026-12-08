@@ -182,19 +182,19 @@ static void victory_and_chug(void)
 
     reject_chug=1;
     mf_music_juice_pickups(2);
-    mf_music_update(1,0,0,691);
+    mf_music_update(1,0,0,506+MF_YOUWIN_TICKS);
     assert(!chug_starts);
     reject_chug=0;
-    mf_music_update(1,0,MF_WORLD_IMPACT,692);
+    mf_music_update(1,0,MF_WORLD_IMPACT,507+MF_YOUWIN_TICKS);
     assert(chug_starts==2);
-    mf_music_update(1,0,0,693);
+    mf_music_update(1,0,0,508+MF_YOUWIN_TICKS);
     assert(chug_starts==2 && !chug_offs);
-    assert(!mf_music_section_reset(694,0));
+    assert(!mf_music_section_reset(509+MF_YOUWIN_TICKS,0));
     assert(!mf_music_set_arcade(0));
-    assert(mf_music_section_reset(697,0) && chug_offs==2);
+    assert(mf_music_section_reset(512+MF_YOUWIN_TICKS,0) && chug_offs==2);
     assert(mf_music_set_arcade(0) && bruce_tone_owner==0);
     mf_music_juice_pickups(1);
-    mf_music_update(1,0,0,698);
+    mf_music_update(1,0,0,513+MF_YOUWIN_TICKS);
     assert(chug_starts==3);
     puts("PASS arcade entry two-file rollback, tone-bank lease, and guarded vehicle restoration");
     puts("PASS native victory stop, vocal retirement, 30-VBlank gap, retry, pause, completion, and full-velocity chug overlap");

@@ -94,20 +94,26 @@ def eugene_payloads():
     audio = import_module("pack-bruce-victory-chug")
     jingle = files["COMBAT/YOUWIN.SEQ"]
     stage_tone = (root.parent / "cd/STAGE.TON").read_bytes()
-    descriptor = jingle[audio.GUITAR_OFFSET:]
-    assert descriptor == audio.guitar_descriptor(stage_tone)
-    layer, guitar_relative = sample(descriptor, 0)
-    assert descriptor[layer+15] == 5
-    assert (audio.STAGE_SEQ_ADDR + audio.GUITAR_OFFSET + guitar_relative ==
-            audio.STAGE_TON_ADDR + sample(stage_tone, 0)[1])
+    descriptor = jingle[audio.VICTORY_TONE_OFFSET:]
+    assert descriptor == audio.victory_descriptor(stage_tone)
+    for alias, source, attenuation in ((0, 0, 5), (1, 7, 2), (2, 9, 2)):
+        layer, relative = sample(descriptor, alias)
+        assert descriptor[layer+15] == attenuation
+        assert (audio.STAGE_SEQ_ADDR + audio.VICTORY_TONE_OFFSET + relative ==
+                audio.STAGE_TON_ADDR + sample(stage_tone, source)[1])
     score = decode(jingle)
-    assert score["end"] == 3840 and score["tempos"] == [(3840, 384615)]
-    assert {c for _, _, c, _, _ in score["notes"] if c < 3} == {0, 1, 2}
+    assert score["end"] == 3840 and score["tempos"] == [(3840, 394737)]
+    guitars = [note for note in score["notes"] if note[2] < 3]
+    assert {c for _, _, c, _, _ in guitars} == {0, 1, 2}
+    assert (min(n[3] for n in guitars), max(n[3] for n in guitars)) == (50, 69)
     assert {(c, v) for _, c, cc, v in score["controls"] if cc in (7, 11)} == {
-        (c, 127) for c in (0, 1, 2, 4, 12, 13, 14, 15)
+        (c, 127) for c in (0, 1, 2, 4, *range(8, 16))
     }
     assert all(p == 0 for _, c, p in score["programs"] if c < 3)
-    assert all(v == audio.GUITAR_BANK for _, c, cc, v in score["controls"] if c < 3 and cc == 32)
+    assert all(v == audio.VICTORY_TONE_BANK for _, c, cc, v in score["controls"]
+               if (c < 3 or c in audio.CYMBAL_LANES) and cc == 32)
+    cymbals = [(a, k) for a, b, c, k, v in score["notes"] if c in audio.CYMBAL_LANES]
+    assert cymbals == [(4, 49), (480, 49), (965, 49), (1200, 52), (2280, 49)]
     bass = [n for _, _, c, n, _ in score["notes"] if c == 4]
     assert (min(bass), max(bass)) == (24, 37)
     glug = files["COMBAT/CHUG.TON"]
@@ -115,7 +121,7 @@ def eugene_payloads():
     frames, = struct.unpack_from(">H", glug, layer+8)
     assert glug[layer+3] & 0xf0 == 0x10 and glug[layer+15] == 0 and glug[layer+25] == 90
     assert report["chug"]["trimmed_source_frames"] == 0 and frames == report["chug"]["pcm_frames"]
-    assert max(abs(value) for value, in struct.iter_unpack("b", glug[pcm:pcm+frames])) == 125
+    assert max(abs(value) for value, in struct.iter_unpack("b", glug[pcm:pcm+frames])) == 127
     return files
 
 

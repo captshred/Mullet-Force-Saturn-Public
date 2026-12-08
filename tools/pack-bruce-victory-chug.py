@@ -19,13 +19,16 @@ from level1_housekeeping import sample
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "assets/bruce-victory"
-WIN_TEMPO = round(60_000_000 / 156)
+WIN_TEMPO = round(60_000_000 / 152)
 WIN_MASTER = 108
-GUITAR_BANK = 5
+VICTORY_TONE_BANK = 5
 GUITAR_TL_STEPS = 5
 STAGE_SEQ_ADDR = 277472
 STAGE_TON_ADDR = 336988
-GUITAR_OFFSET = 2048
+VICTORY_TONE_OFFSET = 2112
+CYMBAL_LANES = (8, 9, 10, 11)
+CYMBAL_PROGRAMS = {7: 1, 9: 2}
+CYMBAL_TL = 2
 BRUCE_PCM_RATE = 44100 / 2**2.5
 CHUG_ADDRESS = 505948
 PARTS = {"GTR1": (0,), "GTR2": (1, 2), "BASS": (4,), "DRUMS": (12, 13, 14, 15)}
@@ -65,9 +68,11 @@ def import_jingle(archive, directory):
         assert all(origin <= a < b <= origin + end for a, b, *_ in notes)
         reports[part]["source_key_range"] = [min(n[3] for n in notes), max(n[3] for n in notes)]
         reports[part]["velocity_range"] = [min(n[4] for n in notes), max(n[4] for n in notes)]
+        if part == "DRUMS":
+            channels = CYMBAL_LANES + channels
         reports[part]["channels"] = [c+1 for c in channels]
         for c in channels:
-            for cc, value in ((32, GUITAR_BANK if part.startswith("GTR") else 1),
+            for cc, value in ((32, VICTORY_TONE_BANK if part.startswith("GTR") or c in CYMBAL_LANES else 1),
                               (7, 127), (11, 127), (10, 64)):
                 events.append((0, b"", bytes((0xb0+c, cc, value))))
             for event in track:
@@ -80,12 +85,21 @@ def import_jingle(archive, directory):
         occupied = dict.fromkeys(channels, 0)
         for a, b, _, key, velocity in notes:
             a, b = a-origin, b-origin
-            c = next(c for c in channels if occupied[c] <= a)
-            occupied[c] = b
             role = ROUTING[36 if key == 35 else key] if part == "DRUMS" else (
                 "bass" if part == "BASS" else "open_guitar")
             program, root = tones[role]
-            output_key = root if part == "DRUMS" else key - (12 if part == "BASS" else 0)
+            output_key = root if part == "DRUMS" else key - 12
+            lanes = PARTS[part]
+            if part == "DRUMS" and program in CYMBAL_PROGRAMS:
+                layer, _ = sample(stage_tone, program)
+                frames, = struct.unpack_from(">H", stage_tone, layer+8)
+                rate = 44100 * 2**((root-stage_tone[layer+25])/12)
+                b = a + math.ceil(frames/rate * 480_000_000/WIN_TEMPO)
+                assert b <= end
+                program = CYMBAL_PROGRAMS[program]
+                lanes = CYMBAL_LANES
+            c = next(c for c in lanes if occupied[c] <= a)
+            occupied[c] = b
             if part == "DRUMS":
                 used[str(key)] = role
             events.append((a, b"", bytes((0xc0+c, program))))
@@ -108,31 +122,35 @@ def import_jingle(archive, directory):
         width = 1 if stage_tone[layer+3] & 16 else 2
         resident[role] = dict(program=program, root=root, pcm_address=336988+offset,
                               bytes=frames*width, sha256=digest(stage_tone[offset:offset+frames*width]))
-    return bank, dict(tracks=reports, discarded_source_offset=origin, source_bpm=160, bpm=156,
+    return bank, dict(tracks=reports, discarded_source_offset=origin, source_bpm=160, bpm=152,
                       tempo_microseconds=WIN_TEMPO, duration_seconds=end*WIN_TEMPO/480_000_000,
                       channel_volume=127, sequence_volume=WIN_MASTER,
-                      guitar_tone_bank=GUITAR_BANK, guitar_tl_steps=GUITAR_TL_STEPS,
-                      bass_transpose=-12, bass_output_range=[24,37],
+                      guitar_tone_bank=VICTORY_TONE_BANK, guitar_tl_steps=GUITAR_TL_STEPS,
+                      guitar_transpose=-12, cymbal_tl_steps=CYMBAL_TL, bass_transpose=-12, bass_output_range=[24,37],
                       bytes=len(bank), sha256=digest(bank), resident=resident, drums=used,
                       peak_gated_notes=peak([(a,b) for a,b,*_ in expected]))
 
 
-def guitar_descriptor(stage):
-    """One tone definition with its original tables and a relocated PCM pointer."""
-    mix, velocity, peg, plfo, voice = struct.unpack_from(">5H", stage)
-    layer, source = sample(stage, 0)
-    shift = mix - 10  # Keep the five pointers needed by a one-voice TON.
-    data = bytearray(struct.pack(">5H", *(offset-shift for offset in
-                                          (mix, velocity, peg, plfo, voice))))
-    data.extend(stage[mix:voice+36])
-    new_layer = layer-shift
-    address = STAGE_TON_ADDR+source-(STAGE_SEQ_ADDR+GUITAR_OFFSET)
-    assert data[new_layer+15]==0 and 0<=address<0x80000
-    data[new_layer+3] = (data[new_layer+3] & 0xf0) | (address>>16)
-    struct.pack_into(">H", data, new_layer+4, address & 0xffff)
-    data[new_layer+15] += GUITAR_TL_STEPS
+def victory_descriptor(stage):
+    """Alias the resident PCM with jingle-only instrument gains."""
+    mix, velocity, peg, plfo = struct.unpack_from(">4H", stage)
+    first_voice, = struct.unpack_from(">H", stage, 8)
+    header_size = 8 + 2 * 3
+    shift = mix - header_size
+    first_alias = first_voice - shift
+    data = bytearray(struct.pack(">7H", mix-shift, velocity-shift, peg-shift,
+                                 plfo-shift, first_alias, first_alias+36, first_alias+72))
+    data.extend(stage[mix:first_voice])
+    for program, tl in ((0, GUITAR_TL_STEPS), (7, CYMBAL_TL), (9, CYMBAL_TL)):
+        layer, source = sample(stage, program)
+        new_layer = len(data)+4
+        data.extend(stage[layer-4:layer+32])
+        address = STAGE_TON_ADDR+source-(STAGE_SEQ_ADDR+VICTORY_TONE_OFFSET)
+        assert 0<=address<0x80000
+        data[new_layer+3] = (data[new_layer+3] & 0xf0) | (address>>16)
+        struct.pack_into(">H", data, new_layer+4, address & 0xffff)
+        data[new_layer+15] = tl
     data.extend(bytes(-len(data)%4))
-    assert sample(data,0)==(new_layer,address)
     return bytes(data)
 
 
@@ -154,7 +172,8 @@ def import_chug(archive):
     ratio = Fraction(BRUCE_PCM_RATE / rate).limit_denominator(16384)
     resampled = resample_poly(mono, ratio.numerator, ratio.denominator)
     assert max(abs(resampled)) < 127
-    pcm = np.rint(resampled).astype("i1")
+    gain = 127 / max(abs(resampled))
+    pcm = np.rint(resampled * gain).astype("i1")
     tone = build_ton([dict(pcm=pcm.tobytes(), rate=44100, root=90, bits=8,
                            frames=len(pcm), loop=False, tl=0)])
     assert abs(len(pcm)/BRUCE_PCM_RATE - frames/rate) <= 1/BRUCE_PCM_RATE
@@ -162,7 +181,7 @@ def import_chug(archive):
     return tone, dict(source_filename=Path(member).name, source_sha256=digest(source), source_frames=frames, source_rate=rate,
                       source_channels=channels, source_bits=8, trimmed_source_frames=0,
                       pcm_rate=BRUCE_PCM_RATE, pcm_frames=len(pcm),
-                      peak=int(max(abs(pcm))), rms=round(float(np.sqrt(np.mean(pcm.astype(float)**2))), 3),
+                      peak=int(max(abs(pcm))), gain=round(gain, 6), rms=round(float(np.sqrt(np.mean(pcm.astype(float)**2))), 3),
                       bytes=len(tone), sha256=digest(tone), address=CHUG_ADDRESS,
                       free=524288-CHUG_ADDRESS-len(tone))
 
@@ -176,11 +195,11 @@ def main():
         jingle, jingle_report = import_jingle(args.midi_archive, Path(directory))
     tone, tone_report = import_chug(args.chug_archive)
     OUT.mkdir(exist_ok=True)
-    guitar = guitar_descriptor((ROOT/"assets/cd/STAGE.TON").read_bytes())
-    assert len(jingle)<=GUITAR_OFFSET
-    jingle = jingle.ljust(GUITAR_OFFSET,b"\0")+guitar
+    tones = victory_descriptor((ROOT/"assets/cd/STAGE.TON").read_bytes())
+    assert len(jingle)<=VICTORY_TONE_OFFSET
+    jingle = jingle.ljust(VICTORY_TONE_OFFSET,b"\0")+tones
     jingle_report.update(bytes=len(jingle), sha256=digest(jingle),
-                         guitar_descriptor_offset=GUITAR_OFFSET, guitar_descriptor_bytes=len(guitar))
+                         tone_descriptor_offset=VICTORY_TONE_OFFSET, tone_descriptor_bytes=len(tones))
     (OUT/"YOUWIN.SEQ").write_bytes(jingle)
     (OUT/"CHUG.TON").write_bytes(tone)
     (OUT/"manifest.json").write_text(json.dumps(dict(jingle=jingle_report, chug=tone_report), indent=2)+"\n")
@@ -189,9 +208,9 @@ def main():
     (ROOT/"src/bruce_victory_audio_data.h").write_text(
         "#ifndef MF_BRUCE_VICTORY_AUDIO_DATA_H\n#define MF_BRUCE_VICTORY_AUDIO_DATA_H\n"
         f"#define MF_YOUWIN_BYTES {len(jingle)}u\n#define MF_YOUWIN_TICKS {win_ticks}u\n#define MF_YOUWIN_VOLUME {WIN_MASTER}\n"
-        f"#define MF_YOUWIN_GUITAR_BANK {GUITAR_BANK}u\n"
-        f"#define MF_YOUWIN_GUITAR_OFFSET {GUITAR_OFFSET}u\n"
-        f"#define MF_YOUWIN_GUITAR_BYTES {len(guitar)}u\n"
+        f"#define MF_YOUWIN_TONE_BANK {VICTORY_TONE_BANK}u\n"
+        f"#define MF_YOUWIN_TONE_OFFSET {VICTORY_TONE_OFFSET}u\n"
+        f"#define MF_YOUWIN_TONE_BYTES {len(tones)}u\n"
         f"#define MF_CHUG_BYTES {len(tone)}u\n#define MF_CHUG_TICKS {ticks}u\n#endif\n")
 
 

@@ -94,3 +94,21 @@ The staged payload checks, host audio and arcade suites, native ELF link,
 and byte/event comparisons passed. Confirm driver playback of the
 descriptor alias, GLUG clarity, the actual audible guitar balance,
 and the Drop Zone end-to-loop seam on Saturn hardware.
+
+## Approved 152 BPM follow-up
+
+The victory cue now runs at 152 BPM (394,737 µs per quarter note, 3.158 s
+and a 190-VBlank completion floor). Both guitar parts are lowered 12
+semitones. The five original cymbal onsets are retained, with gates long
+enough to play their entire one-shot samples. Four dedicated sequence
+lanes let cymbals ring over the other drums. The victory-only descriptor
+aliases the existing guitar, crash and china PCM. Crash and china use
+TL 2, the closest nominal hardware step to 90% of the full-gain cymbals
+in the preceding preview. The guitar remains TL 5. The shared music
+bank and Drop Zone are unchanged.
+
+GLUG is peak-scaled to signed PCM8 magnitude 127 without clipping.
+This is about +0.11 dB from Phase 1C, since the earlier PCM was already
+near full scale. Sample count, playback rate, bank size and pickup
+routing stay the same. The jingle upload fits in the existing SCSP
+sequence region and the CPU preload grows by 140 bytes.
