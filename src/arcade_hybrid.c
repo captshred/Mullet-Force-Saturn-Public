@@ -164,6 +164,27 @@ static void draw_stage(int camera)
     }
 }
 
+/* 60 ticks per phrase. Four world edges repeat in each immutable bank.
+   Reverse the ceiling in Crossfire; Chase traverses two laps of its ramp. */
+enum { PHRASE_TICKS = MF_HYBRID_LIGHT_PERIOD/4 };
+_Static_assert(MF_HYBRID_LIGHT_PHASES==3*16+8*4, "Disco table banks");
+
+static void light_tables_for_surface(unsigned tables[4], unsigned phrase,
+                                     unsigned tick, unsigned surface)
+{
+    unsigned base=MF_HYBRID_LIGHT_VRAM/8+surface*MF_HYBRID_LIGHT_PHASES;
+    if (phrase==3) {
+        base+=48u+(tick*8u/PHRASE_TICKS)*4u;
+        for (unsigned column=0;column<4;column++) tables[column]=base+column;
+        return;
+    }
+    unsigned phase=tick*(phrase==2 ? 32u : 16u)/PHRASE_TICKS;
+    if (phrase==1 && surface) phase=0u-phase;
+    base+=phrase*16u;
+    for (unsigned column=0;column<4;column++)
+        tables[column]=base+((phase+column*4u)&15u);
+}
+
 static void draw_room(int camera, unsigned light_tick)
 {
     int left=MF_HYBRID_START-camera+1;
@@ -173,11 +194,15 @@ static void draw_room(int camera, unsigned light_tick)
     if (right>=SCREEN_WIDTH) right=SCREEN_WIDTH-1;
     int center=camera+SCREEN_WIDTH/2-1;
     int depth=FIRST_DEPTH;
-    unsigned phase=light_tick/MF_HYBRID_LIGHT_TICK_DIVISOR;
+    if (light_tick>=MF_HYBRID_LIGHT_PERIOD) light_tick=0;
+    unsigned phrase=light_tick/PHRASE_TICKS;
+    unsigned tick=light_tick%PHRASE_TICKS;
     clip(left,right,0,SCREEN_HEIGHT-1,depth--);
     for (int surface=0;surface<MF_HYBRID_TEXTURE_DEFS;surface++) {
         int step=8/(int)strips, rows=MF_HYBRID_TEXTURE_HEIGHT/(int)strips;
         unsigned offset=__jo_sprite_def[textures[surface]].adr*8u;
+        unsigned tables[4];
+        light_tables_for_surface(tables,phrase,tick,(unsigned)surface);
         for (int row=0;row<8;row+=step) {
             int top_row=surface ? 8-row : row;
             int bottom_row=surface ? top_row-step : top_row+step;
@@ -194,15 +219,10 @@ static void draw_room(int camera, unsigned light_tick)
                 int b=(x+PAGE_WIDTH)*depth_rows[top_row].scale/4096;
                 int c=(x+PAGE_WIDTH)*depth_rows[bottom_row].scale/4096;
                 if ((a>right-160 && d>right-160) || (b<=left-160 && c<=left-160)) continue;
-                unsigned page_phase=phase;
-                if (page%2) {
-                    page_phase+=MF_HYBRID_LIGHT_PHASES/2;
-                    if (page_phase>=MF_HYBRID_LIGHT_PHASES) page_phase-=MF_HYBRID_LIGHT_PHASES;
-                }
                 SPRITE command = {
                     .CTRL=FUNC_Texture,
                     .PMOD=Window_In | ECdis | SPdis | (5 << 3) | CL_Gouraud,
-                    .GRDA=MF_HYBRID_LIGHT_VRAM/8+surface*MF_HYBRID_LIGHT_PHASES+page_phase,
+                    .GRDA=tables[(unsigned)page&3u],
                     .SRCA=(offset+row*(MF_HYBRID_TEXTURE_HEIGHT/8)*TEXTURE_ROW_BYTES)/8,
                     .SIZE=((MF_HYBRID_TEXTURE_WIDTH/8)<<8) | rows,
                     .XA=a, .XB=b-1, .XC=c-1, .XD=d,

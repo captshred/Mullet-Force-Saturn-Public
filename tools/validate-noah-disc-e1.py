@@ -77,7 +77,10 @@ def eugene_payloads():
     from importlib import import_module
     packer = import_module("pack-arcade-dance-floor")
     hybrid = packer.OUTPUT.read_bytes()
-    assert hybrid == packer.pack(), "Dance Floor materials"
+    assert hybrid == packer.pack(), "Dance Floor materials and choreography"
+    assert sha256(hybrid[:24576]).hexdigest() == (
+        "e72707985e7e7267b326e2cf7f01e3fdc0bf655776c29cbbe57f6dd6ce8d4dc4"
+    ), "Approved RGB555 floor and ceiling texels"
     wall = packer.OUTPUT.with_name("DANCEWAL.BIN").read_bytes()
     packer.validate_wall(wall)
     files["COMBAT/ARHYBRID.BIN"] = hybrid

@@ -170,8 +170,7 @@ static void check_hybrid(unsigned quads,int camera)
         assert(cmd->SIZE==((MF_HYBRID_TEXTURE_WIDTH/8)<<8|rows));
         unsigned surface=cmd->YA>=0?0:1;
         unsigned table=cmd->GRDA-MF_HYBRID_LIGHT_VRAM/8;
-        assert(table==surface*MF_HYBRID_LIGHT_PHASES ||
-               table==surface*MF_HYBRID_LIGHT_PHASES+MF_HYBRID_LIGHT_PHASES/2);
+        assert(table/MF_HYBRID_LIGHT_PHASES==surface);
         assert(table_color(cmd->GRDA,0)==table_color(cmd->GRDA,3));
         assert(table_color(cmd->GRDA,1)==table_color(cmd->GRDA,2));
         unsigned base=__jo_sprite_def[218+surface].adr;
@@ -221,29 +220,66 @@ static void check_hybrid_reversal(int camera)
     check_hybrid(8,camera);
     assert(command_count==count && !memcmp(reference,commands,count*sizeof(reference[0])));
 }
-static void check_lighting(void)
+static void check_lighting(unsigned strips)
 {
-    check_hybrid(8,1512);
-    SPRITE reference[64];
-    unsigned count=command_count;
-    memcpy(reference,commands,count*sizeof(reference[0]));
-    for(unsigned phase=0;phase<MF_HYBRID_LIGHT_PHASES;phase++) {
-        command_count=0;
-        mf_hybrid_draw(1512,phase*MF_HYBRID_LIGHT_TICK_DIVISOR);
-        assert(command_count==count);
-        for(unsigned i=1;i+1<count;i++) {
-            unsigned original=reference[i].GRDA-MF_HYBRID_LIGHT_VRAM/8;
-            unsigned surface=original/MF_HYBRID_LIGHT_PHASES;
-            unsigned index=(original+phase)%MF_HYBRID_LIGHT_PHASES;
-            unsigned table=MF_HYBRID_LIGHT_VRAM/8+surface*MF_HYBRID_LIGHT_PHASES+index;
-            assert(commands[i].GRDA==table);
-            unsigned opposite=MF_HYBRID_LIGHT_VRAM/8+surface*MF_HYBRID_LIGHT_PHASES+
-                (index+MF_HYBRID_LIGHT_PHASES/2)%MF_HYBRID_LIGHT_PHASES;
-            assert(table_color(table,1)==table_color(opposite,0));
-            commands[i].GRDA=reference[i].GRDA;
+    const int stops[]={1122,1296,1512,1680,1840};
+    unsigned changing[2]={0,0};
+    unsigned registered[2][MF_HYBRID_LIGHT_PERIOD][4]={0};
+    for (unsigned k=0;k<sizeof(stops)/sizeof(stops[0]);k++) {
+        int camera=stops[k];
+        check_hybrid(strips,camera);
+        SPRITE reference[64];
+        unsigned prior[64]={0};
+        unsigned count=command_count;
+        memcpy(reference,commands,count*sizeof(reference[0]));
+        for (unsigned tick=0;tick<MF_HYBRID_LIGHT_PERIOD;tick++) {
+            command_count=0;
+            mf_hybrid_draw(camera,tick);
+            command_count-=check_stage_commands(camera);
+            assert(command_count==count);
+            for (unsigned i=1;i+1<count;i++) {
+                SPRITE *c=&commands[i];
+                unsigned table=c->GRDA-MF_HYBRID_LIGHT_VRAM/8;
+                unsigned surface=c->YA>=0?0:1;
+                unsigned index=table%MF_HYBRID_LIGHT_PHASES;
+                unsigned phrase=tick/60;
+                assert(table/MF_HYBRID_LIGHT_PHASES==surface);
+                assert(phrase==3?index>=48:index/16==phrase);
+                assert(table_color(c->GRDA,0)==table_color(c->GRDA,3));
+                assert(table_color(c->GRDA,1)==table_color(c->GRDA,2));
+                if ((!surface && c->YA==44) || (surface && c->YC==-42)) {
+                    /* At the rear edge the renderer uses its 5/8 scale.
+                       Re-identify the same world repeat at each camera stop. */
+                    int x=surface?c->XD:c->XA;
+                    int page=-1;
+                    for (;page<=3;page++)
+                        if ((1440+page*304-camera-159)*5/8==x) break;
+                    assert(page<=3);
+                    unsigned *slot=&registered[surface][tick][(unsigned)page&3u];
+                    if (*slot) assert(*slot==c->GRDA);
+                    *slot=c->GRDA;
+                }
+                if (tick) {
+                    for (unsigned corner=0;corner<2;corner++) {
+                        unsigned a=table_color(prior[i],corner),b=table_color(c->GRDA,corner);
+                        for (unsigned shift=0;shift<15;shift+=5)
+                            assert(abs((int)((a>>shift)&31)-(int)((b>>shift)&31))<=6);
+                    }
+                }
+                prior[i]=c->GRDA;
+                changing[surface]+=table_color(c->GRDA,0)!=table_color(reference[i].GRDA,0);
+                if (tick%60==0) {
+                    assert(table_color(c->GRDA,0)==table_color(reference[i].GRDA,0));
+                    assert(table_color(c->GRDA,1)==table_color(reference[i].GRDA,1));
+                }
+                if (i+2<count && c->YA==commands[i+1].YA)
+                    assert(table_color(c->GRDA,1)==table_color(commands[i+1].GRDA,0));
+                c->GRDA=reference[i].GRDA;
+            }
+            assert(!memcmp(reference,commands,count*sizeof(reference[0])));
         }
-        assert(!memcmp(reference,commands,count*sizeof(reference[0])));
     }
+    assert(changing[0] && changing[1]);
 }
 static void preview_frame(FILE *file,int camera,unsigned tick)
 {
@@ -268,6 +304,13 @@ static void write_hybrid_preview(void)
         preview_frame(file,camera,(camera-1088)/2%MF_HYBRID_LIGHT_PERIOD);
     for (unsigned tick=0;tick<MF_HYBRID_LIGHT_PERIOD;tick+=MF_HYBRID_LIGHT_TICK_DIVISOR*2)
         if(tick!=(1512-1088)/2) preview_frame(file,1512,tick);
+    if (getenv("MF_DISCO_PREVIEW")) {
+        for (int camera=1512;camera<=1840;camera+=328)
+            for (unsigned tick=0;tick<MF_HYBRID_LIGHT_PERIOD;tick+=2)
+                if (tick!=(unsigned)(camera-1088)/2%MF_HYBRID_LIGHT_PERIOD &&
+                    (camera!=1512 || tick%(MF_HYBRID_LIGHT_TICK_DIVISOR*2)))
+                    preview_frame(file,camera,tick);
+    }
     assert(!fclose(file));
 }
 
@@ -447,7 +490,7 @@ int main(void)
         check_hybrid(0,1121);
         if (!i) {
             for (int camera=1122;camera<=1840;camera++) check_hybrid(8,camera);
-            check_lighting();
+            check_lighting(8);
             write_hybrid_preview();
         }
         check_hybrid_reversal(1122); /* X1440 is entering the viewport. */
@@ -462,7 +505,10 @@ int main(void)
         assert(check_stage_commands(1839)==4);
         assert(memcmp(reference_stage,commands+command_count-4,sizeof(reference_stage)));
         assert(mf_hybrid_cycle()==16);
-        if (!i) for (int camera=1122;camera<=1840;camera++) check_hybrid(16,camera);
+        if (!i) {
+            for (int camera=1122;camera<=1840;camera++) check_hybrid(16,camera);
+            check_lighting(16);
+        }
         check_hybrid(16,1296);
         command_count=0;
         mf_hybrid_draw(1840,87);

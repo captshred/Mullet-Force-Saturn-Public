@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Pack orthographic neon tiles, nightclub fixtures and indexed wall art for Saturn."""
 import argparse
+import colorsys
 import math
 from pathlib import Path
 import struct
@@ -88,22 +89,50 @@ def rgb555(r, g, b):
     return 0x8000 | b << 10 | g << 5 | r
 
 
+# The first three motifs use a cyclic 16-entry edge ramp. Every fourth
+# sample is a common boundary pose. Explosion uses eight four-edge poses.
+RAINBOW = (.90, .96, .02, .09, .15, .22, .34, .43, .50, .54, .59, .64, .73, .78, .82, .86)
+CROSSFIRE = (.90, .86, .91, .02, .15, .51, .55, .52, .50, .54, .61, .67, .73, .79, .84, .89)
+CHASE = (.90, .94, .99, .05, .15, .24, .35, .45, .50, .54, .61, .67, .73, .78, .83, .88)
+ANCHOR_GAIN = (.92, .50, .76, .58)
+WAVES = (
+    (.92, .85, .81, .68, .50, .64, .72, .83, .76, .84, .88, .68, .58, .72, .85, .96),
+    (.92, 1.04, .92, .40, .50, .46, 1.0, 1.0, .76, .94, 1.08, .88, .58, .77, .97, 1.04),
+    (.92, 1.19, 1.10, .70, .50, .22, .26, .41, .76, 1.18, 1.05, .70, .58, .26, .28, .58),
+)
+EXPLOSION = (0, .15, .38, .72, 1, .77, .44, .17)
+
+
 def lighting():
-    # VDP1 mode 4 adds each 5-bit Gouraud channel minus the neutral value 16.
-    # Alternating page orientation shares exact endpoint colors on every strip.
-    hues = ((10, -2, 7), (-2, 9, 11), (0, 2, 12), (8, 0, 12), (10, 5, -2))
+    def color(hue, gain, surface):
+        # Add colored energy while holding the lowest channel near neutral.
+        # Existing texture contrast stays visible in the strongest floor wash.
+        rgb = colorsys.hsv_to_rgb((hue + surface * .035) % 1, 1, 1)
+        strength = 12 if surface else 8
+        return rgb555(*(16 + round((channel * strength - 2.5) * gain) for channel in rgb))
 
-    def endpoint(phase, strength):
-        group, beat = divmod(phase % PHASES, 16)
-        envelope = math.sin(math.pi * beat / 16) ** 2
-        return rgb555(*(16 + round(c * envelope * strength) for c in hues[group]))
+    def edge(a, b):
+        # Top and bottom share edge values so every UV strip boundary matches.
+        return struct.pack(">4H", a, b, b, a)
 
-    # Keep the floor's original Phase 3A RGB555 appearance through all phases.
-    tables = bytearray(struct.pack(">4H", *([rgb555(16,16,16)]*4))*PHASES)
-    for phase in range(PHASES):
-        a, b = endpoint(phase, 1.0), endpoint(phase + PHASES // 2, 1.0)
-        tables.extend(struct.pack(">4H", a, b, b, a))
-    return bytes(tables)
+    output = bytearray()
+    for surface in range(2):
+        for hues, gains in zip((RAINBOW, CROSSFIRE, CHASE), WAVES):
+            ramp = [color(hue, gain, surface) for hue, gain in zip(hues, gains)]
+            for index, left in enumerate(ramp):
+                output.extend(edge(left, ramp[(index+4) & 15]))
+        for amount in EXPLOSION:
+            # Each page retains its own color, so the release never becomes
+            # a single room-wide color or a white flash.
+            corners = [
+                color(RAINBOW[4*i] + amount*(.14 if i % 2 else -.12),
+                      gain + amount*(.56 if surface else .49), surface)
+                for i, gain in enumerate(ANCHOR_GAIN)
+            ]
+            for i, left in enumerate(corners):
+                output.extend(edge(left, corners[(i+1) & 3]))
+    assert len(output) == PHASES * 2 * 8
+    return bytes(output)
 
 
 def pack():
