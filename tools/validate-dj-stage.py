@@ -30,23 +30,23 @@ def payloads():
     installed = (APPROVED / "wall-map-tiles.bin").read_bytes()
     assert sha256(installed).hexdigest() == report["wall_payload_sha256"] == "a16ed184fc778276d4168a7ed31430692097fa985edd3a5b6ce4e81e36aa1592"
     assert stage == (APPROVED / "sprites.bin").read_bytes()
-    assert len(wall) == MAP_BYTES + 284 * 64
+    assert len(wall) == MAP_BYTES + 294 * 64
     assert len(stage) == report["sprite_bank_bytes"] == 4768
-    assert sha256(wall).hexdigest() == "ceb00fe574299d1bf007e7db792088ef8169737189b7445a7d9646fcc222c070"
+    assert sha256(wall).hexdigest() == "f0721f8ee0bbffcebb358254da642cb10ae5e28459cdae6a607071940e24404a"
     assert sha256(stage).hexdigest() == report["sprite_bank_sha256"] == "f64f57e3b304ddf11db99c1b43d151ae8ba3ca8f09c0efef716b542124dbdc32"
     previous = (ASSETS / "DANCEWAL.BIN").read_bytes()
     assert wall[MAP_BYTES:len(previous)] == previous[MAP_BYTES:]
     old_map, wall_map = ids(previous[:MAP_BYTES]), ids(wall[:MAP_BYTES])
-    assert max(wall_map) == 283 and len(set(wall_map) - set(range(28))) == 256
+    assert max(wall_map) == 293 and len(set(wall_map) - set(range(28))) == 266
     assert all(old == new or col % 90 >= 57 for col, (old, new) in enumerate(zip(old_map, wall_map)))
     assert all(wall[MAP_BYTES:]), "NBG1 wall must use opaque ARPAL entries"
-    # Native X265–312, Y83–163 at camera X1840 maps to this rear-wall crop.
+    # Native X265–316, Y101–163 at camera X1840 maps to this rear-wall crop.
     changed = 0
     for y, (old, new) in enumerate(zip(wall_rows(installed), wall_rows(wall), strict=True)):
         assert len(old) == len(new) == 720
-        if 2 <= y < 83:
-            assert old[:664] == new[:664] and old[712:] == new[712:]
-            changed += sum(a != b for a, b in zip(old[664:712], new[664:712]))
+        if 20 <= y < 83:
+            assert old[:664] == new[:664] and old[716:] == new[716:]
+            changed += sum(a != b for a, b in zip(old[664:716], new[664:716]))
         else:
             assert old == new
     assert changed
@@ -66,4 +66,4 @@ def payloads():
 
 if __name__ == "__main__":
     payloads()
-    print("PASS door-only indexed wall delta, 256 added tiles and exact Candidate B VDP1 payload")
+    print("PASS door-only indexed wall delta, 266 added tiles and exact Candidate B VDP1 payload")

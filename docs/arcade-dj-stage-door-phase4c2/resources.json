@@ -1,0 +1,16 @@
+{
+  "source_sha256": "7ae117cd8709ee739025e6ea805c349b44a94c91e5747f46e17e6f6ddd749eac",
+  "wall_sha256": "f0721f8ee0bbffcebb358254da642cb10ae5e28459cdae6a607071940e24404a",
+  "wall_bytes": 20796,
+  "tile_count": 294,
+  "unique_added_tiles": 266,
+  "footprint_native": [
+    265,
+    101,
+    317,
+    164
+  ],
+  "far_right_pins": 284,
+  "adjacent_peak": 1320,
+  "lookahead_peak": 1350
+}
