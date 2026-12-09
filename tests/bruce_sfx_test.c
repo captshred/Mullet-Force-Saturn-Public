@@ -20,7 +20,7 @@ int SND_CtrlDirMidi(int,int,int,int,int,int);
 static int modes[8],starts,stops,last_song,last_priority,uploads,fail_start,fail_stop;
 static int laugh_stops, overlap_starts, combat_starts;
 #if MF_ARCADE_DEATH_VOCALS
-static int win_starts, win_uploads, chug_starts, chug_offs, reject_chug;
+static int win_starts, win_uploads, win_tone_uploads, chug_starts, chug_offs, reject_chug;
 static int fail_vocal_read, arcade_seq_uploads, arcade_tone_uploads;
 #endif
 
@@ -106,6 +106,12 @@ void jo_free(void *data){free(data);}
 void slDMACopy(void *src,void *dst,unsigned bytes)
 {
 #if MF_ARCADE_DEATH_VOCALS
+    if((unsigned long)dst==0x25a00000u+WIN_TONE_ADDR) {
+        assert(src==win_score+MF_YOUWIN_TONE_OFFSET && bytes==MF_YOUWIN_TONE_BYTES);
+        assert(modes[0]==SND_MD_STOP);
+        ++win_tone_uploads;
+        return;
+    }
     if((unsigned long)dst==0x25a00000u+MF_STAGE_SEQ_ADDR) {
         assert(src && (bytes==MF_YOUWIN_BYTES || bytes==MF_STAGE_SEQ_BYTES || bytes==MF_ARCADE_SEQ_BYTES));
         if(bytes==MF_ARCADE_SEQ_BYTES)++arcade_seq_uploads;
@@ -148,7 +154,7 @@ static void victory_and_chug(void)
     assert(win_state==WIN_WAIT_VOCAL && !win_uploads);
     modes[BRUCE_SFX_PORT]=SND_MD_STOP;
     mf_music_update(1,0,0,439);
-    assert(win_state==WIN_QUIET && win_uploads==1);
+    assert(win_state==WIN_QUIET && win_uploads==1 && win_tone_uploads==1);
     for(unsigned now=440;now<469;now++)mf_music_update(1,0,0,now);
     assert(!win_starts);
     fail_start=1;
@@ -176,6 +182,7 @@ static void victory_and_chug(void)
     assert(!arcade_seq_uploads && !arcade_tone_uploads && bruce_tone_owner==1);
     fail_vocal_read=0;
     assert(mf_music_set_arcade(1) && arcade_seq_uploads==1 && arcade_tone_uploads==1);
+    assert(win_tone_uploads==2);
     assert(bruce_tone_owner==TONE_ARCADE && !win_loaded);
     assert(mf_music_bruce_bank(0,689)==MF_BRUCE_BANK_READY && mf_music_start_arcade());
     assert(!mf_music_set_arcade(0));

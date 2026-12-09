@@ -1,0 +1,59 @@
+{
+  "dance_party": {
+    "start_vblank": 3197,
+    "guitar_keyed_slot_frames": 331,
+    "equal_loop_envelope_pitch_level_and_pan_registers": true,
+    "cymbal_onset_and_keyed_duration_vblanks": [
+      [
+        1,
+        47
+      ],
+      [
+        24,
+        47
+      ],
+      [
+        47,
+        47
+      ],
+      [
+        59,
+        47
+      ],
+      [
+        111,
+        47
+      ]
+    ]
+  },
+  "bruce": {
+    "start_vblank": 2668,
+    "guitar_keyed_slot_frames": 335,
+    "equal_loop_envelope_pitch_level_and_pan_registers": true,
+    "cymbal_onset_and_keyed_duration_vblanks": [
+      [
+        2,
+        46
+      ],
+      [
+        24,
+        47
+      ],
+      [
+        47,
+        47
+      ],
+      [
+        59,
+        47
+      ],
+      [
+        111,
+        47
+      ]
+    ]
+  },
+  "before_5a7_bruce_correct_guitar_slot_frames": 335,
+  "guitar_pcm_sha256": "85af16caed83de4e60841cbb325df88578dda2d755145a2eb5ef50292c8682ef",
+  "wrong_address_nonzero_words": 0
+}

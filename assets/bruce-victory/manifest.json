@@ -326,7 +326,7 @@
       37
     ],
     "bytes": 2288,
-    "sha256": "7f3f6d701857f7725127d9d8532f110fd69637c4a3f617232003ce0901764591",
+    "sha256": "f8e974fecc1e06a15361b2d35c47b06f178f86b955ca51d1af21415ac1e21a41",
     "resident": {
       "bass": {
         "program": 2,
@@ -404,7 +404,8 @@
     },
     "peak_gated_notes": 7,
     "tone_descriptor_offset": 2112,
-    "tone_descriptor_bytes": 176
+    "tone_descriptor_bytes": 176,
+    "tone_descriptor_address": 328848
   },
   "chug": {
     "source_filename": "Glug.wav",

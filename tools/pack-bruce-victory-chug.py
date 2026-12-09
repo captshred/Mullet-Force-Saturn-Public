@@ -23,7 +23,7 @@ WIN_TEMPO = round(60_000_000 / 152)
 WIN_MASTER = 108
 VICTORY_TONE_BANK = 5
 GUITAR_TL_STEPS = 5
-STAGE_SEQ_ADDR = 277472
+VICTORY_TONE_ADDRESS = 328848
 STAGE_TON_ADDR = 336988
 VICTORY_TONE_OFFSET = 2112
 CYMBAL_LANES = (8, 9, 10, 11)
@@ -145,7 +145,7 @@ def victory_descriptor(stage):
         layer, source = sample(stage, program)
         new_layer = len(data)+4
         data.extend(stage[layer-4:layer+32])
-        address = STAGE_TON_ADDR+source-(STAGE_SEQ_ADDR+VICTORY_TONE_OFFSET)
+        address = STAGE_TON_ADDR+source-VICTORY_TONE_ADDRESS
         assert 0<=address<0x80000
         data[new_layer+3] = (data[new_layer+3] & 0xf0) | (address>>16)
         struct.pack_into(">H", data, new_layer+4, address & 0xffff)
@@ -199,7 +199,8 @@ def main():
     assert len(jingle)<=VICTORY_TONE_OFFSET
     jingle = jingle.ljust(VICTORY_TONE_OFFSET,b"\0")+tones
     jingle_report.update(bytes=len(jingle), sha256=digest(jingle),
-                         tone_descriptor_offset=VICTORY_TONE_OFFSET, tone_descriptor_bytes=len(tones))
+                         tone_descriptor_offset=VICTORY_TONE_OFFSET, tone_descriptor_bytes=len(tones),
+                         tone_descriptor_address=VICTORY_TONE_ADDRESS)
     (OUT/"YOUWIN.SEQ").write_bytes(jingle)
     (OUT/"CHUG.TON").write_bytes(tone)
     (OUT/"manifest.json").write_text(json.dumps(dict(jingle=jingle_report, chug=tone_report), indent=2)+"\n")

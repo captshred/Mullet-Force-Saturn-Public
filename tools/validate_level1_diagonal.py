@@ -292,6 +292,7 @@ DJ_STAGE_REVIEW = (
     "docs/arcade-dance-party-phase5a5/",
     "docs/arcade-dance-party-phase5a6/",
     "docs/arcade-dance-party-phase5a7/",
+    "docs/victory-theme-guitar-repair-phase5a8/",
     "docs/arcade-victory-proportion-correction/",
 )
 

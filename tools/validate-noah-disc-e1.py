@@ -122,12 +122,16 @@ def eugene_payloads():
     audio = import_module("pack-bruce-victory-chug")
     jingle = files["COMBAT/YOUWIN.SEQ"]
     stage_tone = (root.parent / "cd/STAGE.TON").read_bytes()
+    assert sha256(jingle[:audio.VICTORY_TONE_OFFSET]).hexdigest() == "cd24357cb83b84ede7952491c1f18b5573b0ab991ed0b5801c0192e81e363881"
     descriptor = jingle[audio.VICTORY_TONE_OFFSET:]
     assert descriptor == audio.victory_descriptor(stage_tone)
+    assert report["jingle"]["tone_descriptor_address"] == audio.VICTORY_TONE_ADDRESS
+    assert audio.VICTORY_TONE_ADDRESS == 277472 + len((ARCADE_ASSETS / "ARCADE.SEQ").read_bytes())
+    assert audio.VICTORY_TONE_ADDRESS + len(descriptor) <= audio.STAGE_TON_ADDR
     for alias, source, attenuation in ((0, 0, 5), (1, 7, 2), (2, 9, 2)):
         layer, relative = sample(descriptor, alias)
         assert descriptor[layer+15] == attenuation
-        assert (audio.STAGE_SEQ_ADDR + audio.VICTORY_TONE_OFFSET + relative ==
+        assert (audio.VICTORY_TONE_ADDRESS + relative ==
                 audio.STAGE_TON_ADDR + sample(stage_tone, source)[1])
     score = decode(jingle)
     assert score["end"] == 3840 and score["tempos"] == [(3840, 394737)]

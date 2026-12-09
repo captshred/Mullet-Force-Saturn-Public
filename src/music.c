@@ -182,7 +182,11 @@ static unsigned bruce_overlap_at;
 enum { BRUCE_JUMP_SONG, BRUCE_CHARGE_SONG, BRUCE_HURT_SONG, BRUCE_LAUGH_SONG, BRUCE_DEATH_CUE };
 #if MF_ARCADE_DEATH_VOCALS
 enum { CHUG_ADDR = BRUCE_SFX_SEQ_ADDR + MF_BRUCE_SEQ_BYTES,
-       CHUG_BANK = 4, TONE_ARCADE = 2 };
+       CHUG_BANK = 4, TONE_ARCADE = 2,
+       WIN_TONE_ADDR=MF_STAGE_SEQ_ADDR+MF_ARCADE_SEQ_BYTES };
+_Static_assert(WIN_TONE_ADDR+MF_YOUWIN_TONE_BYTES<=MF_STAGE_TON_ADDR &&
+               MF_YOUWIN_BYTES<=MF_ARCADE_SEQ_BYTES,
+               "Victory descriptors must fit after the arcade sequence");
 _Static_assert(MF_YOUWIN_TONE_OFFSET+MF_YOUWIN_TONE_BYTES==MF_YOUWIN_BYTES,
                "Victory tone descriptors must be inside the jingle payload");
 _Static_assert((int)DEATH_VOCAL_BANK == (int)BRUCE_SFX_BANK && MF_DEATH_VOCAL_BYTES <= MF_BRUCE_TON_BYTES,
@@ -192,15 +196,11 @@ _Static_assert(CHUG_ADDR+MF_CHUG_BYTES<=0x80000 && MF_YOUWIN_BYTES<=MF_STAGE_SEQ
 #endif
 #if MF_ARCADE_HYBRID
 enum { BALL_HIT_ADDR=CHUG_ADDR+MF_CHUG_BYTES,
-       FINALE_ADDR=BALL_HIT_ADDR+MF_BALL_HIT_TONE_BYTES,
-       WIN_TONE_ADDR=FINALE_ADDR+MF_YOUWIN_TONE_OFFSET };
+       FINALE_ADDR=BALL_HIT_ADDR+MF_BALL_HIT_TONE_BYTES };
 _Static_assert(FINALE_ADDR+MF_YOUWIN_BYTES<=0x80000u,"Finale sequence exceeds SCSP tail");
 _Static_assert(BALL_HIT_ADDR+MF_BALL_HIT_TONE_BYTES<=0x80000u,"Ball tone exceeds SCSP tail");
 _Static_assert(BALL_HIT_FIRST_CHANNEL>=DEATH_VOCAL_CHANNELS+2 &&
                BALL_HIT_FIRST_CHANNEL+BALL_HIT_VOICES<=16,"Ball channels overlap the arcade FX pool");
-#endif
-#if MF_ARCADE_DEATH_VOCALS && !MF_ARCADE_HYBRID
-enum { WIN_TONE_ADDR=MF_STAGE_SEQ_ADDR+MF_YOUWIN_TONE_OFFSET };
 #endif
 typedef char bruce_sfx_ram_bound[BRUCE_SFX_SEQ_ADDR+MF_BRUCE_SEQ_BYTES<=0x80000?1:-1];
 static const unsigned char bruce_sfx_ticks[4]=MF_BRUCE_SFX_MIN_TICKS;
@@ -450,8 +450,8 @@ int mf_music_init(void)
 #if MF_ARCADE_DEATH_VOCALS
         CHUG_BANK,CHUG_ADDR>>16,(CHUG_ADDR>>8)&255,CHUG_ADDR&255,
         0x80,0,MF_CHUG_BYTES>>8,MF_CHUG_BYTES&255,
-        /* You Win's descriptors always point at the existing stage PCM.
-           The hybrid profile keeps the score and descriptors in the tail. */
+        /* Both victory sequences share these descriptors below STAGE.TON.
+           Keeping the base below PCM avoids wrapping the SCSP sample address. */
         MF_YOUWIN_TONE_BANK,WIN_TONE_ADDR>>16,(WIN_TONE_ADDR>>8)&255,WIN_TONE_ADDR&255,
         0x80,0,MF_YOUWIN_TONE_BYTES>>8,MF_YOUWIN_TONE_BYTES&255,
 #if MF_ARCADE_HYBRID
@@ -615,13 +615,22 @@ static int arcade_tone_ready(unsigned now)
 }
 #endif
 
+#if MF_ARCADE_DEATH_VOCALS
+static void upload_win_tone(void)
+{
+    slDMACopy(win_score+MF_YOUWIN_TONE_OFFSET,
+              (void *)(0x25a00000u+WIN_TONE_ADDR),MF_YOUWIN_TONE_BYTES);
+    slDMAWait();
+}
+#endif
+
 int mf_music_set_arcade(int interior)
 {
     int ok;
     if(!ready)return 0;
 #if MF_ARCADE_DEATH_VOCALS
     if(arcade_sequence==interior && !win_loaded)return 1;
-    if(interior ? !mf_music_arcade_stopped(audio_tick) : !arcade_exit_prepared)return 0;
+    if(interior ? !win_score || !mf_music_arcade_stopped(audio_tick) : !arcade_exit_prepared)return 0;
     /* Validate both CD reads before touching either SCSP region. All upload
        addresses and lengths below are fixed/aligned and the DMAs are joined. */
     int seq_bytes=0,tone_bytes=0;
@@ -639,6 +648,7 @@ int mf_music_set_arcade(int interior)
     ok=upload_data(score,seq_bytes,seq_size,MF_STAGE_SEQ_ADDR);
     ok=upload_data(tone,tone_bytes,tone_size,CAR_TON_ADDR)&&ok;
     if(ok) {
+        if(interior)upload_win_tone();
         bruce_tone_owner=interior?TONE_ARCADE:0;
         bruce_encounter=0;
         arcade_exit_prepared=0;
@@ -710,6 +720,7 @@ static void win_service(unsigned now,unsigned elapsed,int paused,int protected)
             slDMACopy(win_score,(void *)((volatile unsigned char *)0x25a00000+MF_STAGE_SEQ_ADDR),
                       MF_YOUWIN_BYTES);
             slDMAWait();
+            upload_win_tone();
             win_loaded=1;
         }
         win_at=now;
