@@ -892,7 +892,8 @@ static void draw_game(void)
 #if MF_ARCADE_HYBRID
     if (game.in_arcade && mf_enemy_bank_current() == &mf_arcade_bank_spec) {
         mf_hybrid_draw(camera,game.dance_floor_light_tick);
-        if(game.beach.tick)mf_beach_draw(camera,&game.beach);
+        if(game.beach.phase==BEACH_INTRO)mf_beach_title(game.beach.intro);
+        if(game.beach.phase==BEACH_PLAY)mf_beach_draw(camera,&game.beach);
     }
 #endif
 #if MF_MEGA_ARCADE
@@ -1210,18 +1211,30 @@ static void draw_game(void)
         overlay=mode;
     }
 #if MF_ARCADE_HYBRID
-    static int dance_hint_visible;
-    if(game.in_arcade && game.beach.tick) {
-        int left=MF_BEACH_DURATION+1-game.beach.tick;
-        jo_printf(2,27,"BALL %04d  TIME %02d  %s",game.beach.hits*100,(left+59)/60,
-                  left?"       ":game.beach.hits>=10?"SUCCESS":"FAILED ");
-        dance_hint_visible=1;
-    } else if (!mode && mf_dance_floor_hint(&game)) {
-        jo_print(24,27,"DANCE FLOOR >");
-        dance_hint_visible=1;
-    } else if (dance_hint_visible) {
-        jo_clear_screen_line(27);
-        dance_hint_visible=0;
+    static int dance_hud;
+    int show_round=game.in_arcade && game.beach.phase!=BEACH_WAIT;
+    if(show_round) {
+        if(dance_hud!=2)jo_clear_screen_line(27);
+        jo_printf(2,5,"BALL%05d",game.beach.hits[0]*100);
+        if(game.players[1].active)jo_printf(24,5,"BALL%05d",game.beach.hits[1]*100);
+        else jo_print(24,5,"         ");
+        if(game.beach.phase==BEACH_DONE)jo_print(16,27,"TIME UP!");
+        else jo_printf(16,27,"TIME %02d ",(MF_BEACH_DURATION-game.beach.tick+59)/60);
+        dance_hud=2;
+    } else {
+        if(dance_hud==2) {
+            jo_print(2,5,"         ");
+            jo_print(24,5,"         ");
+            jo_clear_screen_line(27);
+            dance_hud=0;
+        }
+        if(!mode && mf_dance_floor_hint(&game)) {
+            jo_print(24,27,"DANCE FLOOR >");
+            dance_hud=1;
+        } else if(dance_hud) {
+            jo_clear_screen_line(27);
+            dance_hud=0;
+        }
     }
 #endif
     jo_print(2,28,"D-PAD MOVE A HIT B JUMP HOLD A1S TORCH");

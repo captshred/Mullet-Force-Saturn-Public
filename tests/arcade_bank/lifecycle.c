@@ -590,9 +590,11 @@ int main(void)
         assert(last+1==226 && end-0x10000==450464);
         assert(MF_SHARED_BYTES+mf_enemy_bank_bytes()==450464);
         check_hybrid(0,1121);
-        mf_beach_round beach={.balls={{1800,141,0,0,0,BEACH_FALL},
-                                      {1816,161,0,0,4,BEACH_FALL},
-                                      {1832,181,0,0,12,BEACH_FLY}}};
+        mf_beach_round beach={.balls={
+            {.x=1800*16,.y=141*16,.live=1},
+            {.x=1816*16,.y=161*16,.live=1,.age=4},
+            {.x=1832*16,.y=181*16,.live=1,.age=12}
+        }};
         command_count=0;
         mf_beach_draw(1720,&beach);
         assert(command_count==3 && last+1==226);

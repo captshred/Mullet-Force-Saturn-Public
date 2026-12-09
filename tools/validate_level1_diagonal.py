@@ -284,6 +284,7 @@ DJ_STAGE_REVIEW = (
     "docs/arcade-dj-stage-relocation-final/",
     "docs/arcade-neon-beach-ball-phase5a1/",
     "docs/arcade-neon-beach-ball-phase5a2/",
+    "docs/arcade-dance-party-phase5a3/",
 )
 
 

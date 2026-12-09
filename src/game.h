@@ -52,17 +52,20 @@ typedef struct {int buffer;unsigned previous;} mf_jab_repeat_state;
 #endif
 /* JAB END */
 #if MF_ARCADE_HYBRID
-enum { MF_BEACH_BALLS=3, MF_BEACH_DURATION=1800, MF_BEACH_WARNING=45,
-       BEACH_WARN=1, BEACH_FALL, BEACH_FLY };
+enum { MF_BEACH_BALLS=3, MF_BEACH_DURATION=3600, MF_BEACH_INTRO=120,
+       MF_BEACH_STAGE_CENTER=1846, MF_BEACH_SUBPIXELS=16 };
+enum { BEACH_WAIT, BEACH_INTRO, BEACH_PLAY, BEACH_DONE };
 typedef struct {
-    short x,y;
+    unsigned short x;
+    short y;
     signed char vx,vy;
-    unsigned char age,mode;
+    unsigned char age,live,contacts;
 } mf_beach_ball;
 typedef struct {
     mf_beach_ball balls[MF_BEACH_BALLS];
-    unsigned short tick,rng;
-    unsigned char delay,hits,misses,last_column;
+    unsigned short tick,rng,hits[2];
+    unsigned char delay,intro,phase;
+    signed char side_streak;
 } mf_beach_round;
 #endif
 typedef struct { int left,right,back,front,bottom,top; } mf_hitbox;

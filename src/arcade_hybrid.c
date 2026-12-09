@@ -384,19 +384,32 @@ __attribute__((noinline,optimize("Os"))) void mf_beach_draw(int camera,const mf_
     unsigned lut=__jo_sprite_def[stage_first+MF_DJ_STAGE_DEFS+1].adr;
     for(int i=0;i<MF_BEACH_BALLS;i++) {
         const mf_beach_ball *b=&round->balls[i];
-        int x=b->x-camera;
-        if(!b->mode || x<-12 || x>=332)continue;
-        if(b->mode==BEACH_WARN) {
-            if(b->age&4)disco_glint(x-160,78,4,3,DISCO_RGB(31,23,1),399,1);
-            continue;
-        }
+        int x=b->x/MF_BEACH_SUBPIXELS-camera, y=b->y/MF_BEACH_SUBPIXELS;
+        if(!b->live || x<-12 || x>=332)continue;
         SPRITE command={
             .CTRL=FUNC_Texture, .PMOD=ECdis | CL16Look, .COLR=lut,
             .SRCA=lut+(MF_BALL_LUT_BYTES+((b->age>>2)&3)*MF_BALL_POSE_BYTES)/8,
             .SIZE=(3<<8)|MF_BALL_SIZE,
             .XA=x-172, .XB=x-149, .XC=x-149, .XD=x-172,
-            .YA=b->y-132, .YB=b->y-132, .YC=b->y-109, .YD=b->y-109,
+            .YA=y-132, .YB=y-132, .YC=y-109, .YD=y-109,
         };
         slSetSprite(&command,jo_int2fixed(399));
+    }
+}
+
+/* Large lettering uses the room's existing untextured polygon primitive. */
+void mf_beach_title(unsigned tick)
+{
+    static const unsigned short letters[]={
+        0x6b6e, 0x2bed, 0x5ffd, 0x7927, 0x79a7, 0x0, 0x6ba4, 0x2bed, 0x6bad, 0x7492, 0x5a92, 0x2482
+    };
+    static const unsigned short colors[]={0x83ff,0xfc1f,0xffe0,0xffff};
+    if(tick&8)return;
+    disco_glint(0,122,148,23,DISCO_RGB(2,0,5),201,0);
+    unsigned color=colors[(tick>>4)&3];
+    for(unsigned i=0;i<sizeof letters/sizeof *letters;i++) {
+        unsigned bits=letters[i];
+        for(int y=4;y>=0;y--)for(int x=2;x>=0;x--,bits>>=1)
+            if(bits&1)disco_glint((int)i*24+x*6-141,108+y*7,3,3,color,200,0);
     }
 }

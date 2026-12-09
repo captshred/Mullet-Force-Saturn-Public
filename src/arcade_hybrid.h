@@ -32,6 +32,7 @@ int mf_hybrid_load(int first);
 int mf_hybrid_validate(int first, unsigned offset);
 void mf_hybrid_invalidate(void);
 void mf_hybrid_draw(int camera, unsigned light_tick);
+void mf_beach_title(unsigned tick);
 void mf_beach_draw(int camera, const mf_beach_round *round);
 unsigned mf_hybrid_cycle(void);
 
