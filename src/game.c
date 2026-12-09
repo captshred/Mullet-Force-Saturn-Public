@@ -1202,6 +1202,33 @@ static __attribute__((noinline,optimize("Os"))) int beach_intro_step(mf_game *g)
     return 1;
 }
 
+static void beach_spawn(mf_game *g,mf_beach_ball *b)
+{
+    mf_beach_round *round=&g->beach;
+    round->rng=round->rng*25173u+13849u;
+    unsigned r=round->rng>>8, roll=r*20>>8;
+    int aim=clamp(g->camera+MF_BEACH_VIEW_WIDTH/2+(int)(r&31)-16,1776,1936);
+    int x,y,arrival,vy;
+    if(roll>=18) {
+        round->side_streak=0;
+        x=clamp(aim+(int)(r&63)-32,g->camera+24,g->camera+MF_BEACH_VIEW_WIDTH-24);
+        y=MF_BEACH_VIEW_HEIGHT+MF_BEACH_HALF+5;
+        arrival=52;
+        vy=-113-(int)(r&7);
+    }else {
+        int side=roll<9?-1:1;
+        if(round->side_streak==2*side)side=-side;
+        round->side_streak=side*round->side_streak>0?round->side_streak+side:side;
+        int margin=MF_BEACH_HALF+5+(r&3);
+        x=g->camera+(side<0?-margin:MF_BEACH_VIEW_WIDTH+margin);
+        y=183+((r>>2)&15);
+        arrival=43+(r&7);
+        vy=-90-(int)(r&15);
+    }
+    *b=(mf_beach_ball){.x=x*MF_BEACH_SUBPIXELS,.y=y*MF_BEACH_SUBPIXELS,
+                       .vx=(aim-x)*MF_BEACH_SUBPIXELS/arrival,.vy=vy,.live=1};
+}
+
 static __attribute__((noinline,optimize("Os"))) void beach_step(mf_game *g)
 {
     mf_beach_round *round=&g->beach;
@@ -1210,20 +1237,15 @@ static __attribute__((noinline,optimize("Os"))) void beach_step(mf_game *g)
         for(int i=0;i<MF_BEACH_BALLS;i++)round->balls[i].live=0;
         return;
     }
+    mf_beach_ball *spawned=0;
     if(round->delay)--round->delay;
-    if(!round->delay)for(int i=0;i<MF_BEACH_BALLS;i++) {
+    /* A player can backtrack out of the hall during the round. Wait until
+       the camera has a practical path from both edges to the stage. */
+    if(!round->delay && g->camera>=1536)for(int i=0;i<MF_BEACH_BALLS;i++) {
         mf_beach_ball *b=&round->balls[i];
         if(b->live)continue;
-        round->rng=round->rng*25173u+13849u;
-        unsigned r=round->rng>>8;
-        int side=(r&16)?1:-1;
-        if(round->side_streak==2*side)side=-side;
-        round->side_streak=side*round->side_streak>0?round->side_streak+side:side;
-        *b=(mf_beach_ball){
-            .x=(MF_BEACH_STAGE_CENTER+side*(113+(r&7)))*MF_BEACH_SUBPIXELS,
-            .y=(188+((r>>5)&7))*MF_BEACH_SUBPIXELS,
-            .vx=-side*(42+(r&15)), .vy=-88-(r&15), .live=1
-        };
+        beach_spawn(g,b);
+        spawned=b;
         round->delay=40+((round->rng&127)*36>>7);
         break;
     }
@@ -1235,12 +1257,21 @@ static __attribute__((noinline,optimize("Os"))) void beach_step(mf_game *g)
     }
     for(int i=0;i<MF_BEACH_BALLS;i++) {
         mf_beach_ball *b=&round->balls[i];
-        if(!b->live)continue;
+        if(!b->live || b==spawned)continue;
         ++b->age;
         b->x+=b->vx;
         b->y+=b->vy;
         if(b->vy<120)b->vy+=BEACH_GRAVITY;
         int x=b->x/MF_BEACH_SUBPIXELS, y=b->y/MF_BEACH_SUBPIXELS;
+        if(!b->entered) {
+            int screen_x=x-g->camera;
+            if(screen_x>-MF_BEACH_HALF && screen_x<MF_BEACH_VIEW_WIDTH+MF_BEACH_HALF &&
+               y>-MF_BEACH_HALF && y<MF_BEACH_VIEW_HEIGHT+MF_BEACH_HALF)b->entered=1;
+            else {
+                if(b->age>=100)b->live=0;
+                continue;
+            }
+        }
         int z=BEACH_LANE-y, winner=-1;
         mf_hitbox target={x-BEACH_RADIUS,x+BEACH_RADIUS,BEACH_LANE-BEACH_RADIUS,
                           BEACH_LANE+BEACH_RADIUS,z-BEACH_RADIUS,z+BEACH_RADIUS};
@@ -1256,6 +1287,7 @@ static __attribute__((noinline,optimize("Os"))) void beach_step(mf_game *g)
             b->vx=p->facing*(p->attack_air?104:68);
             b->vy=p->attack_air?-108:-80;
             ++round->hits[winner];
+            ++round->hit_events;
         }
         if(x<MF_HYBRID_START-24 || x>=MF_HYBRID_END+24 ||
            (y>=BEACH_LANE-12 && b->vy>0))b->live=0;
@@ -2578,6 +2610,9 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
     int was_live=g->started && !g->paused;
 #endif
     g->events=0;
+#if MF_ARCADE_HYBRID
+    g->beach.hit_events=0;
+#endif
 #if MF_BRUCE_VICTORY_CHUG
     g->juice_pickups=0;
 #endif

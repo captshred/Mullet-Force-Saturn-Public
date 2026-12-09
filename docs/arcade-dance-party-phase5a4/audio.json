@@ -1,0 +1,56 @@
+{
+  "source_sha256": "17053a4e3be569df03f07f8aebd3b6c7d48529ad4843627ac01af15994807239",
+  "rate": 48000,
+  "channels": 2,
+  "frames": 44928,
+  "source_duration": 0.936,
+  "source_peaks": [
+    0.7138757705688477,
+    0.714995801448822
+  ],
+  "source_mono_peak": 0.7144357860088348,
+  "trim_threshold": 0.0002,
+  "trim_guard_frames": 96,
+  "kept_frames": [
+    996,
+    44456
+  ],
+  "duration": 0.9054166666666666,
+  "removed_dc": 0.00023478088076476697,
+  "address": 513624,
+  "prior_tail": 10664,
+  "candidates": {
+    "22050": {
+      "samples": 19965,
+      "pcm_bytes": 19965,
+      "source_peak": 0.7043546318676889,
+      "normalization_gain": 180.30689975480507,
+      "final_peak": 127,
+      "min": -127,
+      "max": 126,
+      "header": 88,
+      "guard": 4,
+      "padding": 3,
+      "allocation": 20060,
+      "headroom": -9396,
+      "playback_seconds": 0.9054421768707483
+    },
+    "11025": {
+      "samples": 9983,
+      "pcm_bytes": 9983,
+      "source_peak": 0.6629982149322274,
+      "normalization_gain": 191.5540602367717,
+      "final_peak": 127,
+      "min": -120,
+      "max": 127,
+      "header": 88,
+      "guard": 4,
+      "padding": 1,
+      "allocation": 10076,
+      "headroom": 588,
+      "playback_seconds": 0.9054875283446712
+    }
+  },
+  "selected_rate": 11025,
+  "sha256": "600e4f016936725772c5d44c9186fad69061fd976f78d569187dc5d5f2f2f52f"
+}

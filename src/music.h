@@ -1,5 +1,8 @@
 #ifndef MF_MUSIC_H
 #define MF_MUSIC_H
+#if MF_ARCADE_HYBRID
+void mf_music_beach_hits(unsigned count);
+#endif
 int mf_music_init(void);
 #if MF_ARCADE_DEATH_VOCALS
 void mf_music_enemy_defeats(unsigned requests);

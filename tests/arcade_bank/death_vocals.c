@@ -8,6 +8,7 @@
 #define MF_RICKY_ENEMY 1
 #define MF_LEVEL1_STAGE_CLEAR 1
 #define MF_ARCADE_DEATH_VOCALS 1
+#define MF_ARCADE_HYBRID 1
 typedef signed char Sint8;
 #define JO_PARENT_DIR ".."
 int GFS_NameToId(Sint8 *);
@@ -27,6 +28,7 @@ void slDMAWait(void){assert(0 && "Arcade vocals must not submit DMA");}
 
 static unsigned starts[2], stops, channel_mask, rejected, bank_writes, volume_writes;
 
+static unsigned ball_starts, ball_stops, ball_channels, ball_banks;
 static unsigned impact_at[2], impact_stops, vocal_at[2];
 static int verify_mix;
 
@@ -59,7 +61,27 @@ void SND_GetSeqStat(SndSeqStat *status,int port){(void)port;status->mode=SND_MD_
 int SND_CtrlDirMidi(int port,int priority,int command,int channel,int a,int b)
 {
     static int program[DEATH_VOCAL_CHANNELS];
-    assert(port==7 && priority==0 && channel>=0 && channel<DEATH_VOCAL_CHANNELS);
+    assert(port==7 && priority==0 && channel>=0);
+    if(channel>=BALL_HIT_FIRST_CHANNEL && channel<BALL_HIT_FIRST_CHANNEL+BALL_HIT_VOICES) {
+        unsigned bit=1u<<channel;
+        switch(command) {
+        case 0:
+            assert(a==60 && !b && (ball_channels&bit));
+            ball_channels&=~bit;
+            ++ball_stops;
+            break;
+        case 1:
+            assert(a==60 && b==110 && !(ball_channels&bit));
+            ball_channels|=bit;
+            ++ball_starts;
+            break;
+        case 3: assert(a==32 && b==BALL_HIT_BANK); ++ball_banks; break;
+        case 4: assert(!a && !b); break;
+        default: assert(0);
+        }
+        return SND_RET_SET;
+    }
+    assert(channel<DEATH_VOCAL_CHANNELS);
     switch(command) {
     case 0:
         assert(a==60 && !b && (channel_mask&(1u<<channel)));
@@ -123,4 +145,29 @@ int main(void)
     assert(impact_at[0]==72 && vocal_at[0]==72 && channel_mask==3);
     assert(music_state==MUSIC_ARCADE && !mf_music_protected());
     puts("PASS arcade vocals: original impact gain/timing, overlap, command retry, pause and reset");
+    mf_music_beach_hits(1);
+    mf_music_update(1,0,0,73);
+    assert(ball_starts==1 && ball_stops==0 && channel_mask==3);
+    mf_music_beach_hits(2);
+    mf_music_update(1,0,0,74);
+    assert(ball_starts==3 && ball_banks==3 && ball_channels==0xe0 && channel_mask==3);
+    mf_music_update(1,0,0,75);
+    assert(ball_starts==3);
+    mf_music_beach_hits(1);
+    mf_music_update(1,0,0,76);
+    assert(ball_stops==1 && ball_channels==0xc0 && channel_mask==3);
+    mf_music_update(1,0,0,78);
+    assert(ball_starts==3);
+    mf_music_update(1,0,0,79);
+    assert(ball_starts==4 && ball_channels==0xe0 && channel_mask==3);
+    mf_music_update(1,1,0,80);
+    assert(!ball_channels && ball_stops==4 && channel_mask==3);
+    mf_music_update(1,0,0,84);
+    assert(!ball_channels && ball_starts==4 && music_state==MUSIC_ARCADE);
+    mf_music_beach_hits(1);
+    beach_contact_service(85,1);
+    assert(!beach_contact_service(86,0) && !ball_channels);
+    assert(!beach_contact_service(88,0) && beach_contact_service(89,0));
+    puts("PASS ball FX: isolated port-7 channels, overlaps, oldest-ball-only retrigger, pause and restart drain");
+
 }

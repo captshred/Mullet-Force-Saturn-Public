@@ -1621,6 +1621,9 @@ static void update(void)
         MF_PERF_BEGIN(audio_start);
 #if MF_ARCADE_DEATH_VOCALS
         mf_music_enemy_defeats(game.enemy_death_vocals);
+#if MF_ARCADE_HYBRID
+        mf_music_beach_hits(game.beach.hit_events);
+#endif
         mf_music_juice_pickups(game.juice_pickups);
 #endif
         mf_music_update(game.started,game.paused,game.events,now);

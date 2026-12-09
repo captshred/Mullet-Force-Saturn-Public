@@ -95,6 +95,14 @@ def eugene_payloads():
     lut = struct.unpack(">16H", ball[:32])
     assert lut[0]==0 and all(word & 0x8000 for word in lut[1:])
     files["COMBAT/NEONBALL.BIN"] = ball
+    contact = (packer.OUTPUT.parent / "BALLHIT.TON").read_bytes()
+    contact_audit = json.loads((ARCADE_ASSETS.parents[1] / "docs/arcade-dance-party-phase5a4/audio.json").read_text())
+    contact_rate = contact_audit["selected_rate"]
+    candidate = contact_audit["candidates"][str(contact_rate)]
+    assert contact_rate == 11025 and len(contact) == candidate["allocation"] == 10076
+    assert sha256(contact).hexdigest() == contact_audit["sha256"] == "600e4f016936725772c5d44c9186fad69061fd976f78d569187dc5d5f2f2f52f"
+    assert contact_audit["address"] + len(contact) <= 0x80000
+    files["COMBAT/BALLHIT.TON"] = contact
     files["COMBAT/DJSHINE.BIN"] = shine
     files["COMBAT/ARHYBRID.BIN"] = hybrid
     files.update(import_module("validate-dj-stage").payloads())
@@ -139,6 +147,13 @@ def eugene_payloads():
     assert glug[layer+3] & 0xf0 == 0x10 and glug[layer+15] == 0 and glug[layer+25] == 90
     assert report["chug"]["trimmed_source_frames"] == 0 and frames == report["chug"]["pcm_frames"]
     assert max(abs(value) for value, in struct.iter_unpack("b", glug[pcm:pcm+frames])) == 127
+    layer, pcm = sample(contact, 0)
+    count, = struct.unpack_from(">H", contact, layer+8)
+    assert pcm == 88 and count == 9983 and contact[layer+25] == 84
+    assert contact[layer+3] & 0xf0 == 0x10 and contact[layer+15] == 0
+    values = [value for value, in struct.iter_unpack("b", contact[pcm:pcm+count])]
+    assert (min(values),max(values)) == (-120,127) and not any(contact[pcm+count:])
+    assert contact_audit["address"] == report["chug"]["address"] + len(glug)
     return files
 
 

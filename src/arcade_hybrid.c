@@ -385,7 +385,8 @@ __attribute__((noinline,optimize("Os"))) void mf_beach_draw(int camera,const mf_
     for(int i=0;i<MF_BEACH_BALLS;i++) {
         const mf_beach_ball *b=&round->balls[i];
         int x=b->x/MF_BEACH_SUBPIXELS-camera, y=b->y/MF_BEACH_SUBPIXELS;
-        if(!b->live || x<-12 || x>=332)continue;
+        if(!b->live || x<=-MF_BEACH_HALF || x>=MF_BEACH_VIEW_WIDTH+MF_BEACH_HALF ||
+           y<=-MF_BEACH_HALF || y>=MF_BEACH_VIEW_HEIGHT+MF_BEACH_HALF)continue;
         SPRITE command={
             .CTRL=FUNC_Texture, .PMOD=ECdis | CL16Look, .COLR=lut,
             .SRCA=lut+(MF_BALL_LUT_BYTES+((b->age>>2)&3)*MF_BALL_POSE_BYTES)/8,

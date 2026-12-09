@@ -20,7 +20,8 @@ PHASE_DELTA = {
     "src/main.c",
     "src/parallax.c",
     "src/world_config.h",
-    "tests/intersection/cache.c",
+    "tests/intersection/cache.c", "tests/arcade_bank/death_vocals.c",
+    "assets/arcade-dance-floor/BALLHIT.TON", "src/beach_contact_data.h", "tools/pack-beach-contact.py",
     "tests/intersection/world.c",
     "tools/level1-sfx-pcm8-pass1.py",
     "tools/test-intersection.py",
@@ -265,7 +266,8 @@ DJ_STAGE_INSTALL = {
     "assets/arcade-dance-floor/DJSHINE.BIN", "assets/arcade-dance-floor/NEONBALL.BIN",
     "tools/validate-noah-disc-e1.py", "tests/enemy_banks/jo/jo.h",
     "tools/relocate-dj-wall.py", "tools/validate-dj-stage.py", "tests/arcade_bank/lifecycle.c",
-    "tests/intersection/cache.c",
+    "tests/intersection/cache.c", "tests/arcade_bank/death_vocals.c",
+    "assets/arcade-dance-floor/BALLHIT.TON", "src/beach_contact_data.h", "tools/pack-beach-contact.py",
 }
 DJ_STAGE_TOOLING = {
     "tools/validate_level1_guitar.py", "tools/level1_music_mix.py",
@@ -285,6 +287,7 @@ DJ_STAGE_REVIEW = (
     "docs/arcade-neon-beach-ball-phase5a1/",
     "docs/arcade-neon-beach-ball-phase5a2/",
     "docs/arcade-dance-party-phase5a3/",
+    "docs/arcade-dance-party-phase5a4/",
 )
 
 

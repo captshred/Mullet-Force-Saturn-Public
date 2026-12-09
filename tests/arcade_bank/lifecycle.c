@@ -604,6 +604,13 @@ int main(void)
             assert(commands[b].SRCA==commands[b].COLR+(32+288*pose)/8);
             assert(commands[b].SIZE==0x318 && commands[b].PMOD==(ECdis | (1<<3)));
         }
+        beach.balls[0].x=(1720-17)*16;
+        beach.balls[1].x=(1720+320+17)*16;
+        beach.balls[2].y=257*16;
+        command_count=0;
+        mf_beach_draw(1720,&beach);
+        assert(command_count==0);
+
         if (!i) {
             for (int camera=1122;camera<=1840;camera++) check_hybrid(8,camera);
             check_lighting(8);

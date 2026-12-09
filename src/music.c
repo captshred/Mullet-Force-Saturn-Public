@@ -7,6 +7,9 @@
 #if MF_ARCADE_DEATH_VOCALS
 #include "arcade_death_transport.h"
 #include "bruce_victory_audio_data.h"
+#if MF_ARCADE_HYBRID
+#include "beach_contact_data.h"
+#endif
 #endif
 #if MF_MEGA_ARCADE
 #include "mega_arcade_data.h"
@@ -38,6 +41,12 @@ static char *win_score;
 static unsigned char win_state, win_loaded, win_paused, win_seen, bruce_final_done;
 static unsigned char chug_pending, arcade_exit_prepared;
 static struct { unsigned end; unsigned char phase; } chug[2];
+#if MF_ARCADE_HYBRID
+enum { BALL_HIT_BANK=6, BALL_HIT_FIRST_CHANNEL=5, BALL_HIT_VOICES=3 };
+static struct { unsigned until; unsigned char phase; } ball_voice[BALL_HIT_VOICES];
+static unsigned char ball_pending;
+
+#endif
 int mf_music_victory_done(void) { return win_state==WIN_DONE; }
 void mf_music_juice_pickups(unsigned count)
 {
@@ -175,6 +184,12 @@ _Static_assert((int)DEATH_VOCAL_BANK == (int)BRUCE_SFX_BANK && MF_DEATH_VOCAL_BY
                "Arcade vocals must fit the stage-owned tone bank");
 _Static_assert(CHUG_ADDR+MF_CHUG_BYTES<=0x80000 && MF_YOUWIN_BYTES<=MF_STAGE_SEQ_BYTES,
                "Victory or chug exceeds its SCSP region");
+#endif
+#if MF_ARCADE_HYBRID
+enum { BALL_HIT_ADDR=CHUG_ADDR+MF_CHUG_BYTES };
+_Static_assert(BALL_HIT_ADDR+MF_BALL_HIT_TONE_BYTES<=0x80000u,"Ball tone exceeds SCSP tail");
+_Static_assert(BALL_HIT_FIRST_CHANNEL>=DEATH_VOCAL_CHANNELS+2 &&
+               BALL_HIT_FIRST_CHANNEL+BALL_HIT_VOICES<=16,"Ball channels overlap the arcade FX pool");
 #endif
 typedef char bruce_sfx_ram_bound[BRUCE_SFX_SEQ_ADDR+MF_BRUCE_SEQ_BYTES<=0x80000?1:-1];
 static const unsigned char bruce_sfx_ticks[4]=MF_BRUCE_SFX_MIN_TICKS;
@@ -406,7 +421,9 @@ int mf_music_init(void)
 #if MF_VEHICLE_AMBUSH
     /* Preserve all six stock map entries. One more describes the standalone
        vehicle bank. Padding covers the SDK's word-sized initialization copy. */
-#if MF_ARCADE_DEATH_VOCALS
+#if MF_ARCADE_HYBRID
+    unsigned int extended_map[48]={0};
+#elif MF_ARCADE_DEATH_VOCALS
     unsigned int extended_map[44]={0};
 #else
     unsigned int extended_map[36]={0};
@@ -426,6 +443,10 @@ int mf_music_init(void)
            Its tones point forward into the resident, unmodified stage PCM. */
         MF_YOUWIN_TONE_BANK,WIN_TONE_ADDR>>16,(WIN_TONE_ADDR>>8)&255,WIN_TONE_ADDR&255,
         0x80,0,MF_YOUWIN_TONE_BYTES>>8,MF_YOUWIN_TONE_BYTES&255,
+#if MF_ARCADE_HYBRID
+        BALL_HIT_BANK,BALL_HIT_ADDR>>16,(BALL_HIT_ADDR>>8)&255,BALL_HIT_ADDR&255,
+        0x80,0,MF_BALL_HIT_TONE_BYTES>>8,MF_BALL_HIT_TONE_BYTES&255,
+#endif
 #endif
         0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff
     };
@@ -479,6 +500,11 @@ int mf_music_init(void)
     int chug_bytes=0;
     char *chug_tone=jo_fs_read_file_in_dir("CHUG.TON","COMBAT",&chug_bytes);
     ok=upload_data(chug_tone,chug_bytes,MF_CHUG_BYTES,CHUG_ADDR)&&ok;
+#if MF_ARCADE_HYBRID
+    int ball_bytes=0;
+    char *ball_tone=jo_fs_read_file_in_dir("BALLHIT.TON","COMBAT",&ball_bytes);
+    ok=upload_data(ball_tone,ball_bytes,MF_BALL_HIT_TONE_BYTES,BALL_HIT_ADDR)&&ok;
+#endif
     if(win_score)jo_free(win_score);
     int win_bytes=0;
     win_score=jo_fs_read_file_in_dir("YOUWIN.SEQ","COMBAT",&win_bytes);
@@ -689,6 +715,68 @@ static void win_service(unsigned now,unsigned elapsed,int paused,int protected)
     }
 }
 
+#if MF_ARCADE_HYBRID
+void mf_music_beach_hits(unsigned count)
+{
+    if(ready && arcade_sequence && count)
+        ball_pending=count>6u-ball_pending?6:ball_pending+count;
+}
+
+/* Only the ball's own voices can be retired to service a burst. The existing
+   vocal/chug dispatcher gets the first opportunity to submit MIDI commands. */
+static __attribute__((noinline,optimize("Os"))) int beach_contact_service(unsigned now,int allow)
+{
+    int oldest=-1, stopped=1;
+    if(!allow)ball_pending=0;
+    for(int i=0;i<BALL_HIT_VOICES;i++) {
+        unsigned channel=BALL_HIT_FIRST_CHANNEL+i;
+        unsigned phase=ball_voice[i].phase;
+        if(phase==VOCAL_PLAY) {
+            if(!allow || (int)(now-ball_voice[i].until)>=0) {
+                if(vocal_midi(channel,0,DEATH_VOCAL_NOTE,0)) {
+                    ball_voice[i].phase=VOCAL_RELEASE;
+                    ball_voice[i].until=now+DEATH_VOCAL_RELEASE_GUARD;
+                }
+            }else if(oldest<0 || (int)(ball_voice[i].until-ball_voice[oldest].until)<0)
+                oldest=i;
+            stopped=0;
+            continue;
+        }
+        if(phase==VOCAL_RELEASE && (int)(now-ball_voice[i].until)<0) {
+            stopped=0;
+            continue;
+        }
+        if(!allow) { ball_voice[i].phase=VOCAL_FREE; continue; }
+        if(phase==VOCAL_RELEASE)phase=ball_voice[i].phase=VOCAL_FREE;
+        if(phase==VOCAL_FREE && ball_pending) {
+            --ball_pending;
+            phase=ball_voice[i].phase=VOCAL_BANK;
+        }
+        if(phase==VOCAL_FREE)continue;
+        if(!vocal_volume_ready) {
+            if(SND_SetSeqVl(DEATH_VOCAL_PORT,DEATH_VOCAL_VOLUME,0)!=SND_RET_SET)return 0;
+            vocal_volume_ready=1;
+        }
+        if(phase==VOCAL_BANK && vocal_midi(channel,3,32,BALL_HIT_BANK))
+            phase=ball_voice[i].phase=VOCAL_PROGRAM;
+        if(phase==VOCAL_PROGRAM && vocal_midi(channel,4,0,0))
+            phase=ball_voice[i].phase=VOCAL_START;
+        if(phase==VOCAL_START && vocal_midi(channel,1,DEATH_VOCAL_NOTE,110)) {
+            ball_voice[i].phase=VOCAL_PLAY;
+            ball_voice[i].until=now+MF_BALL_HIT_TICKS;
+        }
+    }
+    if(allow && ball_pending && oldest>=0) {
+        for(int i=0;i<BALL_HIT_VOICES;i++)if(ball_voice[i].phase!=VOCAL_PLAY)return stopped;
+        if(vocal_midi(BALL_HIT_FIRST_CHANNEL+oldest,0,DEATH_VOCAL_NOTE,0)) {
+            ball_voice[oldest].phase=VOCAL_RELEASE;
+            ball_voice[oldest].until=now+DEATH_VOCAL_RELEASE_GUARD;
+        }
+    }
+    return stopped;
+}
+#endif
+
 /* Two direct MIDI channels on the existing dry-SFX control, outside the
    three enemy vocal channels. Natural PCM end drives the release guard. */
 static int chug_service(unsigned now,int allow)
@@ -785,6 +873,9 @@ int mf_music_section_reset(unsigned now, int post_bruce)
     if (car_sound_playing) return 0;
 #if MF_ARCADE_DEATH_VOCALS
     if (!vocal_reset()) return 0;
+#if MF_ARCADE_HYBRID
+    if(!beach_contact_service(now,0))return 0;
+#endif
     for(unsigned i=0;i<2;i++) {
         if(chug[i].phase==VOCAL_PLAY && !vocal_midi(DEATH_VOCAL_CHANNELS+i,0,DEATH_VOCAL_NOTE,0))
             return 0;
@@ -848,6 +939,9 @@ void mf_music_update(int started,int paused,int events,unsigned int now)
 #endif
     car_sound_update(vehicle_pass,vehicle_pass && !paused && !protected && !(events&(MF_WORLD_IMPACT|MF_BRUCE_SFX_LAND)),
                      started && paused);
+#endif
+#if MF_ARCADE_HYBRID
+    if(!started || paused || protected || !arcade_sequence)beach_contact_service(now,0);
 #endif
     if(protected)events&=MF_TORCH_HISS;
     if(paused || paused_state)for(i=0;i<3;i++)if(combat[i].playing)combat[i].ends_at+=elapsed;
@@ -929,5 +1023,8 @@ void mf_music_update(int started,int paused,int events,unsigned int now)
 #if MF_ARCADE_DEATH_VOCALS
     if (arcade_sequence)
         vocal_service(now,(combat[0].pending==6)|((combat[1].pending==6)<<1),0);
+#if MF_ARCADE_HYBRID
+    if(arcade_sequence)beach_contact_service(now,1);
+#endif
 #endif
 }
