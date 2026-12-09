@@ -48,7 +48,7 @@ static int victory_fence(void)
 int mf_roxie_victory_begin(const mf_game *g)
 {
     const unsigned start=0x10000u+MF_SHARED_BYTES;
-    _Static_assert(MF_VICTORY_BYTES*2<=MF_ROXIE_BYTES,"Victory exceeds Roxie texture slice");
+    _Static_assert(MF_VICTORY_BYTES<=MF_ROXIE_BYTES,"Victory exceeds Roxie texture slice");
     if(victory_backup)return 1;
     if(!g->in_arcade || !g->beach.results || g->stage!=MF_STAGE_LEVEL1)return 0;
     for(int i=0;i<MF_ENEMIES;i++)
@@ -60,13 +60,13 @@ int mf_roxie_victory_begin(const mf_game *g)
     int size;
     unsigned short *data=(void *)jo_fs_read_file_in_dir("VPOSE.BIN","COMBAT",&size);
     if(!data)return 0;
-    if(size!=2*MF_VICTORY_BYTES || !victory_fence()) {
+    if(size!=MF_VICTORY_BYTES || !victory_fence()) {
         jo_free(data);
         return 0;
     }
     volatile unsigned short *vram=(void *)(JO_VDP1_VRAM+start);
     /* Reuse the sector-read buffer as the exact restoration image. */
-    for(unsigned i=0;i<MF_VICTORY_BYTES;i++) {
+    for(unsigned i=0;i<MF_VICTORY_BYTES/2;i++) {
         unsigned short previous=vram[i];
         vram[i]=data[i];
         data[i]=previous;
@@ -81,7 +81,7 @@ int mf_roxie_victory_end(void)
     if(!victory_backup)return 1;
     if(!victory_fence())return 0;
     volatile unsigned short *vram=(void *)(JO_VDP1_VRAM+0x10000u+MF_SHARED_BYTES);
-    for(unsigned i=0;i<MF_VICTORY_BYTES;i++)vram[i]=victory_backup[i];
+    for(unsigned i=0;i<MF_VICTORY_BYTES/2;i++)vram[i]=victory_backup[i];
     jo_free(victory_backup);
     victory_backup=0;
     JO_VDP1_PTMR=2;

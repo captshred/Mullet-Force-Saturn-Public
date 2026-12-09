@@ -291,6 +291,7 @@ DJ_STAGE_REVIEW = (
     "docs/arcade-dance-party-phase5a4/",
     "docs/arcade-dance-party-phase5a5/",
     "docs/arcade-dance-party-phase5a6/",
+    "docs/arcade-victory-proportion-correction/",
 )
 
 

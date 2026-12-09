@@ -400,15 +400,17 @@ __attribute__((noinline,optimize("Os"))) void mf_beach_draw(int camera,const mf_
 
 void mf_beach_victory_draw(int actor,int x,int y,int facing,int depth,int palette)
 {
-    int left=x-32-160,top=y-MF_VICTORY_HEIGHT+1-120;
+    int height=actor ? MF_CHUCK_VICTORY_HEIGHT : MF_BUCK_VICTORY_HEIGHT;
+    int left=x-MF_VICTORY_WIDTH/2-160,top=y-height+1-120;
+    int right=left+MF_VICTORY_WIDTH-1,bottom=top+height-1;
     SPRITE command={
         .CTRL=FUNC_Texture | (facing<0 ? 16 : 0),
         .PMOD=ECdis | (4<<3), /* 256-color bank, index zero transparent. */
         .COLR=palette*256,
-        .SRCA=mf_roxie_victory_address()+actor*MF_VICTORY_BYTES/8,
-        .SIZE=(MF_VICTORY_WIDTH/8<<8)|MF_VICTORY_HEIGHT,
-        .XA=left,.XB=left+63,.XC=left+63,.XD=left,
-        .YA=top,.YB=top,.YC=top+87,.YD=top+87,
+        .SRCA=mf_roxie_victory_address()+(actor ? MF_BUCK_VICTORY_BYTES/8 : 0),
+        .SIZE=(MF_VICTORY_WIDTH/8<<8)|height,
+        .XA=left,.XB=right,.XC=right,.XD=left,
+        .YA=top,.YB=top,.YC=bottom,.YD=bottom,
     };
     slSetSprite(&command,jo_int2fixed(depth));
 }

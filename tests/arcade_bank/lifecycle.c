@@ -90,13 +90,13 @@ void slDMACopy(void *source,void *destination,unsigned bytes)
 
 static void check_victory_lease(void)
 {
-    const size_t count=2*MF_VICTORY_BYTES;
+    const size_t count=MF_VICTORY_BYTES;
     unsigned char *arena=mmap((void *)JO_VDP1_VRAM,0x80000,PROT_READ|PROT_WRITE,
                               MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
     assert(arena==(void *)JO_VDP1_VRAM);
     unsigned char *lease=arena+0x10000+MF_SHARED_BYTES;
     for(size_t i=0;i<count+2;i++)(lease-1)[i]=(unsigned char)(i*19);
-    unsigned char original[2*MF_VICTORY_BYTES];
+    unsigned char original[MF_VICTORY_BYTES];
     memcpy(original,lease,count);
     int size=0;
     char *poses=jo_fs_read_file_in_dir("VPOSE.BIN","COMBAT",&size);
@@ -115,9 +115,12 @@ static void check_victory_lease(void)
     mf_beach_victory_draw(1,160,210,-1,390,5);
     assert(command_count==2 && last+1==226);
     for(unsigned actor=0;actor<2;actor++) {
-        assert(commands[actor].SRCA==(0x10000+MF_SHARED_BYTES+actor*MF_VICTORY_BYTES)/8);
-        assert(commands[actor].COLR==5*256 && commands[actor].SIZE==0x858);
+        assert(commands[actor].SRCA==(0x10000+MF_SHARED_BYTES+actor*MF_BUCK_VICTORY_BYTES)/8);
+        assert(commands[actor].COLR==5*256 && commands[actor].SIZE==(actor ? 0x964 : 0x962));
         assert(commands[actor].CTRL==(FUNC_Texture | actor*16));
+        assert(commands[actor].YC==(actor ? 90 : 80));
+        assert(commands[actor].YC-commands[actor].YA==(actor ? 99 : 97));
+        assert(commands[actor].XC-commands[actor].XA==71);
     }
     bank_mock_edsr=0;
     assert(!mf_roxie_victory_end() && !memcmp(lease,poses,count));
