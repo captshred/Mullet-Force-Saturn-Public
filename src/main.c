@@ -881,6 +881,10 @@ static void draw_game(void)
     int engaged;
 #endif
     int camera = game.camera;
+#if MF_ARCADE_HYBRID
+    unsigned winners=game.beach.results ? game.beach.result_actors & ~game.beach.losers : 0;
+    if(winners && !mf_roxie_victory_begin(&game))winners=0;
+#endif
 #if MF_LEVEL1_PROGRESSION
     if(victory_display()) {
         MF_PERF_END(MF_PERF_RENDER,render_start);
@@ -998,6 +1002,18 @@ static void draw_game(void)
         if (!dev_camera_visible(x)) continue;
 #endif
         y=actor_screen_y(p->x/256,p->y/256,camera);draw_shadow(x,y,p->height/256);
+#if MF_ARCADE_HYBRID
+        if(winners & (1u<<j)) {
+            mf_beach_victory_draw(j,x,y,p->facing,depth_key(y,0),mf_gallery_palette_id());
+            continue;
+        }
+#if MF_PLAYER_DEATH
+        if(game.beach.results && (game.beach.losers & game.beach.result_actors & (1u<<j))) {
+            mf_player_results_kneel(p,j,x,y,depth_key(y,0));
+            continue;
+        }
+#endif
+#endif
 /* PLAYERHURT BEGIN */
 #if MF_PLAYER_HURT
         int hurt_visible=p->health>0 && p->hurt>0;
@@ -1214,12 +1230,17 @@ static void draw_game(void)
     }
 #if MF_ARCADE_HYBRID
     static int dance_hud;
-    int show_round=game.in_arcade && game.beach.phase!=BEACH_WAIT;
+    int show_round=game.in_arcade && game.beach.phase!=BEACH_WAIT &&
+        (game.beach.phase!=BEACH_DONE || game.beach.results);
     if(show_round) {
         if(dance_hud!=2)jo_clear_screen_line(27);
-        jo_printf(2,5,"BALL%05d",game.beach.hits[0]*100);
-        if(game.players[1].active)jo_printf(24,5,"BALL%05d",game.beach.hits[1]*100);
-        else jo_print(24,5,"         ");
+        unsigned participants=game.beach.phase==BEACH_DONE ? game.beach.participants
+            : 1u | (game.players[1].active ? 2u : 0u);
+        for(int i=0;i<MF_PLAYERS;i++) {
+            int column=i?24:2;
+            if(participants & (1u<<i))jo_printf(column,5,"BALL%05d",game.beach.hits[i]*100);
+            else jo_print(column,5,"         ");
+        }
         if(game.beach.phase==BEACH_DONE)jo_print(16,27,"TIME UP!");
         else jo_printf(16,27,"TIME %02d ",(MF_BEACH_DURATION-game.beach.tick+59)/60);
         dance_hud=2;
@@ -1276,6 +1297,13 @@ static void update(void)
     /* Jo polls peripherals during VBlank even before Chuck joins. Sample its
        active-low push fields only once per VBlank, not once per render callback. */
     now=vblanks;
+#if MF_ARCADE_HYBRID
+    if((!game.beach.results || game.stage!=MF_STAGE_LEVEL1
+#if MF_DEV_MODE
+        || dev_target>=0
+#endif
+       ) && !mf_roxie_victory_end())return;
+#endif
     if(now!=last_input_vblank){
         for(j=0;j<2;j++){
             sampled_input[j]=mf_input_read_port(j);
@@ -1601,6 +1629,9 @@ static void update(void)
             }
         }
 #endif
+#if MF_ARCADE_HYBRID
+        if(!game.beach.results && !mf_roxie_victory_end())return;
+#endif
         MF_PERF_BEGIN(logic_start);
         mf_game_step_inputs(&game,held,pressed,(sampled_input[0].connected?1u:0u)|(sampled_input[1].connected?2u:0u));
 #if MF_DEV_MODE
@@ -1646,6 +1677,9 @@ static void update(void)
 #endif
         ){
 #if MF_ENEMY_SPRITE_BANKS
+#if MF_ARCADE_HYBRID
+            if(!mf_roxie_victory_end())return;
+#endif
             mf_enemy_bank_retire();
 #endif
 #if MF_LEVEL1_PROGRESSION

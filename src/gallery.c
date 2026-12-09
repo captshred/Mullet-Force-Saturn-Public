@@ -19,6 +19,10 @@ static unsigned texture_end(int id,int bytes_per_pixel)
     return (unsigned)((unsigned long)data-JO_VDP1_VRAM)
         +aligned(jo_sprite_get_width(id)*jo_sprite_get_height(id)*bytes_per_pixel);
 }
+#if MF_ARCADE_HYBRID
+int mf_gallery_palette_id(void){return gallery_palette.id;}
+#endif
+
 int mf_gallery_load(int last_rgb_sprite)
 {
     unsigned end;

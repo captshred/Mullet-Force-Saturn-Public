@@ -1,4 +1,6 @@
+#define _DEFAULT_SOURCE
 #include <assert.h>
+#include <sys/mman.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -59,7 +61,7 @@ char *jo_fs_read_file_in_dir(const char *name,const char *dir,int *size)
     assert(!strcmp(dir,"COMBAT"));
     const char *folder=name[0]=='E'?"eugene":"roxie";
 #if MF_ARCADE_HYBRID
-    if (!strcmp(name,"ARHYBRID.BIN") || !strcmp(name,"DJSTAGE.BIN") || !strcmp(name,"DJSHINE.BIN") || !strcmp(name,"NEONBALL.BIN")) folder="arcade-dance-floor";
+    if (!strcmp(name,"ARHYBRID.BIN") || !strcmp(name,"DJSTAGE.BIN") || !strcmp(name,"DJSHINE.BIN") || !strcmp(name,"NEONBALL.BIN") || !strcmp(name,"VPOSE.BIN")) folder="arcade-dance-floor";
 #endif
     snprintf(path,sizeof(path),"assets/%s/%s",folder,name);
     FILE *f=fopen(path,"rb");
@@ -84,6 +86,47 @@ void slDMACopy(void *source,void *destination,unsigned bytes)
     assert((unsigned long)destination==JO_VDP1_VRAM+MF_HYBRID_LIGHT_VRAM);
     assert(bytes==sizeof(light_tables) && !bank_mock_ptmr);
     memcpy(light_tables,source,bytes);
+}
+
+static void check_victory_lease(void)
+{
+    const size_t count=2*MF_VICTORY_BYTES;
+    unsigned char *arena=mmap((void *)JO_VDP1_VRAM,0x80000,PROT_READ|PROT_WRITE,
+                              MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
+    assert(arena==(void *)JO_VDP1_VRAM);
+    unsigned char *lease=arena+0x10000+MF_SHARED_BYTES;
+    for(size_t i=0;i<count+2;i++)(lease-1)[i]=(unsigned char)(i*19);
+    unsigned char original[2*MF_VICTORY_BYTES];
+    memcpy(original,lease,count);
+    int size=0;
+    char *poses=jo_fs_read_file_in_dir("VPOSE.BIN","COMBAT",&size);
+    assert(size==(int)count);
+    mf_game game={.in_arcade=1,.stage=MF_STAGE_LEVEL1,.beach.results=1};
+    game.roxie_gum[0].life=1;
+    assert(!mf_roxie_victory_begin(&game) && !memcmp(lease,original,count));
+    game.roxie_gum[0].life=0;
+    bank_mock_edsr=0;
+    assert(!mf_roxie_victory_begin(&game) && !memcmp(lease,original,count));
+    bank_mock_edsr=2;
+    assert(mf_roxie_victory_begin(&game) && mf_roxie_victory_begin(&game));
+    assert(!memcmp(lease,poses,count) && lease[-1]==0 && lease[count]==(unsigned char)((count+1)*19));
+    command_count=0;
+    mf_beach_victory_draw(0,80,200,1,400,5);
+    mf_beach_victory_draw(1,160,210,-1,390,5);
+    assert(command_count==2 && last+1==226);
+    for(unsigned actor=0;actor<2;actor++) {
+        assert(commands[actor].SRCA==(0x10000+MF_SHARED_BYTES+actor*MF_VICTORY_BYTES)/8);
+        assert(commands[actor].COLR==5*256 && commands[actor].SIZE==0x858);
+        assert(commands[actor].CTRL==(FUNC_Texture | actor*16));
+    }
+    bank_mock_edsr=0;
+    assert(!mf_roxie_victory_end() && !memcmp(lease,poses,count));
+    bank_mock_edsr=2;
+    assert(mf_roxie_victory_end() && mf_roxie_victory_end());
+    assert(!memcmp(lease,original,count) && last+1==226);
+    assert(munmap(arena,0x80000)==0);
+    jo_free(poses);
+    puts("PASS fenced Roxie texture lease, simultaneous poses, failure retry and exact restoration");
 }
 
 static unsigned table_color(unsigned table,unsigned corner)
@@ -589,6 +632,7 @@ int main(void)
 #if MF_ARCADE_HYBRID
         assert(last+1==226 && end-0x10000==450464);
         assert(MF_SHARED_BYTES+mf_enemy_bank_bytes()==450464);
+        if(!i)check_victory_lease();
         check_hybrid(0,1121);
         mf_beach_round beach={.balls={
             {.x=1800*16,.y=141*16,.live=1},

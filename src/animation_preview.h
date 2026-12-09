@@ -12,6 +12,9 @@ int mf_player_hurt_draw(const mf_game *,int,int,int,int);
 #if MF_PLAYER_DEATH
 int mf_player_death_load(void);
 int mf_player_death_phase(const mf_game *,int);
+#if MF_ARCADE_HYBRID
+void mf_player_results_kneel(const mf_player *,int,int,int,int);
+#endif
 int mf_player_death_draw(const mf_game *,int,int,int,int);
 #if MF_LEVEL1_PROGRESSION
 int mf_player_heavy_draw(const mf_game *,int,int,int,int);

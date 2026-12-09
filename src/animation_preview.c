@@ -872,6 +872,13 @@ static void draw_death_pose(const mf_player *p,int actor,int f,int air,
     jo_sprite_disable_horizontal_flip();
 }
 
+#if MF_ARCADE_HYBRID
+void mf_player_results_kneel(const mf_player *p,int actor,int center,int ground,int depth)
+{
+    draw_death_pose(p,actor,2,0,center,ground,depth);
+}
+#endif
+
 int mf_player_death_draw(const mf_game *g,int actor,int center,int ground,int depth)
 {
     int f=mf_player_death_phase(g,actor),elapsed,air;

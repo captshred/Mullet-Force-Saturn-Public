@@ -53,6 +53,8 @@ typedef struct {int buffer;unsigned previous;} mf_jab_repeat_state;
 /* JAB END */
 #if MF_ARCADE_HYBRID
 enum { MF_BEACH_BALLS=3, MF_BEACH_DURATION=3600, MF_BEACH_INTRO=120,
+       MF_BEACH_RESULTS_TICKS=120, MF_BEACH_SOLO_HITS=40,
+       MF_BEACH_PENALTY=MF_PLAYER_MAX_HEALTH/4,
        MF_BEACH_STAGE_CENTER=1846, MF_BEACH_SUBPIXELS=16,
        MF_BEACH_VIEW_WIDTH=320, MF_BEACH_VIEW_HEIGHT=240, MF_BEACH_HALF=12 };
 enum { BEACH_WAIT, BEACH_INTRO, BEACH_PLAY, BEACH_DONE };
@@ -65,7 +67,7 @@ typedef struct {
 typedef struct {
     mf_beach_ball balls[MF_BEACH_BALLS];
     unsigned short tick,rng,hits[2];
-    unsigned char delay,intro,phase,hit_events;
+    unsigned char delay,intro,phase,hit_events,results,participants,losers,result_actors;
     signed char side_streak;
 } mf_beach_round;
 #endif

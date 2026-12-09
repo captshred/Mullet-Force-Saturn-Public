@@ -398,6 +398,21 @@ __attribute__((noinline,optimize("Os"))) void mf_beach_draw(int camera,const mf_
     }
 }
 
+void mf_beach_victory_draw(int actor,int x,int y,int facing,int depth,int palette)
+{
+    int left=x-32-160,top=y-MF_VICTORY_HEIGHT+1-120;
+    SPRITE command={
+        .CTRL=FUNC_Texture | (facing<0 ? 16 : 0),
+        .PMOD=ECdis | (4<<3), /* 256-color bank, index zero transparent. */
+        .COLR=palette*256,
+        .SRCA=mf_roxie_victory_address()+actor*MF_VICTORY_BYTES/8,
+        .SIZE=(MF_VICTORY_WIDTH/8<<8)|MF_VICTORY_HEIGHT,
+        .XA=left,.XB=left+63,.XC=left+63,.XD=left,
+        .YA=top,.YB=top,.YC=top+87,.YD=top+87,
+    };
+    slSetSprite(&command,jo_int2fixed(depth));
+}
+
 /* Large lettering uses the room's existing untextured polygon primitive. */
 void mf_beach_title(unsigned tick)
 {
