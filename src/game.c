@@ -455,6 +455,9 @@ static void recover_player(mf_game *g,int index,int joining)
 #if MF_MEGA_ARCADE
     if(g->in_arcade) {
         left=MF_ARCADE_LEFT;
+#if MF_EUGENE_COMBAT && MF_ARCADE_HYBRID
+        if(g->camera_floor==MF_DANCE_CAMERA_MIN)left=MF_DANCE_CAMERA_MIN+26;
+#endif
 #if MF_EUGENE_COMBAT
         right=arcade_right(g);
 #else
@@ -1298,6 +1301,7 @@ static __attribute__((noinline,optimize("Os"))) void beach_step(mf_game *g)
 int mf_hybrid_stress(mf_game *g)
 {
     if (!g->in_arcade || g->roxie_wave != ARCADE_CLEARED ||
+        g->camera_floor >= MF_DANCE_CAMERA_MIN ||
         !living(&g->players[0]) || !living(&g->players[1])) return 0;
 
     /* Keep AI/projectile bounds identical to the approved encounter. Fight
@@ -1835,7 +1839,12 @@ mf_section mf_section_current(const mf_game *g, mf_section previous)
     }
 #if MF_LEVEL1_PROGRESSION
 #if MF_MEGA_ARCADE
-    if (g->in_arcade) return mf_section_is_arcade(previous) ? previous : MF_SECTION_ARCADE;
+    if (g->in_arcade) {
+#if MF_EUGENE_COMBAT && MF_ARCADE_HYBRID
+        if (g->camera_floor == MF_DANCE_CAMERA_MIN) return MF_SECTION_DANCE_FLOOR;
+#endif
+        return mf_section_is_arcade(previous) ? previous : MF_SECTION_ARCADE;
+    }
 #endif
     if (g->victory_state) return MF_SECTION_BRUCE;
 #endif
@@ -2415,6 +2424,13 @@ static void update_camera(mf_game *g)
             target=clamp(target,camera_min,camera_max);
             delta=clamp(target-g->camera,-MF_WORLD_CAMERA_STEP,MF_WORLD_CAMERA_STEP);
             g->camera+=delta;
+#if MF_MEGA_ARCADE && MF_EUGENE_COMBAT && MF_ARCADE_HYBRID
+            /* The movement tether already limits feet to camera + 26. Wait
+               for all living players before making its left edge permanent. */
+            if(g->in_arcade && g->roxie_wave==ARCADE_CLEARED &&
+               g->camera>=MF_DANCE_CAMERA_MIN && minx>=MF_DANCE_CAMERA_MIN+26)
+                g->camera_floor=MF_DANCE_CAMERA_MIN;
+#endif
 #if MF_MEGA_ARCADE
             if(!g->in_arcade)
 #endif
@@ -2505,7 +2521,7 @@ __attribute__((noinline,optimize("Os"))) void mf_dev_enter_dance_floor(mf_game *
        and both graphics banks. Start from the indoor post-clear state. */
     arcade_begin(g,ARCADE_CLEARED);
     g->dance_floor_entered=1;
-    g->camera=MF_HYBRID_START-(g->players[1].active?108:102);
+    g->camera=g->camera_floor=MF_DANCE_CAMERA_MIN;
     for(int i=0;i<MF_PLAYERS;i++) {
         if(!g->players[i].active)continue;
         g->players[i].x=(MF_HYBRID_START+40+24*i)*256;

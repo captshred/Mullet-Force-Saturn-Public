@@ -286,6 +286,8 @@ static void dev_camera_input(unsigned held, unsigned pressed)
 #if MF_ARCADE_HYBRID
     if (game.in_arcade) {
         maximum=MF_HYBRID_END-320;
+        if (game.camera_floor == MF_DANCE_CAMERA_MIN && dev_camera < game.camera_floor)
+            dev_camera = game.camera_floor;
         if (pressed & MF_C) jo_printf(1, 22, "HYBRID STRIPS %02d", (int)mf_hybrid_cycle());
     }
 #endif

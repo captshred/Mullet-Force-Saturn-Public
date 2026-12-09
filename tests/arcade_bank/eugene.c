@@ -509,6 +509,44 @@ static void beach_round(void)
     puts("PASS Dance Party center trigger, frozen intro, side tosses, repeat contacts, split scores and 60-second round");
 }
 
+static void dance_floor_camera_lock(void)
+{
+    mf_game g;
+    boot(&g,1);
+    arcade_begin(&g, ARCADE_CLEARED);
+    g.camera=MF_DANCE_CAMERA_MIN-10;
+    g.players[0].x=(MF_DANCE_CAMERA_MIN+260)*256;
+    g.players[1]=g.players[0];
+    g.players[1].x=(MF_DANCE_CAMERA_MIN-5)*256;
+    for(int i=0;i<120;i++)update_camera(&g);
+    assert(g.camera<MF_DANCE_CAMERA_MIN && !g.camera_floor);
+    assert(mf_section_current(&g,MF_SECTION_ARCADE)==MF_SECTION_ARCADE);
+    g.players[1].x=(MF_DANCE_CAMERA_MIN+130)*256;
+    for(int i=0;i<120;i++)update_camera(&g);
+    assert(g.camera>=MF_DANCE_CAMERA_MIN && g.camera_floor==MF_DANCE_CAMERA_MIN);
+    assert(mf_section_current(&g,MF_SECTION_ARCADE)==MF_SECTION_DANCE_FLOOR);
+    for(int i=0;i<200;i++) {
+        move_player_world(&g,0,-2*256);
+        move_player_world(&g,1,-2*256);
+        update_camera(&g);
+    }
+    assert(g.camera==MF_DANCE_CAMERA_MIN);
+    assert(g.players[0].x==(MF_DANCE_CAMERA_MIN+26)*256);
+    assert(g.players[1].x==(MF_DANCE_CAMERA_MIN+26)*256);
+    recover_player(&g,0,0);
+    assert(g.players[0].x==(MF_DANCE_CAMERA_MIN+26)*256);
+
+    boot(&g,0);
+    arcade_begin(&g, ARCADE_CLEARED);
+    g.camera=MF_HYBRID_START-210;
+    g.players[0].x=(MF_HYBRID_START-68)*256;
+    for(int i=0;i<360 && !g.camera_floor;i++)mf_game_step(&g,MF_RIGHT,0);
+    assert(g.camera_floor==MF_DANCE_CAMERA_MIN);
+    for(int i=0;i<360;i++)mf_game_step(&g,MF_LEFT,0);
+    assert(g.camera==MF_DANCE_CAMERA_MIN);
+    assert(g.players[0].x==(MF_DANCE_CAMERA_MIN+26)*256);
+}
+
 static void dance_floor_warp(void)
 {
     mf_game g;
@@ -530,7 +568,7 @@ static void dance_floor_warp(void)
             mf_dev_enter_dance_floor(&g);
             assert(g.in_arcade && g.roxie_wave==ARCADE_CLEARED && !live_enemies(&g));
             assert(mf_section_current(&g,MF_SECTION_DANCE_FLOOR)==MF_SECTION_DANCE_FLOOR);
-            assert(!g.camera_floor && !g.dance_floor_light_tick && !mf_dance_floor_hint(&g));
+            assert(g.camera_floor==MF_DANCE_CAMERA_MIN && !g.dance_floor_light_tick && !mf_dance_floor_hint(&g));
             assert(g.players[1].active==coop);
             for(int p=0;p<=coop;p++) {
                 assert(g.players[p].x==(MF_HYBRID_START+40+24*p)*256);
@@ -548,7 +586,9 @@ static void dance_floor_warp(void)
                 for(int p=0;p<=coop;p++)move_player_world(&g,p,-2*256);
                 update_camera(&g);
             }
-            assert(g.camera<spawn_camera && !g.camera_floor);
+            assert(g.camera==spawn_camera && g.camera_floor==MF_DANCE_CAMERA_MIN);
+            for(int p=0;p<=coop;p++)
+                assert(g.players[p].x==(MF_DANCE_CAMERA_MIN+26)*256);
         }
     }
     puts("PASS developer dance-floor warp from street/arcade, restart, solo/co-op, light clock, reverse scrolling and original right boundary");
@@ -559,6 +599,7 @@ int main(void)
 {
     zones(0);zones(1);joining();combat();player_contacts();
 #if MF_ARCADE_HYBRID
+    dance_floor_camera_lock();
     dance_floor_warp();
     beach_intro(0); beach_intro(1); offscreen_tosses(); beach_round();
 #endif

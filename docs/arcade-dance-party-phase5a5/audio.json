@@ -1,0 +1,13 @@
+{
+  "source_commit": "77b75c4cdf4e540a3aaac0e115ee39406ad470b4",
+  "source_sha256": "600e4f016936725772c5d44c9186fad69061fd976f78d569187dc5d5f2f2f52f",
+  "sha256": "6acbef1851268e703dc43384815294d4d8372a00d2e4671e5c076659c5a26213",
+  "rate": 11025,
+  "address": 513624,
+  "original_samples": 9983,
+  "cut_samples": 2978,
+  "cut_ms": 270.11337868480723,
+  "samples": 7005,
+  "allocation": 7100,
+  "scsp_free": 3564
+}

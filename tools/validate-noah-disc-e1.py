@@ -96,11 +96,10 @@ def eugene_payloads():
     assert lut[0]==0 and all(word & 0x8000 for word in lut[1:])
     files["COMBAT/NEONBALL.BIN"] = ball
     contact = (packer.OUTPUT.parent / "BALLHIT.TON").read_bytes()
-    contact_audit = json.loads((ARCADE_ASSETS.parents[1] / "docs/arcade-dance-party-phase5a4/audio.json").read_text())
-    contact_rate = contact_audit["selected_rate"]
-    candidate = contact_audit["candidates"][str(contact_rate)]
-    assert contact_rate == 11025 and len(contact) == candidate["allocation"] == 10076
-    assert sha256(contact).hexdigest() == contact_audit["sha256"] == "600e4f016936725772c5d44c9186fad69061fd976f78d569187dc5d5f2f2f52f"
+    contact_audit = json.loads((ARCADE_ASSETS.parents[1] / "docs/arcade-dance-party-phase5a5/audio.json").read_text())
+    contact_rate = contact_audit["rate"]
+    assert contact_rate == 11025 and len(contact) == contact_audit["allocation"] == 7100
+    assert sha256(contact).hexdigest() == contact_audit["sha256"] == "6acbef1851268e703dc43384815294d4d8372a00d2e4671e5c076659c5a26213"
     assert contact_audit["address"] + len(contact) <= 0x80000
     files["COMBAT/BALLHIT.TON"] = contact
     files["COMBAT/DJSHINE.BIN"] = shine
@@ -149,7 +148,7 @@ def eugene_payloads():
     assert max(abs(value) for value, in struct.iter_unpack("b", glug[pcm:pcm+frames])) == 127
     layer, pcm = sample(contact, 0)
     count, = struct.unpack_from(">H", contact, layer+8)
-    assert pcm == 88 and count == 9983 and contact[layer+25] == 84
+    assert pcm == 88 and count == contact_audit["samples"] == 7005 and contact[layer+25] == 84
     assert contact[layer+3] & 0xf0 == 0x10 and contact[layer+15] == 0
     values = [value for value, in struct.iter_unpack("b", contact[pcm:pcm+count])]
     assert (min(values),max(values)) == (-120,127) and not any(contact[pcm+count:])

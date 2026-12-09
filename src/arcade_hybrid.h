@@ -5,6 +5,8 @@
 
 enum {
     MF_HYBRID_START = 1440,
+    /* NBG1 samples world X = camera - 1 at the left screen edge. */
+    MF_DANCE_CAMERA_MIN = MF_HYBRID_START + 1,
     MF_HYBRID_WIDTH = 720,
     MF_HYBRID_END = MF_HYBRID_START + MF_HYBRID_WIDTH,
     MF_HYBRID_TEXTURE_WIDTH = 128,
