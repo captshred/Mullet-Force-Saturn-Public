@@ -31,6 +31,9 @@ static unsigned starts[2], stops, channel_mask, rejected, bank_writes, volume_wr
 static unsigned ball_starts, ball_stops, ball_channels, ball_banks;
 static unsigned impact_at[2], impact_stops, vocal_at[2];
 static int verify_mix;
+static unsigned finale_starts, arcade_continues;
+static unsigned modes[8];
+static int delayed_pause;
 
 int SND_SetSeqVl(int port,int volume,int fade)
 {
@@ -38,12 +41,20 @@ int SND_SetSeqVl(int port,int volume,int fade)
     if (port==7) {
         assert(volume==105);
         ++volume_writes;
-    } else assert((port==5 || port==6) && volume==MF_SFX_VOLUME);
+    } else if(port==FINALE_PORT)assert(volume==MF_YOUWIN_VOLUME);
+    else assert((port==5 || port==6) && volume==MF_SFX_VOLUME);
     return SND_RET_SET;
 }
 
 int SND_StartSeq(int port,int bank,int song,int priority)
 {
+    if(port==FINALE_PORT) {
+        assert(bank==FINALE_BANK && !song && priority==MF_MUSIC_PRIORITY);
+        assert(modes[0]==SND_MD_PLAY_PS);
+        modes[port]=SND_MD_PLAY;
+        ++finale_starts;
+        return SND_RET_SET;
+    }
     assert((port==5 || port==6) && !bank && song==6 && priority==MF_SFX_PRIORITY);
     impact_at[port-5]=audio_tick;
     return SND_RET_SET;
@@ -54,9 +65,18 @@ int SND_StopSeq(int port)
     ++impact_stops;
     return SND_RET_SET;
 }
-int SND_PauseSeq(int port){(void)port;return SND_RET_SET;}
-int SND_ContSeq(int port){(void)port;return SND_RET_SET;}
-void SND_GetSeqStat(SndSeqStat *status,int port){(void)port;status->mode=SND_MD_STOP;}
+int SND_PauseSeq(int port)
+{
+    if(port!=0 || !delayed_pause)modes[port]=SND_MD_PLAY_PS;
+    return SND_RET_SET;
+}
+int SND_ContSeq(int port)
+{
+    if(!port)++arcade_continues;
+    modes[port]=SND_MD_PLAY;
+    return SND_RET_SET;
+}
+void SND_GetSeqStat(SndSeqStat *status,int port){status->mode=modes[port];}
 
 int SND_CtrlDirMidi(int port,int priority,int command,int channel,int a,int b)
 {
@@ -170,4 +190,26 @@ int main(void)
     assert(!beach_contact_service(88,0) && beach_contact_service(89,0));
     puts("PASS ball FX: isolated port-7 channels, overlaps, oldest-ball-only retrigger, pause and restart drain");
 
+    modes[0]=SND_MD_PLAY;
+    modes[FINALE_PORT]=SND_MD_STOP;
+    delayed_pause=1;
+    mf_music_beach_finale();
+    finale_service(100,1,0);
+    assert(finale==FINALE_START && !finale_starts);
+    modes[0]=SND_MD_PLAY_PS;
+    delayed_pause=0;
+    finale_service(101,1,0);
+    mf_music_beach_finale();
+    assert(finale_starts==1 && mf_music_beach_finale_hold());
+    finale_service(120,1,1);
+    assert(modes[FINALE_PORT]==SND_MD_PLAY_PS);
+    finale_service(140,20,0);
+    assert(modes[FINALE_PORT]==SND_MD_PLAY);
+    modes[FINALE_PORT]=SND_MD_STOP;
+    finale_service(300,160,0);
+    assert(mf_music_beach_finale_hold() && !arcade_continues);
+    finale_service(312,12,0);
+    assert(!mf_music_beach_finale_hold() && arcade_continues==1);
+    assert(finale_starts==1 && modes[0]==SND_MD_PLAY);
+    puts("PASS finale: wait for arcade pause, one start, pause/continue, full decay and resume existing sequence");
 }

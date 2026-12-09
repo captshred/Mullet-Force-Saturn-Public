@@ -10,6 +10,7 @@ typedef struct {Uint16 *program,*map; unsigned int program_size,map_size;} SndIn
 typedef struct {unsigned short mode;unsigned char stat;} SndSeqStat;
 #define SND_MD_STOP 0
 #define SND_MD_PLAY 256
+#define SND_MD_PLAY_PS 768
 #define SND_SEQ_STAT_MODE(s) ((s).mode)
 void SND_GetSeqStat(SndSeqStat *,int);
 int SND_StopDsp(void);

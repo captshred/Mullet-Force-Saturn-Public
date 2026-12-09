@@ -2,6 +2,8 @@
 #define MF_MUSIC_H
 #if MF_ARCADE_HYBRID
 void mf_music_beach_hits(unsigned count);
+void mf_music_beach_finale(void);
+int mf_music_beach_finale_hold(void);
 #endif
 int mf_music_init(void);
 #if MF_ARCADE_DEATH_VOCALS

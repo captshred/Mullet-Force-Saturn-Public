@@ -45,6 +45,12 @@ static struct { unsigned end; unsigned char phase; } chug[2];
 enum { BALL_HIT_BANK=6, BALL_HIT_FIRST_CHANNEL=5, BALL_HIT_VOICES=3 };
 static struct { unsigned until; unsigned char phase; } ball_voice[BALL_HIT_VOICES];
 static unsigned char ball_pending;
+/* Control 3 normally carries world impacts. Results own it until the arcade
+   sequence on control 0 has continued. Leave the dry MIDI controls alone. */
+enum { FINALE_PORT=3, FINALE_BANK=3 };
+enum { FINALE_IDLE, FINALE_PAUSE, FINALE_START, FINALE_PLAY, FINALE_RESUME, FINALE_DONE };
+static unsigned char finale, finale_paused;
+static unsigned finale_at;
 
 #endif
 int mf_music_victory_done(void) { return win_state==WIN_DONE; }
@@ -176,8 +182,7 @@ static unsigned bruce_overlap_at;
 enum { BRUCE_JUMP_SONG, BRUCE_CHARGE_SONG, BRUCE_HURT_SONG, BRUCE_LAUGH_SONG, BRUCE_DEATH_CUE };
 #if MF_ARCADE_DEATH_VOCALS
 enum { CHUG_ADDR = BRUCE_SFX_SEQ_ADDR + MF_BRUCE_SEQ_BYTES,
-       CHUG_BANK = 4, TONE_ARCADE = 2,
-       WIN_TONE_ADDR = MF_STAGE_SEQ_ADDR + MF_YOUWIN_TONE_OFFSET };
+       CHUG_BANK = 4, TONE_ARCADE = 2 };
 _Static_assert(MF_YOUWIN_TONE_OFFSET+MF_YOUWIN_TONE_BYTES==MF_YOUWIN_BYTES,
                "Victory tone descriptors must be inside the jingle payload");
 _Static_assert((int)DEATH_VOCAL_BANK == (int)BRUCE_SFX_BANK && MF_DEATH_VOCAL_BYTES <= MF_BRUCE_TON_BYTES,
@@ -186,10 +191,16 @@ _Static_assert(CHUG_ADDR+MF_CHUG_BYTES<=0x80000 && MF_YOUWIN_BYTES<=MF_STAGE_SEQ
                "Victory or chug exceeds its SCSP region");
 #endif
 #if MF_ARCADE_HYBRID
-enum { BALL_HIT_ADDR=CHUG_ADDR+MF_CHUG_BYTES };
+enum { BALL_HIT_ADDR=CHUG_ADDR+MF_CHUG_BYTES,
+       FINALE_ADDR=BALL_HIT_ADDR+MF_BALL_HIT_TONE_BYTES,
+       WIN_TONE_ADDR=FINALE_ADDR+MF_YOUWIN_TONE_OFFSET };
+_Static_assert(FINALE_ADDR+MF_YOUWIN_BYTES<=0x80000u,"Finale sequence exceeds SCSP tail");
 _Static_assert(BALL_HIT_ADDR+MF_BALL_HIT_TONE_BYTES<=0x80000u,"Ball tone exceeds SCSP tail");
 _Static_assert(BALL_HIT_FIRST_CHANNEL>=DEATH_VOCAL_CHANNELS+2 &&
                BALL_HIT_FIRST_CHANNEL+BALL_HIT_VOICES<=16,"Ball channels overlap the arcade FX pool");
+#endif
+#if MF_ARCADE_DEATH_VOCALS && !MF_ARCADE_HYBRID
+enum { WIN_TONE_ADDR=MF_STAGE_SEQ_ADDR+MF_YOUWIN_TONE_OFFSET };
 #endif
 typedef char bruce_sfx_ram_bound[BRUCE_SFX_SEQ_ADDR+MF_BRUCE_SEQ_BYTES<=0x80000?1:-1];
 static const unsigned char bruce_sfx_ticks[4]=MF_BRUCE_SFX_MIN_TICKS;
@@ -422,7 +433,7 @@ int mf_music_init(void)
     /* Preserve all six stock map entries. One more describes the standalone
        vehicle bank. Padding covers the SDK's word-sized initialization copy. */
 #if MF_ARCADE_HYBRID
-    unsigned int extended_map[48]={0};
+    unsigned int extended_map[52]={0};
 #elif MF_ARCADE_DEATH_VOCALS
     unsigned int extended_map[44]={0};
 #else
@@ -439,13 +450,15 @@ int mf_music_init(void)
 #if MF_ARCADE_DEATH_VOCALS
         CHUG_BANK,CHUG_ADDR>>16,(CHUG_ADDR>>8)&255,CHUG_ADDR&255,
         0x80,0,MF_CHUG_BYTES>>8,MF_CHUG_BYTES&255,
-        /* Descriptor alias in the sequence area, selected only by You Win.
-           Its tones point forward into the resident, unmodified stage PCM. */
+        /* You Win's descriptors always point at the existing stage PCM.
+           The hybrid profile keeps the score and descriptors in the tail. */
         MF_YOUWIN_TONE_BANK,WIN_TONE_ADDR>>16,(WIN_TONE_ADDR>>8)&255,WIN_TONE_ADDR&255,
         0x80,0,MF_YOUWIN_TONE_BYTES>>8,MF_YOUWIN_TONE_BYTES&255,
 #if MF_ARCADE_HYBRID
         BALL_HIT_BANK,BALL_HIT_ADDR>>16,(BALL_HIT_ADDR>>8)&255,BALL_HIT_ADDR&255,
         0x80,0,MF_BALL_HIT_TONE_BYTES>>8,MF_BALL_HIT_TONE_BYTES&255,
+        0x10|FINALE_BANK,FINALE_ADDR>>16,(FINALE_ADDR>>8)&255,FINALE_ADDR&255,
+        0x80,0,MF_YOUWIN_BYTES>>8,MF_YOUWIN_BYTES&255,
 #endif
 #endif
         0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff
@@ -513,6 +526,13 @@ int mf_music_init(void)
         win_score=0;
     }
     ok=win_score && ok;
+#if MF_ARCADE_HYBRID
+    if(win_score) {
+        slDMACopy(win_score,(void *)(0x25a00000u+FINALE_ADDR),MF_YOUWIN_BYTES);
+        slDMAWait();
+    }
+    finale=FINALE_IDLE;
+#endif
     win_state=win_loaded=win_paused=bruce_final_done=arcade_exit_prepared=0;
 #endif
     *(volatile unsigned char *)0x25a004e1=0;
@@ -637,6 +657,9 @@ int mf_music_set_arcade(int interior)
 #if MF_ARCADE_DEATH_VOCALS
         win_loaded=0;
         win_state=WIN_IDLE;
+#if MF_ARCADE_HYBRID
+        finale=FINALE_IDLE;
+#endif
 #endif
     }
     return ok;
@@ -716,6 +739,47 @@ static void win_service(unsigned now,unsigned elapsed,int paused,int protected)
 }
 
 #if MF_ARCADE_HYBRID
+void mf_music_beach_finale(void)
+{
+    if(ready && arcade_sequence && music_state==MUSIC_ARCADE && finale==FINALE_IDLE)
+        finale=FINALE_PAUSE;
+}
+
+int mf_music_beach_finale_hold(void)
+{
+    return finale>FINALE_IDLE && finale<FINALE_DONE;
+}
+
+static __attribute__((noinline,optimize("Os"))) void finale_service(unsigned now,unsigned elapsed,int paused)
+{
+    SndSeqStat status;
+    if(finale==FINALE_PAUSE && !paused &&
+       SND_PauseSeq(0)==SND_RET_SET)finale=FINALE_START;
+    if(finale==FINALE_START && !paused) {
+        SND_GetSeqStat(&status,0);
+        if(SND_SEQ_STAT_MODE(status)!=SND_MD_PLAY_PS)return;
+        SND_GetSeqStat(&status,FINALE_PORT);
+        if(SND_SEQ_STAT_MODE(status)!=SND_MD_STOP)return;
+        if(SND_SetSeqVl(FINALE_PORT,MF_YOUWIN_VOLUME,0)!=SND_RET_SET ||
+           SND_StartSeq(FINALE_PORT,FINALE_BANK,0,MF_MUSIC_PRIORITY)!=SND_RET_SET)return;
+        finale=FINALE_PLAY;
+        finale_at=now;
+        finale_paused=0;
+    } else if(finale==FINALE_PLAY) {
+        if(paused || finale_paused)finale_at+=elapsed;
+        if(paused!=finale_paused) {
+            if((paused?SND_PauseSeq(FINALE_PORT):SND_ContSeq(FINALE_PORT))==SND_RET_SET)
+                finale_paused=paused;
+            return;
+        }
+        if(paused || now-finale_at<MF_YOUWIN_TICKS)return;
+        SND_GetSeqStat(&status,FINALE_PORT);
+        if(SND_SEQ_STAT_MODE(status)==SND_MD_STOP)finale=FINALE_RESUME;
+    }
+    if(finale==FINALE_RESUME && !paused && SND_ContSeq(0)==SND_RET_SET)
+        finale=FINALE_DONE;
+}
+
 void mf_music_beach_hits(unsigned count)
 {
     if(ready && arcade_sequence && count)
@@ -899,6 +963,9 @@ int mf_music_section_reset(unsigned now, int post_bruce)
 #if MF_ARCADE_DEATH_VOCALS
     if(win_loaded && !upload("STAGE.SEQ",MF_STAGE_SEQ_BYTES,MF_STAGE_SEQ_ADDR))return 0;
     arcade_exit_prepared=1;
+#if MF_ARCADE_HYBRID
+    finale=FINALE_IDLE;
+#endif
     win_state=WIN_IDLE;
     win_loaded=win_paused=bruce_final_done=0;
 #endif
@@ -965,10 +1032,19 @@ void mf_music_update(int started,int paused,int events,unsigned int now)
     chug_service(now,!paused && !protected && !bruce_encounter && win_state==WIN_IDLE);
 #endif
     update_music(1,music_events);
+#if MF_ARCADE_HYBRID
+    if(mf_music_beach_finale_hold())finale_service(now,elapsed,paused);
+#endif
     /* Hiss is stopped above. Pause/resume owns SFX ports1..6; music control0 keeps running. */
     if(paused!=paused_state || pause_target>=0) {
         if(pause_target!=paused){pause_target=paused;pause_mask=0;}
         for(i=1;i<7;i++)if(i!=4 && !(pause_mask&(1u<<i))) {
+#if MF_ARCADE_HYBRID
+            if(i==FINALE_PORT && mf_music_beach_finale_hold()){
+                pause_mask|=1u<<i;
+                continue;
+            }
+#endif
 #if MF_BRUCE_RUNTIME && MF_VEHICLE_AMBUSH
             if(i==BRUCE_OVERLAP_PORT && bruce_overlap!=BRUCE_OVERLAP_IDLE){
                 pause_mask|=1u<<i;
@@ -1011,6 +1087,9 @@ void mf_music_update(int started,int paused,int events,unsigned int now)
         if(SND_StartSeq(port,0,i==0?3:i,MF_SFX_PRIORITY)==SND_RET_SET)sfx_wait[i]=retrigger_ticks[i];
     }
     for(i=0;i<3;i++){
+#if MF_ARCADE_HYBRID
+        if(i==2 && mf_music_beach_finale_hold())continue;
+#endif
 #if MF_VEHICLE_AMBUSH
         if(i==2 && (car_sound_playing
 #if MF_BRUCE_RUNTIME
