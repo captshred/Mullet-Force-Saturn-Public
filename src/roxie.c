@@ -28,6 +28,67 @@ void mf_roxie_palette(jo_palette *base,jo_palette *flash)
     flash_palette=flash;
 }
 
+#if MF_ARCADE_HYBRID
+static unsigned short *victory_backup;
+
+unsigned mf_roxie_victory_address(void)
+{
+    return (0x10000u+MF_SHARED_BYTES)/8;
+}
+
+static int victory_fence(void)
+{
+    JO_VDP1_PTMR=0;
+    for(unsigned spin=0;spin<1000000u;spin++)
+        if(JO_VDP1_EDSR&2u)return 1;
+    JO_VDP1_PTMR=2;
+    return 0;
+}
+
+int mf_roxie_victory_begin(const mf_game *g)
+{
+    const unsigned start=0x10000u+MF_SHARED_BYTES;
+    _Static_assert(MF_VICTORY_BYTES*2<=MF_ROXIE_BYTES,"Victory exceeds Roxie texture slice");
+    if(victory_backup)return 1;
+    if(!g->in_arcade || !g->beach.results || g->stage!=MF_STAGE_LEVEL1)return 0;
+    for(int i=0;i<MF_ENEMIES;i++)
+        if(g->enemies[i].state!=MF_ENEMY_ABSENT && g->enemy_class[i]==MF_ENEMY_ROXIE)return 0;
+    for(int i=0;i<MF_ROXIE_GUM_SLOTS;i++)
+        if(g->roxie_gum[i].life || g->roxie_gum[i].splat)return 0;
+    if(!resident || mf_enemy_bank_current()!=&mf_arcade_bank_spec ||
+       __jo_sprite_def[ids[0]].adr*8u!=start)return 0;
+    int size;
+    unsigned short *data=(void *)jo_fs_read_file_in_dir("VPOSE.BIN","COMBAT",&size);
+    if(!data)return 0;
+    if(size!=2*MF_VICTORY_BYTES || !victory_fence()) {
+        jo_free(data);
+        return 0;
+    }
+    volatile unsigned short *vram=(void *)(JO_VDP1_VRAM+start);
+    /* Reuse the sector-read buffer as the exact restoration image. */
+    for(unsigned i=0;i<MF_VICTORY_BYTES;i++) {
+        unsigned short previous=vram[i];
+        vram[i]=data[i];
+        data[i]=previous;
+    }
+    victory_backup=data;
+    JO_VDP1_PTMR=2;
+    return 1;
+}
+
+int mf_roxie_victory_end(void)
+{
+    if(!victory_backup)return 1;
+    if(!victory_fence())return 0;
+    volatile unsigned short *vram=(void *)(JO_VDP1_VRAM+0x10000u+MF_SHARED_BYTES);
+    for(unsigned i=0;i<MF_VICTORY_BYTES;i++)vram[i]=victory_backup[i];
+    jo_free(victory_backup);
+    victory_backup=0;
+    JO_VDP1_PTMR=2;
+    return 1;
+}
+#endif
+
 static void invalidate(void)
 {
     resident=0;

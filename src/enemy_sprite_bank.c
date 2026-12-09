@@ -1,6 +1,9 @@
 #include "performance_audit.h"
 #include "build-info.h"
 #include "enemy_sprite_bank.h"
+#if MF_ARCADE_HYBRID
+#include "arcade_hybrid.h"
+#endif
 #if MF_MEGA_ARCADE
 #include "bruce.h"
 #if MF_ARCADE_ENEMY_BANK
@@ -101,6 +104,9 @@ int mf_enemy_bank_boot(const mf_enemy_bank_spec *b,jo_palette *palette)
 static int prepare(const mf_enemy_bank_spec *b,unsigned now)
 {
     if(info.state!=MF_BANK_READY)return 0;
+#if MF_ARCADE_HYBRID
+    if(!mf_roxie_victory_end())return 0;
+#endif
 #if MF_MEGA_ARCADE
     if(!b) {
         if(!live)return 0;

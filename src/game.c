@@ -1232,12 +1232,42 @@ static void beach_spawn(mf_game *g,mf_beach_ball *b)
                        .vx=(aim-x)*MF_BEACH_SUBPIXELS/arrival,.vy=vy,.live=1};
 }
 
+static void beach_finish(mf_game *g)
+{
+    mf_beach_round *round=&g->beach;
+    unsigned eligible=(unsigned)living(&g->players[0]) | (!!living(&g->players[1]) << 1);
+    round->phase=BEACH_DONE;
+    round->results=MF_BEACH_RESULTS_TICKS;
+    round->participants=round->result_actors=eligible;
+    for(int i=0;i<MF_BEACH_BALLS;i++)round->balls[i].live=0;
+    for(int i=0;i<MF_PLAYERS;i++) {
+        mf_player *p=&g->players[i];
+        if(!(eligible & (1u<<i)))continue;
+        if(eligible==3 ? round->hits[i]<round->hits[1-i]
+                       : round->hits[i]<=MF_BEACH_SOLO_HITS) {
+            round->losers|=1u<<i;
+            p->health=clamp(p->health-MF_BEACH_PENALTY,0,MF_PLAYER_MAX_HEALTH);
+        }
+#if MF_DASH_ENABLED
+        dash_clear(&g->dash[i]);
+        g->running_jump[i]=0;
+#endif
+        g->running_bat[i]=(mf_running_bat){0};
+#if MF_PUNCH_COMBO
+        mf_combo_reset(g,i);
+#endif
+        p->height=p->vz=p->landing=p->moving=p->walk=p->hurt=p->knockback=0;
+        p->attack=p->attack_air=p->bat=p->buffered=0;
+        p->combo_dir=p->tap_window=p->bat_window=0;
+        torch_cancel(p);
+    }
+}
+
 static __attribute__((noinline,optimize("Os"))) void beach_step(mf_game *g)
 {
     mf_beach_round *round=&g->beach;
     if(++round->tick==MF_BEACH_DURATION) {
-        round->phase=BEACH_DONE;
-        for(int i=0;i<MF_BEACH_BALLS;i++)round->balls[i].live=0;
+        beach_finish(g);
         return;
     }
     mf_beach_ball *spawned=0;
@@ -2661,6 +2691,9 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
     }
 #endif
     if(!(connected&2u) && g->players[1].active) {
+#if MF_ARCADE_HYBRID
+        g->beach.result_actors &= ~2u;
+#endif
 #if MF_DASH_ENABLED
         g->running_jump[1]=0;
 #endif
@@ -2675,7 +2708,12 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
     if(pressed[0]&MF_C)g->debug^=1;
     if(pressed[0]&MF_START){if(!g->started)g->started=1;else g->paused^=1;}
     /* P2 Start only joins; never touches the P1 pause state. */
-    if((connected&2u) && !g->players[1].active && (pressed[1]&MF_START)){g->started=1;recover_player(g,1,1);}
+    if((connected&2u) && !g->players[1].active && (pressed[1]&MF_START)){
+        g->started=1;recover_player(g,1,1);
+#if MF_ARCADE_HYBRID
+        if(g->in_arcade && g->beach.phase!=BEACH_DONE)g->beach.hits[1]=0;
+#endif
+    }
     if(!g->started || g->paused){
         for(i=0;i<MF_PLAYERS;i++){
 #if MF_DASH_ENABLED
@@ -2702,7 +2740,17 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
     }
 #endif
 #if MF_ARCADE_HYBRID
-    if(g->in_arcade && beach_intro_step(g))return;
+    if(g->in_arcade) {
+        if(beach_intro_step(g))return;
+        if(g->beach.results) {
+            dance_lights_step(g);
+            if(--g->beach.results)return;
+            for(i=0;i<MF_PLAYERS;i++)
+                if((g->beach.losers & g->beach.result_actors & (1u<<i)) && !g->players[i].health)
+                    g->players[i].defeated=MF_BUCK_RECOVERY_TICKS;
+            return;
+        }
+    }
 #endif
     for(i=0;i<MF_PLAYERS;i++){
 #if MF_LEVEL1_PROGRESSION

@@ -95,6 +95,10 @@ def eugene_payloads():
     lut = struct.unpack(">16H", ball[:32])
     assert lut[0]==0 and all(word & 0x8000 for word in lut[1:])
     files["COMBAT/NEONBALL.BIN"] = ball
+    poses = (packer.OUTPUT.parent / "VPOSE.BIN").read_bytes()
+    assert len(poses) == 11264
+    assert sha256(poses).hexdigest() == "b54a36651dc87d59d050b39d45e63cc8fe93f888cc5ba32214503faab4ca2233"
+    files["COMBAT/VPOSE.BIN"] = poses
     contact = (packer.OUTPUT.parent / "BALLHIT.TON").read_bytes()
     contact_audit = json.loads((ARCADE_ASSETS.parents[1] / "docs/arcade-dance-party-phase5a5/audio.json").read_text())
     contact_rate = contact_audit["rate"]

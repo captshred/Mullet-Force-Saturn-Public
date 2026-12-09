@@ -509,6 +509,72 @@ static void beach_round(void)
     puts("PASS Dance Party center trigger, frozen intro, side tosses, repeat contacts, split scores and 60-second round");
 }
 
+static void beach_results_setup(mf_game *g,int coop)
+{
+    boot(g,coop);
+    mf_dev_enter_dance_floor(g);
+    g->victory_state=MF_VICTORY_INACTIVE;
+    g->beach.phase=BEACH_PLAY;
+    g->beach.tick=MF_BEACH_DURATION-1;
+}
+
+static void beach_results(void)
+{
+    mf_game g;
+    static const unsigned cases[][6]={
+        /* Co-op, Buck hits, Chuck hits, eligible, losers, Buck starts at. */
+        {0,39,0,1,1,100}, {0,40,0,1,1,100}, {0,41,0,1,0,100},
+        {1,20,10,3,2,100}, {1,10,20,3,1,100}, {1,20,20,3,0,100},
+        {1,0,41,2,0,0}, {0,39,0,1,1,24},
+    };
+    for(unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);i++) {
+        const unsigned *c=cases[i];
+        beach_results_setup(&g,c[0]);
+        g.beach.hits[0]=c[1];g.beach.hits[1]=c[2];
+        g.players[0].health=c[5];
+        g.beach.balls[0].live=1;
+        mf_game_step(&g,0,0);
+        assert(g.beach.phase==BEACH_DONE && g.beach.results==MF_BEACH_RESULTS_TICKS);
+        assert(g.beach.participants==c[3] && g.beach.losers==c[4]);
+        assert(g.beach.hits[0]==c[1] && g.beach.hits[1]==c[2] && !g.beach.balls[0].live);
+        int hp=clamp((int)c[5]-(c[4]&1 ? MF_BEACH_PENALTY : 0),0,100);
+        int x=g.players[0].x;
+        assert(g.players[0].health==hp && !g.players[0].defeated);
+        if(c[0])assert(g.players[1].health==(c[4]&2 ? 75 : 100));
+        for(int frame=0;frame<MF_BEACH_RESULTS_TICKS;frame++) {
+            mf_game_step(&g,MF_RIGHT|MF_A,MF_A);
+            assert(g.players[0].health==hp && g.players[0].x==x && !g.players[0].attack);
+        }
+        assert(!g.beach.results);
+        if(c[5] && !hp) {
+            assert(g.players[0].defeated==MF_BUCK_RECOVERY_TICKS);
+            for(int frame=0;frame<MF_BUCK_RECOVERY_TICKS;frame++)mf_game_step(&g,0,0);
+            assert(g.players[0].health==100);
+        } else if(hp) {
+            mf_game_step(&g,MF_RIGHT,0);
+            assert(g.players[0].x>x);
+        }
+        mf_game_enter_arcade(&g);
+        mf_dev_enter_dance_floor(&g);
+        assert(!g.beach.results && !g.beach.participants && g.camera_floor==MF_DANCE_CAMERA_MIN);
+    }
+    const unsigned held[2]={0,0},join[2]={0,MF_START};
+    for(int seconds=30;seconds<=59;seconds+=29) {
+        beach_results_setup(&g,0);
+        g.beach.tick=seconds*60-1;g.beach.hits[0]=20;g.beach.hits[1]=50;
+        mf_game_step_coop(&g,held,join);
+        assert(g.players[1].active && !g.beach.hits[1] && g.beach.tick==seconds*60);
+        while(g.beach.phase==BEACH_PLAY)mf_game_step(&g,0,0);
+        assert(g.beach.participants==3 && g.beach.losers==2);
+    }
+    beach_results_setup(&g,0);
+    mf_game_step(&g,0,0);
+    mf_game_step_coop(&g,held,join);
+    assert(g.players[1].active && g.players[1].health==100);
+    assert(g.beach.participants==1 && g.beach.losers==1);
+    puts("PASS Dance Party TIME UP outcomes, penalties, late joins, recovery and restart");
+}
+
 static void dance_floor_camera_lock(void)
 {
     mf_game g;
@@ -599,6 +665,7 @@ int main(void)
 {
     zones(0);zones(1);joining();combat();player_contacts();
 #if MF_ARCADE_HYBRID
+    beach_results();
     dance_floor_camera_lock();
     dance_floor_warp();
     beach_intro(0); beach_intro(1); offscreen_tosses(); beach_round();
