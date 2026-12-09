@@ -51,6 +51,20 @@ enum { MF_ENEMY_ABSENT, MF_ENEMY_IDLE, MF_ENEMY_WALK, MF_ENEMY_WINDUP, MF_ENEMY_
 typedef struct {int buffer;unsigned previous;} mf_jab_repeat_state;
 #endif
 /* JAB END */
+#if MF_ARCADE_HYBRID
+enum { MF_BEACH_BALLS=3, MF_BEACH_DURATION=1800, MF_BEACH_WARNING=45,
+       BEACH_WARN=1, BEACH_FALL, BEACH_FLY };
+typedef struct {
+    short x,y;
+    signed char vx,vy;
+    unsigned char age,mode;
+} mf_beach_ball;
+typedef struct {
+    mf_beach_ball balls[MF_BEACH_BALLS];
+    unsigned short tick,rng;
+    unsigned char delay,hits,misses,last_column;
+} mf_beach_round;
+#endif
 typedef struct { int left,right,back,front,bottom,top; } mf_hitbox;
 typedef struct { int x,y,vx,hp,facing,state,timer,walk,hit_done,grace,flash,target,target_lock,burn,burn_clock,fire_flash; } mf_enemy;
 /* Per-player sound events; low legacy bits retain their gameplay meaning. */
@@ -184,6 +198,7 @@ typedef struct {
 #if MF_EUGENE_COMBAT
 #if MF_ARCADE_HYBRID
     unsigned char dance_floor_entered, dance_floor_light_tick;
+    mf_beach_round beach;
 #endif
     unsigned char eugene_events, arcade_spawn_wait, arcade_spawn_mix, arcade_kos, arcade_coop;
     mf_eugene_actor eugene[MF_ENEMIES];

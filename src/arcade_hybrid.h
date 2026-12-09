@@ -1,6 +1,8 @@
 #ifndef MF_ARCADE_HYBRID_H
 #define MF_ARCADE_HYBRID_H
 
+#include "game.h"
+
 enum {
     MF_HYBRID_START = 1440,
     MF_HYBRID_WIDTH = 720,
@@ -13,6 +15,11 @@ enum {
     MF_DJ_STAGE_BYTES = 4768,
     MF_DJ_SPARKLE_SIZE = 8,
     MF_DJ_SPARKLE_BYTES = MF_DJ_SPARKLE_SIZE * MF_DJ_SPARKLE_SIZE * 2,
+    MF_BALL_SIZE = 24,
+    MF_BALL_POSES = 4,
+    MF_BALL_LUT_BYTES = 32,
+    MF_BALL_POSE_BYTES = MF_BALL_SIZE * MF_BALL_SIZE / 2,
+    MF_BALL_BYTES = MF_BALL_LUT_BYTES + MF_BALL_POSES * MF_BALL_POSE_BYTES,
     MF_DJ_WALL_TILES = 294,
     MF_HYBRID_LIGHT_PHASES = 80,
     MF_HYBRID_LIGHT_TICK_DIVISOR = 3,
@@ -25,6 +32,7 @@ int mf_hybrid_load(int first);
 int mf_hybrid_validate(int first, unsigned offset);
 void mf_hybrid_invalidate(void);
 void mf_hybrid_draw(int camera, unsigned light_tick);
+void mf_beach_draw(int camera, const mf_beach_round *round);
 unsigned mf_hybrid_cycle(void);
 
 #endif

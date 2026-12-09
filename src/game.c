@@ -1177,6 +1177,63 @@ static void dance_floor_visit(mf_game *g)
                 g->dance_floor_entered=1;
 }
 
+enum { BEACH_LANE=216 };
+
+static __attribute__((noinline,optimize("Os"))) void beach_step(mf_game *g)
+{
+    mf_beach_round *round=&g->beach;
+    if(round->tick>MF_BEACH_DURATION)return;
+    if(++round->tick>MF_BEACH_DURATION) {
+        for(int i=0;i<MF_BEACH_BALLS;i++)round->balls[i].mode=0;
+        return;
+    }
+    if(round->delay)--round->delay;
+    else for(int i=0;i<MF_BEACH_BALLS;i++) {
+        mf_beach_ball *b=&round->balls[i];
+        if(b->mode)continue;
+        round->rng=round->rng*25173u+13849u;
+        unsigned column=round->rng>>8;
+        if(abs_i((int)column-round->last_column)<24)column^=128;
+        round->last_column=column;
+        *b=(mf_beach_ball){.x=1718+column,.y=91,.mode=BEACH_WARN};
+        round->delay=90+(round->rng&63)*61/64;
+        break;
+    }
+    for(int i=0;i<MF_BEACH_BALLS;i++) {
+        mf_beach_ball *b=&round->balls[i];
+        if(!b->mode)continue;
+        ++b->age;
+        if(b->mode==BEACH_WARN) {
+            if(b->age==MF_BEACH_WARNING)b->mode=BEACH_FALL;
+            continue;
+        }
+        if(b->mode==BEACH_FALL) {
+            if(b->age&3)++b->y;
+            int z=BEACH_LANE-b->y;
+            mf_hitbox target={b->x-9,b->x+9,BEACH_LANE-9,BEACH_LANE+9,z-9,z+9};
+            for(int j=0;j<MF_PLAYERS;j++) {
+                const mf_player *p=&g->players[j];
+                if(!player_active(p) || !mf_boxes_overlap(mf_player_attackbox(p),target))continue;
+                b->mode=BEACH_FLY;
+                b->age=0;
+                b->vx=p->facing*(p->attack_air?13:8);
+                b->vy=p->attack_air?-6:-4;
+                ++round->hits;
+                break;
+            }
+            if(b->mode==BEACH_FALL && b->y>=BEACH_LANE-9) {
+                b->mode=0;
+                ++round->misses;
+            }
+        }else {
+            b->x+=b->vx;
+            b->y+=b->vy;
+            if(!(b->age&3))++b->vy;
+            if(b->x<MF_HYBRID_START-24 || b->x>=MF_HYBRID_END+24 || b->y>252)b->mode=0;
+        }
+    }
+}
+
 #if MF_DEV_MODE
 int mf_hybrid_stress(mf_game *g)
 {
@@ -2342,6 +2399,7 @@ void mf_game_enter_arcade(mf_game *g)
 #if MF_ARCADE_HYBRID
     g->dance_floor_entered=0;
     g->dance_floor_light_tick=0;
+    g->beach=(mf_beach_round){0};
 #endif
 #if MF_ARCADE_DEATH_VOCALS
     g->enemy_death_vocals=0;
@@ -2754,6 +2812,7 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
         arcade_replenish(g);
 #if MF_ARCADE_HYBRID
         dance_floor_visit(g);
+        if(g->dance_floor_entered)beach_step(g);
         if(++g->dance_floor_light_tick==MF_HYBRID_LIGHT_PERIOD)
             g->dance_floor_light_tick=0;
 #endif

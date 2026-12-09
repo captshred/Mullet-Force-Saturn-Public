@@ -17,6 +17,21 @@ static int textures[MF_HYBRID_TEXTURE_DEFS] = {-1, -1};
 static unsigned strips = 4;
 static int stage_first = -1;
 
+static __attribute__((noinline,optimize("Os"))) int load_block(const char *name,int id,int width,int height)
+{
+    int size;
+    char *data=jo_fs_read_file_in_dir(name,"COMBAT",&size);
+    if(!data)return 0;
+    int ok=size==width*height*2;
+    if(ok) {
+        jo_img image={.width=width,.height=height,.data=(jo_color *)data};
+        ok=jo_sprite_add(&image)==id;
+        slDMAWait();
+    }
+    jo_free(data);
+    return ok;
+}
+
 /* Rear-plane world X and projected screen Y from approved Candidate B.
    The bottom endpoints carry their own room depth row. */
 static const struct {
@@ -81,16 +96,11 @@ int mf_hybrid_load(int first)
     jo_free(data);
     if (!ok || offset!=MF_DJ_STAGE_BYTES) return 0;
 
-    data=jo_fs_read_file_in_dir("DJSHINE.BIN","COMBAT",&size);
-    if (!data) return 0;
-    ok=size==MF_DJ_SPARKLE_BYTES;
-    if (ok) {
-        jo_img image={.width=MF_DJ_SPARKLE_SIZE,.height=MF_DJ_SPARKLE_SIZE,.data=(jo_color *)data};
-        ok=jo_sprite_add(&image)==stage_base+MF_DJ_STAGE_DEFS;
-        slDMAWait();
-    }
-    jo_free(data);
-    if (!ok) return 0;
+    int sparkle=stage_base+MF_DJ_STAGE_DEFS;
+    if(!load_block("DJSHINE.BIN",sparkle,MF_DJ_SPARKLE_SIZE,MF_DJ_SPARKLE_SIZE))return 0;
+    /* Jo owns the allocation as one byte block. Only the explicit LUT-mode
+       commands below draw from it, using four offsets into the same block. */
+    if(!load_block("NEONBALL.BIN",sparkle+1,8,MF_BALL_BYTES/16))return 0;
     stage_first=stage_base;
     return 1;
 }
@@ -119,7 +129,10 @@ int mf_hybrid_validate(int first, unsigned offset)
            jo_sprite_get_height(sparkle)==MF_DJ_SPARKLE_SIZE &&
            __jo_sprite_pic[sparkle].color_mode==COL_32K &&
            __jo_sprite_def[sparkle].adr*8u==offset &&
-           offset+MF_DJ_SPARKLE_BYTES<=MF_HYBRID_LIGHT_VRAM;
+           __jo_sprite_def[sparkle+1].adr*8u==offset+MF_DJ_SPARKLE_BYTES &&
+           jo_sprite_get_width(sparkle+1)==8 &&
+           jo_sprite_get_height(sparkle+1)==MF_BALL_BYTES/16 &&
+           offset+MF_DJ_SPARKLE_BYTES+MF_BALL_BYTES<=MF_HYBRID_LIGHT_VRAM;
 }
 
 unsigned mf_hybrid_cycle(void)
@@ -363,4 +376,27 @@ void mf_hybrid_draw(int camera, unsigned light_tick)
     draw_reflections(center,light_tick);
     draw_disco_ball(center,light_tick);
     draw_equalizer(camera,center,light_tick);
+}
+
+__attribute__((noinline,optimize("Os"))) void mf_beach_draw(int camera,const mf_beach_round *round)
+{
+    if(stage_first<0)return;
+    unsigned lut=__jo_sprite_def[stage_first+MF_DJ_STAGE_DEFS+1].adr;
+    for(int i=0;i<MF_BEACH_BALLS;i++) {
+        const mf_beach_ball *b=&round->balls[i];
+        int x=b->x-camera;
+        if(!b->mode || x<-12 || x>=332)continue;
+        if(b->mode==BEACH_WARN) {
+            if(b->age&4)disco_glint(x-160,78,4,3,DISCO_RGB(31,23,1),399,1);
+            continue;
+        }
+        SPRITE command={
+            .CTRL=FUNC_Texture, .PMOD=ECdis | CL16Look, .COLR=lut,
+            .SRCA=lut+(MF_BALL_LUT_BYTES+((b->age>>2)&3)*MF_BALL_POSE_BYTES)/8,
+            .SIZE=(3<<8)|MF_BALL_SIZE,
+            .XA=x-172, .XB=x-149, .XC=x-149, .XD=x-172,
+            .YA=b->y-132, .YB=b->y-132, .YC=b->y-109, .YD=b->y-109,
+        };
+        slSetSprite(&command,jo_int2fixed(399));
+    }
 }

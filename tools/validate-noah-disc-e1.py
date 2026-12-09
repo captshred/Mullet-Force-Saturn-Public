@@ -89,6 +89,12 @@ def eugene_payloads():
     pixels = struct.unpack(">64H", shine)
     assert all(color == 0 or color & 0x8000 for color in pixels)
     assert pixels[0] == pixels[7] == pixels[56] == pixels[63] == 0 and pixels[27] == 0xffff
+    ball = (packer.OUTPUT.parent / "NEONBALL.BIN").read_bytes()
+    approved = ARCADE_ASSETS.parents[1] / "docs/arcade-neon-beach-ball-phase5a1/ball-24-4poses.bin"
+    assert len(ball)==1184 and ball==approved.read_bytes()
+    lut = struct.unpack(">16H", ball[:32])
+    assert lut[0]==0 and all(word & 0x8000 for word in lut[1:])
+    files["COMBAT/NEONBALL.BIN"] = ball
     files["COMBAT/DJSHINE.BIN"] = shine
     files["COMBAT/ARHYBRID.BIN"] = hybrid
     files.update(import_module("validate-dj-stage").payloads())

@@ -350,6 +350,73 @@ static void restroom_pickups(int join_before,int join_after)
 }
 
 #if MF_ARCADE_HYBRID
+static void beach_round(void)
+{
+    mf_game g;
+    boot(&g,1);
+    mf_dev_enter_dance_floor(&g);
+    beach_step(&g);
+    mf_beach_round start=g.beach;
+    assert(start.tick==1 && start.delay>=90 && start.delay<=150);
+    assert(start.balls[0].mode==BEACH_WARN && start.balls[0].x>=1718 && start.balls[0].x<=1973);
+    for(int i=1;i<MF_BEACH_WARNING;i++)beach_step(&g);
+    assert(g.beach.balls[0].mode==BEACH_FALL && g.beach.balls[0].y==91);
+
+    g.beach.delay=100;
+    g.beach.balls[0]=(mf_beach_ball){.x=1870,.y=167,.mode=BEACH_FALL};
+    g.beach.balls[1]=(mf_beach_ball){.x=1920,.y=130,.mode=BEACH_FALL};
+    g.beach.balls[2]=(mf_beach_ball){.x=2000,.y=206,.mode=BEACH_FALL};
+    g.players[0].x=1840*256; g.players[0].y=216*256;
+    g.players[0].facing=1; g.players[0].attack=7;
+    g.players[1].x=1950*256; g.players[1].y=216*256;
+    g.players[1].facing=-1; g.players[1].attack=5;
+    g.players[1].height=53*256; g.players[1].attack_air=1;
+    beach_step(&g);
+    assert(g.beach.hits==2 && g.beach.misses==1);
+    assert(g.beach.balls[0].vx==8 && g.beach.balls[1].vx==-13);
+    beach_step(&g);
+    assert(g.beach.hits==2 && g.beach.misses==1);
+    assert(g.beach.balls[0].x==1878 && g.beach.balls[1].x==1907);
+    g.beach.balls[0].x=MF_HYBRID_END+23;
+    beach_step(&g);
+    assert(!g.beach.balls[0].mode);
+
+    g.paused=1;
+    int tick=g.beach.tick;
+    mf_game_step(&g,0,0);
+    assert(g.beach.tick==tick);
+    g.beach.tick=MF_BEACH_DURATION;
+    beach_step(&g);
+    assert(g.beach.tick==MF_BEACH_DURATION+1);
+    for(int i=0;i<MF_BEACH_BALLS;i++)assert(!g.beach.balls[i].mode);
+    beach_step(&g);
+    assert(g.beach.hits==2 && g.beach.tick==MF_BEACH_DURATION+1);
+
+    mf_section_init(&g,MF_SECTION_DANCE_FLOOR);
+    mf_game_enter_arcade(&g);
+    mf_dev_enter_dance_floor(&g);
+    beach_step(&g);
+    assert(!memcmp(&start,&g.beach,sizeof start));
+    g.players[1].attack=0;
+    g.players[0].x=1954*256;
+    g.players[0].facing=-1;
+    int peak=0;
+    while(g.beach.tick<=MF_BEACH_DURATION) {
+        g.players[0].attack=0;
+        for(int i=0;i<MF_BEACH_BALLS;i++) {
+            mf_beach_ball *ball=&g.beach.balls[i];
+            if(ball->x==1924 && ball->mode==BEACH_FALL && ball->y>=192)
+                g.players[0].attack=7;
+        }
+        beach_step(&g);
+        int active=0;
+        for(int i=0;i<MF_BEACH_BALLS;i++)active+=g.beach.balls[i].mode!=0;
+        if(active>peak)peak=active;
+    }
+    assert(peak==3);
+    puts("PASS beach warning, deterministic restart, both melee hitboxes, shared score, misses, launch, three active balls, culling, pause and timer");
+}
+
 static void dance_floor_warp(void)
 {
     mf_game g;
@@ -401,6 +468,7 @@ int main(void)
     zones(0);zones(1);joining();combat();player_contacts();
 #if MF_ARCADE_HYBRID
     dance_floor_warp();
+    beach_round();
 #endif
     restroom_pickups(0,0);restroom_pickups(1,0);restroom_pickups(0,1);
     puts("PASS arcade quotas, solo/co-op caps, timed offscreen entrances, gates, backtracking, join/leave, checkpoint, can hits and Eugene combat");

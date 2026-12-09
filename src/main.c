@@ -890,8 +890,10 @@ static void draw_game(void)
 #endif
     mf_street_draw(street,street_palette.id,camera);
 #if MF_ARCADE_HYBRID
-    if (game.in_arcade && mf_enemy_bank_current() == &mf_arcade_bank_spec)
+    if (game.in_arcade && mf_enemy_bank_current() == &mf_arcade_bank_spec) {
         mf_hybrid_draw(camera,game.dance_floor_light_tick);
+        if(game.beach.tick)mf_beach_draw(camera,&game.beach);
+    }
 #endif
 #if MF_MEGA_ARCADE
     if(!game.in_arcade) {
@@ -1209,7 +1211,12 @@ static void draw_game(void)
     }
 #if MF_ARCADE_HYBRID
     static int dance_hint_visible;
-    if (!mode && mf_dance_floor_hint(&game)) {
+    if(game.in_arcade && game.beach.tick) {
+        int left=MF_BEACH_DURATION+1-game.beach.tick;
+        jo_printf(2,27,"BALL %04d  TIME %02d  %s",game.beach.hits*100,(left+59)/60,
+                  left?"       ":game.beach.hits>=10?"SUCCESS":"FAILED ");
+        dance_hint_visible=1;
+    } else if (!mode && mf_dance_floor_hint(&game)) {
         jo_print(24,27,"DANCE FLOOR >");
         dance_hint_visible=1;
     } else if (dance_hint_visible) {

@@ -59,7 +59,7 @@ char *jo_fs_read_file_in_dir(const char *name,const char *dir,int *size)
     assert(!strcmp(dir,"COMBAT"));
     const char *folder=name[0]=='E'?"eugene":"roxie";
 #if MF_ARCADE_HYBRID
-    if (!strcmp(name,"ARHYBRID.BIN") || !strcmp(name,"DJSTAGE.BIN") || !strcmp(name,"DJSHINE.BIN")) folder="arcade-dance-floor";
+    if (!strcmp(name,"ARHYBRID.BIN") || !strcmp(name,"DJSTAGE.BIN") || !strcmp(name,"DJSHINE.BIN") || !strcmp(name,"NEONBALL.BIN")) folder="arcade-dance-floor";
 #endif
     snprintf(path,sizeof(path),"assets/%s/%s",folder,name);
     FILE *f=fopen(path,"rb");
@@ -102,8 +102,11 @@ int jo_sprite_add(const jo_img *im)
         assert(im->width==MF_HYBRID_TEXTURE_WIDTH && im->height==MF_HYBRID_TEXTURE_HEIGHT);
     } else if (id<224) {
         assert(im->width==dimensions[id-220][0] && im->height==dimensions[id-220][1]);
+    } else if(id==224) {
+        assert(im->width==8 && im->height==8);
     } else {
-        assert(id==224 && im->width==8 && im->height==8);
+        assert(id==225 && im->width==8 && im->height==MF_BALL_BYTES/16);
+        return push(im->width,im->height,COL_32K);
     }
     const unsigned char *pixels=(const unsigned char *)im->data;
     for (unsigned i=0;i<im->width*im->height*2u;i+=2) assert((pixels[i]&0x80) || (id>=223 && !pixels[i] && !pixels[i+1]));
@@ -584,9 +587,21 @@ int main(void)
         swap(&mf_arcade_bank_spec);
 #if MF_EUGENE_COMBAT
 #if MF_ARCADE_HYBRID
-        assert(last+1==225 && end-0x10000==449280);
-        assert(MF_SHARED_BYTES+mf_enemy_bank_bytes()==449280);
+        assert(last+1==226 && end-0x10000==450464);
+        assert(MF_SHARED_BYTES+mf_enemy_bank_bytes()==450464);
         check_hybrid(0,1121);
+        mf_beach_round beach={.balls={{1800,141,0,0,0,BEACH_FALL},
+                                      {1816,161,0,0,4,BEACH_FALL},
+                                      {1832,181,0,0,12,BEACH_FLY}}};
+        command_count=0;
+        mf_beach_draw(1720,&beach);
+        assert(command_count==3 && last+1==226);
+        for(unsigned b=0;b<3;b++) {
+            unsigned pose=b==2?3:b;
+            assert(commands[b].COLR==__jo_sprite_def[225].adr);
+            assert(commands[b].SRCA==commands[b].COLR+(32+288*pose)/8);
+            assert(commands[b].SIZE==0x318 && commands[b].PMOD==(ECdis | (1<<3)));
+        }
         if (!i) {
             for (int camera=1122;camera<=1840;camera++) check_hybrid(8,camera);
             check_lighting(8);
@@ -652,7 +667,7 @@ int main(void)
     assert(!memcmp(preserved,__jo_sprite_def,sizeof(preserved)) && colors[2][0]==0x4444);
 #if MF_EUGENE_COMBAT
 #if MF_ARCADE_HYBRID
-    fail_upload=80; /* Fail on the sparkle after all four stage pieces are installed. */
+    fail_upload=81; /* Fail on the ball block after the stage is installed. */
 #else
     fail_upload=44; /* Fail in Eugene after Roxie and slot-3 palette install. */
 #endif
@@ -674,7 +689,7 @@ int main(void)
 #if MF_ARCADE_HYBRID
     check_hybrid(0,1296);
     assert(peak_stage==4 && peak_effects[0]==3 && peak_effects[1]==4 && peak_effects[2]==3);
-    printf("PASS 48 swaps, 449280 bytes / 225 definitions, 0/8/16 strips, clipping, UV reversal and stage rollback; room peaks %u/%u and stage peak %u commands\n",
+    printf("PASS 48 swaps, 450464 bytes / 226 definitions, 0/8/16 strips, clipping, UV reversal and stage rollback; room peaks %u/%u and stage peak %u commands\n",
            peak_commands[0],peak_commands[1],peak_stage);
     assert(peak_abc[0][0]==32 && peak_abc[0][1]==35 && peak_abc[0][2]==38);
     assert(peak_abc[1][0]==50 && peak_abc[1][1]==53 && peak_abc[1][2]==56);

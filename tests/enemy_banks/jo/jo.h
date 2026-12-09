@@ -36,3 +36,5 @@ bool slSetSprite(SPRITE *, FIXED);
 #endif
 #endif
 #endif
+
+#define CL16Look (1 << 3)
