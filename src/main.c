@@ -187,7 +187,7 @@ static void dev_draw_menu(void)
         jo_printf(1, 1, "FREE CAMERA  X %04d", dev_camera);
         jo_print(1, 29, "LEFT/RIGHT  A FAST  B/START EXIT");
 #if MF_ARCADE_HYBRID
-        if (game.in_arcade) jo_print(1, 21, "C HYBRID MODE");
+        if (game.in_arcade && !game.stairwell) jo_print(1, 21, "C HYBRID MODE");
 #endif
         return;
     }
@@ -203,7 +203,7 @@ static void dev_draw_menu(void)
 #if MF_MEGA_ARCADE
     jo_print(5, 10, "UP/DOWN  A SELECT  B BACK");
 #if MF_ARCADE_HYBRID
-    if (game.in_arcade && !dev_selecting) jo_print(1, 21, "C STRIPS  RIGHT+C CO-OP STRESS");
+    if (game.in_arcade && !game.stairwell && !dev_selecting) jo_print(1, 21, "C STRIPS  RIGHT+C CO-OP STRESS");
 #endif
 #else
     jo_print(5, 20, "UP/DOWN  A SELECT  B BACK");
@@ -220,7 +220,7 @@ static void dev_discard_menu_buttons(const unsigned held[2])
 static void dev_pause_input(unsigned buttons, unsigned held)
 {
 #if MF_ARCADE_HYBRID
-    if (game.in_arcade && (buttons & MF_C)) {
+    if (game.in_arcade && !game.stairwell && (buttons & MF_C)) {
         if (held & MF_RIGHT) {
             if (mf_hybrid_stress(&game)) game.paused=0;
             else jo_print(1, 22, "CLEAR ARCADE WITH BOTH HEROES");
@@ -284,7 +284,8 @@ static void dev_camera_input(unsigned held, unsigned pressed)
 #if MF_MEGA_ARCADE
     if(game.in_arcade)maximum=MF_ARCADE_CAMERA_MAX;
 #if MF_ARCADE_HYBRID
-    if (game.in_arcade) {
+    if (game.stairwell) maximum=0;
+    else if (game.in_arcade) {
         maximum=MF_HYBRID_END-320;
         if (game.camera_floor == MF_DANCE_CAMERA_MIN && dev_camera < game.camera_floor)
             dev_camera = game.camera_floor;
@@ -854,6 +855,9 @@ static int victory_display(void)
 #else
     if(game.victory_state==MF_VICTORY_INTERIOR)fade=MF_VICTORY_FADE_TICKS;
 #endif
+#if MF_ARCADE_HYBRID
+    if(game.stair_fade)fade=game.stair_fade*MF_VICTORY_FADE_TICKS/MF_STAIR_FADE_TICKS;
+#endif
     if(fade!=previous) {
         if(fade) {
             short offset=(short)(-256*fade/MF_VICTORY_FADE_TICKS);
@@ -872,6 +876,18 @@ static int actor_screen_y(int x,int lane,int camera)
 #endif
     return mf_world_screen_y(x,lane,camera);
 }
+
+#if MF_ARCADE_HYBRID
+static __attribute__((noinline)) void stairwell_surface(int top,int bottom,unsigned color)
+{
+    SPRITE quad={
+        .CTRL=FUNC_Polygon,.PMOD=ECdis|SPdis,.COLR=color,
+        .XA=-160,.YA=top-120,.XB=159,.YB=top-120,
+        .XC=159,.YC=bottom-120,.XD=-160,.YD=bottom-120
+    };
+    slSetSprite(&quad,jo_int2fixed(780));
+}
+#endif
 
 static void draw_game(void)
 {
@@ -894,9 +910,15 @@ static void draw_game(void)
 #if MF_DEV_MODE
     if (dev_camera >= 0) camera = dev_camera;
 #endif
+#if MF_ARCADE_HYBRID
+    if(game.stairwell) {
+        stairwell_surface(0,MF_STAIR_REAR-1,0xa94a);
+        stairwell_surface(MF_STAIR_REAR,239,0xc210);
+    }else
+#endif
     mf_street_draw(street,street_palette.id,camera);
 #if MF_ARCADE_HYBRID
-    if (game.in_arcade && mf_enemy_bank_current() == &mf_arcade_bank_spec) {
+    if (game.in_arcade && !game.stairwell && mf_enemy_bank_current() == &mf_arcade_bank_spec) {
         mf_hybrid_draw(camera,game.dance_floor_light_tick);
         if(game.beach.phase==BEACH_INTRO)mf_beach_title(game.beach.intro);
         if(game.beach.phase==BEACH_PLAY)mf_beach_draw(camera,&game.beach);
@@ -980,9 +1002,16 @@ static void draw_game(void)
 #endif
 #if MF_ARCADE_ENEMY_BANK
 #if MF_EUGENE_COMBAT
+#if MF_ARCADE_HYBRID
+    if(!game.stairwell)
+#endif
     draw_arcade_props(&game,camera,drum,juice_sprite_id,spark,explosion,draw_shadow);
 #endif
-    if(game.in_arcade && mf_enemy_bank_current()==&mf_arcade_bank_spec) {
+    if(game.in_arcade && mf_enemy_bank_current()==&mf_arcade_bank_spec
+#if MF_ARCADE_HYBRID
+       && !game.stairwell
+#endif
+    ) {
 #if MF_ROXIE_COMBAT
         mf_roxie_draw_combat(&game,camera);
 #if MF_EUGENE_COMBAT
@@ -1251,7 +1280,10 @@ static void draw_game(void)
             jo_clear_screen_line(27);
             dance_hud=0;
         }
-        if(!mode && mf_dance_floor_hint(&game)) {
+        if(game.stairwell) {
+            jo_print(15,27,"STAIRWELL");
+            dance_hud=1;
+        } else if(!mode && mf_dance_floor_hint(&game)) {
             jo_print(24,27,"DANCE FLOOR >");
             dance_hud=1;
         } else if(dance_hud) {
@@ -1560,6 +1592,28 @@ static void update(void)
         draw_game();return;
     }
 #endif
+#if MF_ARCADE_HYBRID
+    if(game.stair_fade) {
+        pending[0]=pending[1]=0;
+        if(now!=last_vblank) {
+            last_vblank=now;
+            if(!game.stairwell && game.stair_fade==MF_STAIR_FADE_TICKS) {
+                if(mf_music_section_reset(now,0)) {
+                    mf_stairwell_enter(&game);
+#if MF_DEV_MODE
+                    current_section=MF_SECTION_STAIRWELL;
+#endif
+                }
+            }else {
+                const unsigned locked[2]={0,0};
+                if(!game.stairwell)mf_music_update(0,0,0,now);
+                mf_game_step_inputs(&game,locked,locked,3);
+            }
+        }
+        draw_game();
+        return;
+    }
+#endif
     for(j=0;j<2;j++)held[j]=sampled_input[j].held;
     steps=now-last_vblank;last_vblank=now;
     /* Fixed NTSC VBlank clock, including simultaneous controller edges. */
@@ -1577,8 +1631,11 @@ static void update(void)
         int menu_was_open = dev_paused();
         if (dev_camera >= 0) {
             dev_camera_input(held[0], pressed[0]);
-            mf_music_update(game.started, game.paused,
-                            game.vehicle_dir ? MF_VEHICLE_PASS : 0, now);
+            mf_music_update(game.started
+#if MF_ARCADE_HYBRID
+                            && !game.stairwell
+#endif
+                            , game.paused, game.vehicle_dir ? MF_VEHICLE_PASS : 0, now);
             if (dev_camera >= 0) continue;
             dev_discard_menu_buttons(held);
             for (j = 0; j < MF_PLAYERS; ++j)
@@ -1599,8 +1656,11 @@ static void update(void)
                 pending[0] = pending[1] = 0;
             }
             if (dev_target < 0)
-                mf_music_update(game.started, game.paused,
-                                game.vehicle_dir ? MF_VEHICLE_PASS : 0, now);
+                mf_music_update(game.started
+#if MF_ARCADE_HYBRID
+                                && !game.stairwell
+#endif
+                                , game.paused, game.vehicle_dir ? MF_VEHICLE_PASS : 0, now);
             if (game.stage != MF_STAGE_LEVEL2_ENTRY) break;
             held[0] = held[1] = pressed[0] = pressed[1] = 0;
         }
@@ -1669,11 +1729,18 @@ static void update(void)
 #endif
         mf_music_juice_pickups(game.juice_pickups);
 #endif
-        mf_music_update(game.started,game.paused,game.events,now);
+        mf_music_update(game.started
+#if MF_ARCADE_HYBRID
+                        && !game.stairwell
+#endif
+                        ,game.paused,game.events,now);
 #if MF_ARCADE_DEATH_VOCALS
         game.victory_audio_done=mf_music_victory_done();
 #endif
         MF_PERF_END(MF_PERF_AUDIO,audio_start);
+#if MF_ARCADE_HYBRID
+        if(game.stair_fade)break;
+#endif
 #if MF_MEGA_ARCADE
         if(game.victory_state==MF_VICTORY_LOAD_ARCADE) {
             last_vblank=vblanks;

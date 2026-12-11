@@ -19,7 +19,7 @@ int mf_music_set_arcade(int interior);
 int mf_music_arcade_stopped(unsigned now);
 int mf_music_start_arcade(void);
 #endif
-#if MF_DEV_MODE
+#if MF_DEV_MODE || MF_ARCADE_HYBRID
 int mf_music_section_reset(unsigned now, int post_bruce);
 #endif
 int mf_music_protected(void);

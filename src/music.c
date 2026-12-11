@@ -974,8 +974,8 @@ static void update_music(int started,int events)
         music_state=MUSIC_BRUCE;
 }
 
-#if MF_DEV_MODE
-/* The section loader owns audio until all accepted stops have reached the
+#if MF_DEV_MODE || MF_ARCADE_HYBRID
+/* The scene loader owns audio until all accepted stops have reached the
    driver. Keep tone ownership and the vehicle sample's reuse deadline. */
 int mf_music_section_reset(unsigned now, int post_bruce)
 {

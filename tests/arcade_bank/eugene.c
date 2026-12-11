@@ -575,6 +575,81 @@ static void beach_results(void)
     puts("PASS Dance Party TIME UP outcomes, penalties, late joins, recovery and restart");
 }
 
+static void stairwell_transition(int coop)
+{
+    mf_game g;
+    beach_results_setup(&g,coop);
+    g.beach.hits[0]=20;
+    g.beach.hits[1]=20;
+    g.camera=MF_HYBRID_END-320;
+    for(int i=0;i<=coop;i++) {
+        g.players[i].x=(MF_STAIR_TRIGGER_LEFT-68+68*i)*256;
+        g.players[i].y=MF_DANCE_REAR*256;
+    }
+    if(!coop)g.players[0].x=MF_STAIR_TRIGGER_LEFT*256;
+    mf_game_step(&g,0,0);
+    assert(g.beach.results==MF_BEACH_RESULTS_TICKS && !g.stair_fade);
+    while(g.beach.results) {
+        mf_game_step(&g,MF_A,MF_A);
+        assert(!g.stair_fade);
+    }
+    g.players[coop].y=MF_ARCADE_FRONT*256;
+    mf_game_step(&g,0,0);
+    assert(!g.stair_fade && g.beach.phase==BEACH_DONE && !live_enemies(&g));
+    g.players[coop].x=MF_STAIR_TRIGGER_LEFT*256;
+    g.players[coop].y=MF_STAIR_TRIGGER_FRONT*256;
+    g.players[0].health=83;
+    if(coop)g.players[1].health=60;
+    g.score=1234;
+    mf_game_step(&g,0,0);
+    assert(g.stair_fade==1);
+    int x=g.players[0].x,ticks=g.ticks;
+    for(int i=1;i<=MF_STAIR_FADE_TICKS;i++)
+        mf_game_step(&g,MF_LEFT|MF_A|MF_B,MF_A|MF_B|MF_START);
+    assert(g.stair_fade==MF_STAIR_FADE_TICKS && !g.stairwell);
+    assert(g.ticks==ticks && g.players[0].x==x && !g.paused);
+    mf_stairwell_enter(&g); /* The Saturn loader commits after audio drains. */
+    for(int i=0;i<MF_STAIR_FADE_TICKS;i++)
+        mf_game_step(&g,MF_RIGHT,0);
+    assert(!g.stair_fade && g.stairwell && g.players[0].x==126*256);
+    assert(g.players[0].health==83 && g.players[1].active==coop && g.score==1234);
+    if(coop)assert(g.players[1].health==60 && g.players[1].x==170*256);
+    for(int i=0;i<180;i++)mf_game_step(&g,MF_RIGHT|MF_UP,0);
+    assert(g.players[0].x==MF_STAIR_RIGHT*256 && g.players[0].y==MF_STAIR_REAR*256);
+    assert(g.camera==0 && !g.stair_fade && !live_enemies(&g));
+    assert(mf_section_current(&g,MF_SECTION_DANCE_FLOOR)==MF_SECTION_STAIRWELL);
+    mf_section_init(&g,MF_SECTION_STAIRWELL);
+    assert(g.players[0].x==126*256 && g.players[0].health==83 && g.score==1234);
+    if(coop)assert(g.players[1].active && g.players[1].health==60);
+    printf("PASS %s stairwell gate, locked fades, persistent state, room bounds and checkpoint restart\n",
+           coop?"co-op Chuck-led":"solo Buck-led");
+}
+
+static void stairwell_rear_boundary(void)
+{
+    mf_game g;
+    beach_results_setup(&g,1);
+    g.beach.phase=BEACH_DONE;
+    g.players[0].y=g.players[1].y=MF_DANCE_REAR*256;
+    const unsigned up[2]={MF_UP,MF_UP}, jump[2]={MF_B,MF_A};
+    mf_game_step_coop(&g,up,jump);
+    g.players[1].hurt=4;
+    g.players[1].knockback=400;
+    for(int i=0;i<40;i++) {
+        const unsigned none[2]={0,0};
+        mf_game_step_coop(&g,up,none);
+        for(int p=0;p<2;p++)assert(g.players[p].y==MF_DANCE_REAR*256);
+    }
+    assert(arcade_player_rear(&g,MF_HYBRID_START-1)==172);
+    int previous=172;
+    for(int x=MF_HYBRID_START;x<=MF_HYBRID_START+MF_DANCE_REAR_RAMP;x++) {
+        int rear=arcade_player_rear(&g,x);
+        assert(rear>=previous && rear<=previous+1);
+        previous=rear;
+    }
+    puts("PASS Dance Floor feet boundary during jump, attack and knockback and continuous entrance ramp");
+}
+
 static void dance_floor_camera_lock(void)
 {
     mf_game g;
@@ -666,6 +741,7 @@ int main(void)
     zones(0);zones(1);joining();combat();player_contacts();
 #if MF_ARCADE_HYBRID
     beach_results();
+    stairwell_transition(0); stairwell_transition(1); stairwell_rear_boundary();
     dance_floor_camera_lock();
     dance_floor_warp();
     beach_intro(0); beach_intro(1); offscreen_tosses(); beach_round();
