@@ -111,7 +111,7 @@ typedef struct {
     int dir,tap_dir,window,released,ready,anim;
     unsigned previous;
 } mf_dash_state;
-enum { MF_ENEMY_CORPORATE_PUNK, MF_ENEMY_SPECIAL, MF_ENEMY_RICKY, MF_ENEMY_ROXIE, MF_ENEMY_EUGENE };
+enum { MF_ENEMY_CORPORATE_PUNK, MF_ENEMY_SPECIAL, MF_ENEMY_RICKY, MF_ENEMY_ROXIE, MF_ENEMY_EUGENE, MF_ENEMY_STAIR_RAT };
 enum { MF_PUNK_BRAWLER, MF_PUNK_FLANKER, MF_PUNK_AMBUSHER, MF_PUNK_OPPORTUNIST };
 enum { MF_PUNK_APPROACH, MF_PUNK_PREP, MF_PUNK_RUSH, MF_PUNK_CLOSE };
 typedef struct {
@@ -208,7 +208,9 @@ typedef struct {
 #if MF_ARCADE_HYBRID
     unsigned char dance_floor_entered, dance_floor_light_tick;
     unsigned char stairwell, stair_fade;
-    mf_stair_actor stair_actor[MF_PLAYERS];
+    mf_stair_actor stair_actor[MF_PLAYERS], stair_enemy[MF_ENEMIES];
+    unsigned char stair_kos, stair_wave, stair_quota, stair_complete;
+    short stair_spark_elevation, stair_spark_key;
     short stair_camera_x;
     mf_beach_round beach;
 #endif

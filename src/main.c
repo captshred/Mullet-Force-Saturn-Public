@@ -94,6 +94,9 @@ static void hud_draw(void)
         state.kos = game.stage_kills;
         state.quota = 0;
     }
+#if MF_ARCADE_HYBRID
+    if(game.stairwell){state.kos=game.stair_kos;state.quota=game.stair_quota;}
+#endif
     if(game.started && !game.paused && game.stage==MF_STAGE_LEVEL1 &&
        game.victory_state==MF_VICTORY_INACTIVE
 #if MF_MEGA_ARCADE
@@ -1016,6 +1019,32 @@ static void draw_game(void)
 #endif
     }
 #endif
+#if MF_ARCADE_HYBRID
+    if(game.stairwell)for(int slot=0;slot<MF_ENEMIES;slot++){
+        const mf_enemy *e=&game.enemies[slot];
+        if(e->state==MF_ENEMY_ABSENT)continue;
+        mf_stair_actor at=game.stair_enemy[slot];
+        mf_stair_point feet=mf_stairwell_feet(at);
+        int sx=mf_stair_screen_x(feet.x,feet.depth)-game.stair_camera_x;
+        int sy=mf_stair_screen_y(feet.depth,feet.elevation)+game.camera;
+        if(sx<-80 || sx>400 || sy<-16 || sy>320)continue;
+        int key=mf_stair_actor_key(at)-slot;
+        jo_sprite_draw3D(shadow,sx-160,sy-122,key+2);
+        if(game.enemy_class[slot]==MF_ENEMY_RICKY){
+            if(e->facing<0)jo_sprite_enable_horizontal_flip();
+            mf_ricky_draw(&game,slot,sx,sy,key);
+            jo_sprite_disable_horizontal_flip();
+        }else{
+            mf_rat_bird bird={.vx=e->facing,.age=e->walk,
+                .height=e->state==MF_ENEMY_DYING?0:4,
+                .state=e->state==MF_ENEMY_ACTIVE?MF_RAT_SWOOP:
+                       e->state==MF_ENEMY_WINDUP || e->state==MF_ENEMY_HURT?MF_RAT_FALL:
+                       e->state==MF_ENEMY_DYING?MF_RAT_SPLAT:MF_RAT_STAGE};
+            if(bird.state==MF_RAT_SWOOP)bird.age=0;
+            mf_rat_bird_draw(&bird,sx,sy,key);
+        }
+    }
+#endif
     for(j=0;j<MF_PLAYERS;j++) {
         mf_player *p=&game.players[j];int frame=mf_player_frame(&game,j);
         const short (*anchor)[2]=j?chuck_anchor:buck_anchor;
@@ -1151,8 +1180,26 @@ static void draw_game(void)
 #endif
         jo_sprite_set_palette(fire_palette.id);
         y=actor_screen_y(p->x/256,p->y/256,camera);
-        jo_sprite_draw3D2(charge_cue,p->x/256-camera+p->facing*20-4,y-49,depth_key(y,-2));
+        int cx=p->x/256-camera,key=depth_key(y,-2);
+#if MF_ARCADE_HYBRID
+        if(game.stairwell){
+            mf_stair_actor at=game.stair_actor[j];
+            mf_stair_point feet=mf_stairwell_feet(at);
+            cx=mf_stair_screen_x(feet.x,feet.depth)-game.stair_camera_x;
+            y=mf_stair_screen_y(feet.depth,feet.elevation)+game.camera;
+            key=mf_stair_actor_key(at)-2;
+        }
+#endif
+        jo_sprite_draw3D2(charge_cue,cx+p->facing*20-4,y-49,key);
     }
+#if MF_ARCADE_HYBRID
+    if(game.stairwell){
+        if(game.spark)jo_sprite_draw3D2(spark_explosion?explosion:spark,
+            mf_stair_screen_x(game.spark_x,game.spark_y)-game.stair_camera_x-16,
+            mf_stair_screen_y(game.spark_y,game.stair_spark_elevation)+game.camera-game.spark_z-16,
+            game.stair_spark_key);
+    }else
+#endif
 #if MF_DEV_MODE
     if (dev_camera_visible(game.spark_x-camera))
 #endif
@@ -1289,7 +1336,8 @@ static void draw_game(void)
             dance_hud=0;
         }
         if(game.stairwell) {
-            jo_print(15,27,"STAIRWELL");
+            jo_print(10,27,game.stair_complete?"STAIRWELL CLEAR     ":
+                game.stair_kos>=game.stair_quota?"CASINO DOOR OPEN    ":"CASINO DOOR LOCKED  ");
             dance_hud=1;
         } else if(!mode && mf_dance_floor_hint(&game)) {
             jo_print(24,27,"DANCE FLOOR >");
@@ -1405,11 +1453,30 @@ static void update(void)
             }
         }
 #endif
+#if MF_ARCADE_HYBRID
+        static int stair_checkpoint_audio;
+        if(dev_target==MF_SECTION_STAIRWELL && !stair_checkpoint_audio) {
+            if(!mf_music_section_reset(now,0))return;
+            stair_checkpoint_audio=1;
+        }
+        if(dev_target==MF_SECTION_STAIRWELL || mf_music_section_reset(now, dev_target == MF_SECTION_APRON)){
+#else
         if (mf_music_section_reset(now, dev_target == MF_SECTION_APRON)) {
+#endif
             current_section = (mf_section)dev_target;
 #if MF_MEGA_ARCADE
 #if MF_ARCADE_HYBRID
             if(current_section==MF_SECTION_STAIRWELL) {
+                mf_music_update(0,0,0,now);
+                if(!mf_music_arcade_stopped(now))return;
+                if(!mf_music_set_arcade(1)) {
+                    asset_failure(861,"STAIRWELL MUSIC",0);
+                    stair_checkpoint_audio=0;
+                    dev_target=-1;
+                    return;
+                }
+                if(!mf_music_start_arcade())return;
+                stair_checkpoint_audio=0;
                 arcade_background=2; /* Fence the exterior VBlank palette writer before upload. */
                 if(!mf_parallax_set_stair(street_palette.data)) {
                     asset_failure(861,"STAIRWELL WALL",0);
@@ -1453,9 +1520,6 @@ static void update(void)
         now=vblanks;last_vblank=now;pending[0]=pending[1]=0;
         MF_PERF_BEGIN(drain_audio);
         int started=game.started;
-#if MF_ARCADE_HYBRID
-        if(game.stair_fade || game.stairwell)started=0;
-#endif
 #if MF_MEGA_ARCADE
         if(game.victory_state==MF_VICTORY_LOAD_ARCADE)started=0;
 #endif
@@ -1642,7 +1706,7 @@ static void update(void)
 #if MF_DEV_MODE
                     current_section=MF_SECTION_STAIRWELL;
 #endif
-                }else if(mf_enemy_bank_ready() && mf_music_section_reset(now,0)) {
+                }else if(mf_enemy_bank_ready()) {
                     if(!mf_enemy_bank_checkpoint(&mf_stair_bank_spec,now)) {
                         asset_failure(864,"STAIRWELL VDP1",mf_enemy_bank_diagnostics()->error);
                         jo_disable_all_screen_color_filter();
@@ -1652,7 +1716,7 @@ static void update(void)
                 }
             }else {
                 const unsigned locked[2]={0,0};
-                if(!game.stairwell)mf_music_update(0,0,0,now);
+                mf_music_update(1,0,0,now);
                 mf_game_step_inputs(&game,locked,locked,3);
             }
         }
@@ -1677,11 +1741,7 @@ static void update(void)
         int menu_was_open = dev_paused();
         if (dev_camera >= 0) {
             dev_camera_input(held[0], pressed[0]);
-            mf_music_update(game.started
-#if MF_ARCADE_HYBRID
-                            && !game.stairwell
-#endif
-                            , game.paused, game.vehicle_dir ? MF_VEHICLE_PASS : 0, now);
+            mf_music_update(game.started, game.paused, game.vehicle_dir ? MF_VEHICLE_PASS : 0, now);
             if (dev_camera >= 0) continue;
             dev_discard_menu_buttons(held);
             for (j = 0; j < MF_PLAYERS; ++j)
@@ -1702,11 +1762,7 @@ static void update(void)
                 pending[0] = pending[1] = 0;
             }
             if (dev_target < 0)
-                mf_music_update(game.started
-#if MF_ARCADE_HYBRID
-                                && !game.stairwell
-#endif
-                                , game.paused, game.vehicle_dir ? MF_VEHICLE_PASS : 0, now);
+                mf_music_update(game.started, game.paused, game.vehicle_dir ? MF_VEHICLE_PASS : 0, now);
             if (game.stage != MF_STAGE_LEVEL2_ENTRY) break;
             held[0] = held[1] = pressed[0] = pressed[1] = 0;
         }
@@ -1775,11 +1831,7 @@ static void update(void)
 #endif
         mf_music_juice_pickups(game.juice_pickups);
 #endif
-        mf_music_update(game.started
-#if MF_ARCADE_HYBRID
-                        && !game.stairwell
-#endif
-                        ,game.paused,game.events,now);
+        mf_music_update(game.started,game.paused,game.events,now);
 #if MF_ARCADE_DEATH_VOCALS
         game.victory_audio_done=mf_music_victory_done();
 #endif

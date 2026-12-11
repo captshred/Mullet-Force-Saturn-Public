@@ -150,7 +150,7 @@ int jo_sprite_add(const jo_img *im)
     if (fail_upload && ++uploads==fail_upload) return -1;
     int id=last+1;
     if(stair_upload) {
-        unsigned material=id-MF_SHARED_DEFS;
+        unsigned material=id-MF_ENEMY_PREFIX_DEFS-MF_RICKY_RESIDENT_DEFS;
         assert(material<MF_STAIR_MATERIALS);
         assert(im->width==mf_stair_texture_size[material][0] &&
                im->height==mf_stair_texture_size[material][1]);
@@ -584,6 +584,19 @@ static int boss_load(jo_palette *shared)
 }
 static void invalidate(void){}
 static int validate(int id){return id==MF_ENEMY_PREFIX_DEFS;}
+#if MF_ARCADE_HYBRID
+void mf_ricky_invalidate_poses(void){}
+int mf_ricky_load_poses(int first)
+{
+    assert(first==last+1);
+    allocate(MF_RICKY_RESIDENT_DEFS,MF_RICKY_RESIDENT_BYTES);
+    return 1;
+}
+int mf_ricky_validate_poses(int first,unsigned base)
+{
+    return first==MF_ENEMY_PREFIX_DEFS && base==0x10000+MF_ENEMY_PREFIX_BYTES;
+}
+#endif
 static const mf_enemy_bank_spec street={2,37,139136,street_load,invalidate,validate};
 static const mf_enemy_bank_spec boss={3,20,162240,boss_load,invalidate,validate};
 
@@ -738,12 +751,12 @@ int main(void)
     }
 #if MF_ARCADE_HYBRID
     swap(&mf_stair_bank_spec); /* exterior -> direct checkpoint */
-    assert(last+1==MF_SHARED_DEFS+MF_STAIR_MATERIALS);
-    assert(end-0x10000==MF_SHARED_BYTES+MF_STAIR_TEXTURE_BYTES);
+    assert(last+1==MF_ENEMY_PREFIX_DEFS+MF_RICKY_RESIDENT_DEFS+MF_STAIR_MATERIALS);
+    assert(end-0x10000==MF_ENEMY_PREFIX_BYTES+MF_RICKY_RESIDENT_BYTES+MF_STAIR_TEXTURE_BYTES);
     swap(&mf_arcade_bank_spec);
     assert(!mf_stair_texture[MF_STAIR_TREAD_MAT] && last+1==226);
     swap(&mf_stair_bank_spec); /* live room entry retires the arcade suffix */
-    assert(last+1==MF_SHARED_DEFS+MF_STAIR_MATERIALS && mf_stair_texture[MF_STAIR_DOOR]);
+    assert(last+1==MF_ENEMY_PREFIX_DEFS+MF_RICKY_RESIDENT_DEFS+MF_STAIR_MATERIALS && mf_stair_texture[MF_STAIR_DOOR]);
     swap(&street);
     assert(!mf_stair_texture[MF_STAIR_DOOR] && last+1==189);
     puts("PASS fenced stairwell material bank, shared prefix, and arcade/exterior checkpoint reloads");

@@ -10,6 +10,9 @@ int mf_ricky_palette(jo_palette *,jo_palette *);
 #if MF_ARCADE_ENEMY_BANK
 void mf_ricky_restore_palette(void);
 #endif
+void mf_ricky_invalidate_poses(void);
+int mf_ricky_load_poses(int first);
+int mf_ricky_validate_poses(int first,unsigned end);
 int mf_ricky_pose(const mf_game *,int);
 /* Explicit pose API also exposes jump and turn artwork without new movement mechanics. */
 int mf_ricky_draw_pose(int pose,int facing,int x,int ground,int depth);

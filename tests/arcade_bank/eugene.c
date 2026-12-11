@@ -788,6 +788,7 @@ static void stairwell_traversal(void)
     mf_game g;
     beach_results_setup(&g,0);
     mf_stairwell_enter(&g);
+    g.stair_wave=3;g.stair_kos=g.stair_quota;
     stair_input(&g,MF_DOWN,25);
     assert(g.stair_actor[0].depth==MF_STAIR_REAR_DEPTH+MF_STAIR_WIDTH);
     stair_input(&g,MF_UP,15);
@@ -814,6 +815,7 @@ static void stairwell_traversal(void)
 
     beach_results_setup(&g,1);
     mf_stairwell_enter(&g);
+    g.stair_wave=3;g.stair_kos=g.stair_quota;
     for(int i=0;i<180;i++)mf_game_step_coop(&g,(unsigned[]){0,MF_RIGHT},(unsigned[]){0,0});
     assert(g.stair_actor[1].edge==1 && g.stair_actor[1].x<MF_STAIR_RIGHT);
     assert(g.stair_actor[1].x-g.stair_actor[0].x<=MF_STAIR_COOP_X+3);
@@ -827,6 +829,151 @@ static void stairwell_traversal(void)
         assert(y>=110 && y<=218);
     }
     puts("PASS expanded switchbacks: all surfaces both ways, lateral clearance, continuous rise, two-axis tracking and co-op framing");
+}
+
+static void stair_fixture_enemy(mf_game *g,int kind,mf_stair_actor at)
+{
+    g->stair_enemy[0]=at;
+    g->enemy_class[0]=kind;
+    g->enemies[0]=(mf_enemy){.x=at.x*256,.y=at.depth*256,.hp=MF_ENEMY_MAX_HP,
+        .facing=-1,.target=-1,.state=MF_ENEMY_RECOVER,.timer=10000};
+}
+
+static void stairwell_moves(void)
+{
+    for(int player=0;player<2;player++) {
+        mf_game g;
+        beach_results_setup(&g,player);
+        mf_stairwell_enter(&g);g.stair_wave=3;
+        g.stair_actor[player]=(mf_stair_actor){135,-64,1};
+        stair_fixture_enemy(&g,MF_ENEMY_RICKY,(mf_stair_actor){161,-64,1});
+        unsigned held[2]={0},pressed[2]={0};
+        mf_player *p=&g.players[player];
+        mf_game_step_coop(&g,held,pressed);
+        held[player]=pressed[player]=MF_A;
+        mf_game_step_coop(&g,held,pressed);
+        held[player]=pressed[player]=0;
+        for(int i=0;i<25;i++)mf_game_step_coop(&g,held,pressed);
+        assert(g.enemies[0].hp==MF_ENEMY_MAX_HP-1);
+        held[player]=pressed[player]=MF_B;
+        mf_game_step_coop(&g,held,pressed);
+        assert(p->height>0 && p->vz>0);
+        held[player]=pressed[player]=MF_A;
+        mf_game_step_coop(&g,held,pressed);
+        assert(p->attack_air);
+        held[player]=pressed[player]=0;
+        for(int i=0;i<52;i++)mf_game_step_coop(&g,held,pressed);
+        assert(!p->height && !p->vz && g.stair_actor[player].edge==1);
+        assert(g.enemies[0].hp==MF_ENEMY_MAX_HP-3);
+        stair_fixture_enemy(&g,MF_ENEMY_RICKY,(mf_stair_actor){178,-64,1});
+        held[player]=pressed[player]=MF_RIGHT;
+        mf_game_step_coop(&g,held,pressed);
+        held[player]=pressed[player]=0;
+        mf_game_step_coop(&g,held,pressed);
+        held[player]=pressed[player]=MF_RIGHT|MF_A;
+        mf_game_step_coop(&g,held,pressed);
+        assert(p->bat);
+        held[player]=pressed[player]=0;
+        for(int i=0;i<42;i++)mf_game_step_coop(&g,held,pressed);
+        assert(g.enemies[0].hp==MF_ENEMY_MAX_HP-3);
+
+        g.stair_actor[player]=(mf_stair_actor){142,-64,1};
+        stair_fixture_enemy(&g,MF_ENEMY_RICKY,(mf_stair_actor){185,-64,1});
+        held[player]=pressed[player]=MF_A;
+        mf_game_step_coop(&g,held,pressed);
+        pressed[player]=0;
+        int used=0;
+        for(int i=0;i<125;i++){
+            mf_game_step_coop(&g,held,pressed);
+            used|=mf_torch_active(p);
+        }
+        assert(used && g.enemies[0].hp<MF_ENEMY_MAX_HP);
+    }
+    puts("PASS Buck and Chuck stair punches, jump kick/landing, running bat and fuel-driven torch");
+}
+
+static void stairwell_vertical_contacts(void)
+{
+    mf_game g;
+    beach_results_setup(&g,0);
+    mf_stairwell_enter(&g);
+    g.stair_actor[0]=(mf_stair_actor){150,-64,1};
+    mf_player *p=&g.players[0];
+    p->x=150*256;p->y=-64*256;p->facing=1;p->attack=6;
+    stair_fixture_enemy(&g,MF_ENEMY_RICKY,(mf_stair_actor){175,-64,5});
+    player_hits(&g,p);
+    assert(g.enemies[0].hp==MF_ENEMY_MAX_HP && !p->hit_mask);
+    g.stair_actor[0]=(mf_stair_actor){402,-64,1};
+    p->x=402*256;
+    stair_fixture_enemy(&g,MF_ENEMY_RICKY,(mf_stair_actor){426,-64,2});
+    player_hits(&g,p);
+    assert(g.enemies[0].hp==MF_ENEMY_MAX_HP-1);
+    player_hits(&g,p);
+    assert(g.enemies[0].hp==MF_ENEMY_MAX_HP-1);
+    puts("PASS stacked flights reject melee, adjoining landing accepts one confirmed hit");
+}
+
+static void stairwell_enemy_progress(void)
+{
+    for(int coop=0;coop<=1;coop++) {
+        mf_game g;
+        beach_results_setup(&g,0);
+        mf_stairwell_enter(&g);
+        if(coop)mf_game_step_coop(&g,(unsigned[]){0,MF_START},(unsigned[]){0,MF_START});
+        assert(g.players[1].active==coop && g.stair_quota==(coop?9:6));
+        g.stair_wave=3;
+        g.stair_actor[0]=(mf_stair_actor){165,MF_STAIR_GALLERY_DEPTH,7};
+        mf_game_step(&g,MF_LEFT,0);
+        assert(g.stair_actor[0].x>=164 && !g.stair_complete);
+        g.stair_wave=0;
+        for(int wave=0;wave<3;wave++){
+            g.stair_actor[0]=(mf_stair_actor){256,wave==1?64:-64,1+2*wave};
+            stair_progress(&g);
+            assert(g.stair_wave==wave+1 && live_enemies(&g)==2+coop);
+            assert(g.enemy_class[0]==(wave==1?MF_ENEMY_STAIR_RAT:MF_ENEMY_RICKY));
+            for(int n=0;n<2+coop;n++) {
+                mf_enemy *e=&g.enemies[n];
+                while(e->hp)fire_damage(&g,e,1,0);
+                int kos=g.stair_kos;
+                fire_damage(&g,e,1,0);
+                assert(kos==g.stair_kos && e->state==MF_ENEMY_DYING);
+                for(int t=0;t<30;t++)enemy_step(&g,n);
+                assert(e->state==MF_ENEMY_ABSENT);
+            }
+        }
+        assert(g.stair_kos==g.stair_quota);
+        g.stair_actor[0]=(mf_stair_actor){163,MF_STAIR_GALLERY_DEPTH,7};
+        if(coop)g.stair_actor[1]=g.stair_actor[0];
+        for(int i=0;i<10;i++)mf_game_step(&g,MF_LEFT,0);
+        assert(g.stair_complete && g.stage==MF_STAGE_LEVEL1);
+        mf_stairwell_enter(&g);
+        assert(!g.stair_kos && !g.stair_wave && !g.stair_complete && !live_enemies(&g));
+    }
+    puts("PASS stair late join, three solo/co-op waves, terminal-only quota, locked door and restart");
+}
+
+static void stairwell_enemy_navigation(void)
+{
+    for(int kind=MF_ENEMY_RICKY;kind<=MF_ENEMY_STAIR_RAT;kind+=MF_ENEMY_STAIR_RAT-MF_ENEMY_RICKY) {
+        mf_game g;
+        beach_results_setup(&g,0);mf_stairwell_enter(&g);g.stair_wave=3;
+        stair_fixture_enemy(&g,kind,(mf_stair_actor){70,-64,0});
+        g.stair_actor[0]=(mf_stair_actor){170,MF_STAIR_GALLERY_DEPTH,7};
+        mf_enemy *e=&g.enemies[0];e->timer=1;
+        int peak=0,windup=0;
+        for(int n=0;n<4500;n++){
+            mf_game_step(&g,0,0);
+            if(g.stair_enemy[0].edge>peak)peak=g.stair_enemy[0].edge;
+            windup|=e->state==MF_ENEMY_WINDUP;
+            if(g.players[0].health<MF_PLAYER_MAX_HEALTH)break;
+        }
+        assert(peak==7 && windup);
+        assert(g.players[0].health==MF_PLAYER_MAX_HEALTH-(kind==MF_ENEMY_RICKY?MF_ENEMY_DAMAGE:MF_STAIR_RAT_DAMAGE));
+        g.stair_actor[0]=(mf_stair_actor){70,-64,0};
+        for(int n=0;n<4500 && g.stair_enemy[0].edge;n++)mf_game_step(&g,0,0);
+        assert(g.stair_enemy[0].edge==0);
+    }
+    puts("PASS Ricky and Ratbird pursue across all flights in both directions and telegraph damage");
 }
 
 static void stairwell_rear_boundary(void)
@@ -946,6 +1093,7 @@ int main(void)
 #if MF_ARCADE_HYBRID
     beach_results();
     stairwell_transition(0); stairwell_transition(1); stairwell_rear_boundary(); stairwell_traversal(); stairwell_projection();
+    stairwell_moves(); stairwell_vertical_contacts(); stairwell_enemy_progress(); stairwell_enemy_navigation();
     dance_floor_camera_lock();
     dance_floor_warp();
     beach_intro(0); beach_intro(1); offscreen_tosses(); beach_round();

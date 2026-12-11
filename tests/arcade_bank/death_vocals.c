@@ -246,4 +246,10 @@ int main(void)
     assert(!mf_music_beach_finale_hold() && arcade_starts==1);
     assert(finale_starts==1 && modes[0]==SND_MD_PLAY);
     puts("PASS finale: retire Dance Metal, one You Win, pause/continue, full decay and restart arcade theme");
+    /* Live stair entry leaves score transport running through fade and bank drain. */
+    for(unsigned frame=314;frame<404;frame++){
+        mf_music_update(1,0,0,frame);
+        assert(arcade_starts==1 && music_stops==2 && modes[0]==SND_MD_PLAY);
+    }
+    puts("PASS resumed Drop Zone keeps its original sequence through stair fade and bank-drain ticks");
 }
