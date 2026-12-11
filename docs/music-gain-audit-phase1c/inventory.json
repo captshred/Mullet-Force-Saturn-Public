@@ -1,0 +1,4212 @@
+{
+  "baseline": "7df48f615afaa08ecd558727940f467f08970163",
+  "dance_integration": "cf776a6196ce2a85d16b91179630ef1af82bc541",
+  "approved_standalone": "f856f7db3958369d9870d17c49f3babb83b2a446",
+  "source_ultrabox_midi_velocity_histogram": {
+    "90": 1604
+  },
+  "pcm": [
+    {
+      "name": "open_guitar",
+      "stage_program": 0,
+      "authored_file": "MF_Instrument_Samples/Guitar:Bass/Guitars - Open.wav",
+      "packed_file": "assets/cd/STAGE.TON",
+      "file_offset": 556,
+      "scsp_address": "0x52688",
+      "pcm_sha256": "85af16caed83de4e60841cbb325df88578dda2d755145a2eb5ef50292c8682ef",
+      "pcm_format": "signed mono",
+      "bits": 16,
+      "frames": 10937,
+      "rate_at_root_hz": 22050,
+      "root_midi": 48,
+      "native_unity_key": 60,
+      "fine_tuning_byte": 0,
+      "loop_start_frame": 4344,
+      "loop_end_frame": 10937,
+      "peak_linear": 0.6968994140625,
+      "rms_linear": 0.17298373736215314,
+      "peak_dbfs": -3.136598012501453,
+      "rms_dbfs": -15.239894481454414,
+      "authoring_import_gain": null,
+      "provenance_note": "Approved Medium rebuild supersedes the initial importer gain",
+      "later_packed_pcm_scaling_rounded": null
+    },
+    {
+      "name": "muted_guitar",
+      "stage_program": 1,
+      "authored_file": "MF_Instrument_Samples/Guitar:Bass/Guitars - Mute.wav",
+      "packed_file": "assets/cd/STAGE.TON",
+      "file_offset": 22436,
+      "scsp_address": "0x57c00",
+      "pcm_sha256": "c36c870d3c6ae55a4fe6f8731ab8b30b88d4eedb7304a34640335bc70198ddce",
+      "pcm_format": "signed mono",
+      "bits": 8,
+      "frames": 11619,
+      "rate_at_root_hz": 11025,
+      "root_midi": 48,
+      "native_unity_key": 72,
+      "fine_tuning_byte": 0,
+      "loop_start_frame": null,
+      "loop_end_frame": null,
+      "peak_linear": 0.7265625,
+      "rms_linear": 0.333096357677376,
+      "peak_dbfs": -2.7745404218786653,
+      "rms_dbfs": -9.548602323616596,
+      "authoring_import_gain": 1.7,
+      "provenance_note": "Initial importer gain is historical and baked into the PCM",
+      "later_packed_pcm_scaling_rounded": null
+    },
+    {
+      "name": "bass",
+      "stage_program": 2,
+      "authored_file": "MF_Instrument_Samples/Guitar:Bass/Bass.wav",
+      "packed_file": "assets/cd/STAGE.TON",
+      "file_offset": 34060,
+      "scsp_address": "0x5a968",
+      "pcm_sha256": "a6e32bcb3f159583adab8d4f7a7ab3bed615b81601219cf2f2caf2459aba6991",
+      "pcm_format": "signed mono",
+      "bits": 16,
+      "frames": 2503,
+      "rate_at_root_hz": 11025,
+      "root_midi": 36,
+      "native_unity_key": 60,
+      "fine_tuning_byte": 0,
+      "loop_start_frame": 1830,
+      "loop_end_frame": 2503,
+      "peak_linear": 0.35205078125,
+      "rms_linear": 0.21964582083825077,
+      "peak_dbfs": -9.067893751687281,
+      "rms_dbfs": -13.165541111269668,
+      "authoring_import_gain": 1.7,
+      "provenance_note": "Initial importer gain is historical and baked into the PCM",
+      "later_packed_pcm_scaling_rounded": null
+    },
+    {
+      "name": "kick",
+      "stage_program": 3,
+      "authored_file": "MF_Instrument_Samples/Drums/Kick.wav",
+      "packed_file": "assets/cd/STAGE.TON",
+      "file_offset": 39072,
+      "scsp_address": "0x5bcfc",
+      "pcm_sha256": "6b0fa1081f18d6e063f2ef295bfac6b62d1b303d89e1712f40f1b48067ede56e",
+      "pcm_format": "signed mono",
+      "bits": 16,
+      "frames": 4469,
+      "rate_at_root_hz": 11025,
+      "root_midi": 36,
+      "native_unity_key": 60,
+      "fine_tuning_byte": 0,
+      "loop_start_frame": null,
+      "loop_end_frame": null,
+      "peak_linear": 0.747039794921875,
+      "rms_linear": 0.19185502183701475,
+      "peak_dbfs": -2.533125252724327,
+      "rms_dbfs": -14.340536571735935,
+      "authoring_import_gain": 1.4201316085920763,
+      "provenance_note": "Initial importer gain is historical and baked into the PCM",
+      "later_packed_pcm_scaling_rounded": 0.9577452351172412
+    },
+    {
+      "name": "snare",
+      "stage_program": 4,
+      "authored_file": "MF_Instrument_Samples/Drums/Snare.wav",
+      "packed_file": "assets/cd/STAGE.TON",
+      "file_offset": 48016,
+      "scsp_address": "0x5dfec",
+      "pcm_sha256": "8ccc299fa6f5d039f77a68827e7e929a37f3103e49849ac40f3837fcaafbed23",
+      "pcm_format": "signed mono",
+      "bits": 8,
+      "frames": 9922,
+      "rate_at_root_hz": 22050,
+      "root_midi": 38,
+      "native_unity_key": 50,
+      "fine_tuning_byte": 0,
+      "loop_start_frame": null,
+      "loop_end_frame": null,
+      "peak_linear": 0.75,
+      "rms_linear": 0.14917676045156572,
+      "peak_dbfs": -2.4987747321659985,
+      "rms_dbfs": -16.525976565921386,
+      "authoring_import_gain": 1.472328118252491,
+      "provenance_note": "Initial importer gain is historical and baked into the PCM",
+      "later_packed_pcm_scaling_rounded": 0.9577452351172412
+    },
+    {
+      "name": "open_hat",
+      "stage_program": 6,
+      "authored_file": "MF_Instrument_Samples/Drums/Hihat Open.wav",
+      "packed_file": "assets/cd/STAGE.TON",
+      "file_offset": 57944,
+      "scsp_address": "0x606b4",
+      "pcm_sha256": "b9f9ac84cb0ff39d17918976494ba4c2be1f554a9e1310a5398827852b66ae3e",
+      "pcm_format": "signed mono",
+      "bits": 8,
+      "frames": 12127,
+      "rate_at_root_hz": 22050,
+      "root_midi": 46,
+      "native_unity_key": 58,
+      "fine_tuning_byte": 0,
+      "loop_start_frame": null,
+      "loop_end_frame": null,
+      "peak_linear": 0.3359375,
+      "rms_linear": 0.047339332864891705,
+      "peak_dbfs": -9.474830281365637,
+      "rms_dbfs": -26.495557334196075,
+      "authoring_import_gain": 1.7,
+      "provenance_note": "Initial importer gain is historical and baked into the PCM",
+      "later_packed_pcm_scaling_rounded": 0.9577452351172412
+    },
+    {
+      "name": "crash",
+      "stage_program": 7,
+      "authored_file": "MF_Instrument_Samples/Drums/Cymbal.wav",
+      "packed_file": "assets/cd/STAGE.TON",
+      "file_offset": 70076,
+      "scsp_address": "0x63618",
+      "pcm_sha256": "becc96b89e4bbd823ac15a290e42196a2db6fcdb0ad7fb117d01255ad582be8e",
+      "pcm_format": "signed mono",
+      "bits": 8,
+      "frames": 17640,
+      "rate_at_root_hz": 22050,
+      "root_midi": 49,
+      "native_unity_key": 61,
+      "fine_tuning_byte": 0,
+      "loop_start_frame": null,
+      "loop_end_frame": null,
+      "peak_linear": 0.4375,
+      "rms_linear": 0.07499669212606816,
+      "peak_dbfs": -7.18043885283336,
+      "rms_dbfs": -22.49915783165314,
+      "authoring_import_gain": 1.7,
+      "provenance_note": "Initial importer gain is historical and baked into the PCM",
+      "later_packed_pcm_scaling_rounded": 0.9577452351172412
+    },
+    {
+      "name": "ride",
+      "stage_program": 8,
+      "authored_file": "MF_Instrument_Samples/Drums/Ride.wav",
+      "packed_file": "assets/cd/STAGE.TON",
+      "file_offset": 87720,
+      "scsp_address": "0x67b04",
+      "pcm_sha256": "4c62a7b1efeaedad809f8165a00df319a6b8454028be1ca2f02da900a3bc4834",
+      "pcm_format": "signed mono",
+      "bits": 8,
+      "frames": 17640,
+      "rate_at_root_hz": 22050,
+      "root_midi": 51,
+      "native_unity_key": 63,
+      "fine_tuning_byte": 0,
+      "loop_start_frame": null,
+      "loop_end_frame": null,
+      "peak_linear": 0.375,
+      "rms_linear": 0.07016003129187272,
+      "peak_dbfs": -8.519374645445623,
+      "rms_dbfs": -23.078204518870926,
+      "authoring_import_gain": 1.7,
+      "provenance_note": "Initial importer gain is historical and baked into the PCM",
+      "later_packed_pcm_scaling_rounded": 0.9577452351172412
+    },
+    {
+      "name": "china",
+      "stage_program": 9,
+      "authored_file": "MF_Instrument_Samples/Drums/China.wav",
+      "packed_file": "assets/cd/STAGE.TON",
+      "file_offset": 105364,
+      "scsp_address": "0x6bff0",
+      "pcm_sha256": "7b737efbbda73c77e73cb6c429e064e9fa925843daca3cc7cbccf9bbf2c1f2c7",
+      "pcm_format": "signed mono",
+      "bits": 8,
+      "frames": 17640,
+      "rate_at_root_hz": 22050,
+      "root_midi": 52,
+      "native_unity_key": 64,
+      "fine_tuning_byte": 0,
+      "loop_start_frame": null,
+      "loop_end_frame": null,
+      "peak_linear": 0.5,
+      "rms_linear": 0.06643406780296586,
+      "peak_dbfs": -6.020599913279624,
+      "rms_dbfs": -23.552183091980503,
+      "authoring_import_gain": 1.7,
+      "provenance_note": "Initial importer gain is historical and baked into the PCM",
+      "later_packed_pcm_scaling_rounded": 0.9577452351172412
+    },
+    {
+      "name": "high_tom",
+      "stage_program": 10,
+      "authored_file": "MF_Instrument_Samples/Drums/Tom 1.wav",
+      "packed_file": "assets/cd/STAGE.TON",
+      "file_offset": 123008,
+      "scsp_address": "0x704dc",
+      "pcm_sha256": "4ae7be8c599eb48f6909eb7e9f4138ce2b0f039a04fff12fe1dc6ee01d91f7d5",
+      "pcm_format": "signed mono",
+      "bits": 8,
+      "frames": 6256,
+      "rate_at_root_hz": 11025,
+      "root_midi": 48,
+      "native_unity_key": 72,
+      "fine_tuning_byte": 0,
+      "loop_start_frame": null,
+      "loop_end_frame": null,
+      "peak_linear": 0.75,
+      "rms_linear": 0.10429154477468904,
+      "peak_dbfs": -2.4987747321659985,
+      "rms_dbfs": -19.635017993798066,
+      "authoring_import_gain": 1.2085731911983093,
+      "provenance_note": "Initial importer gain is historical and baked into the PCM",
+      "later_packed_pcm_scaling_rounded": 0.9577452351172412
+    },
+    {
+      "name": "mid_tom",
+      "stage_program": 11,
+      "authored_file": "MF_Instrument_Samples/Drums/Tom 2.wav",
+      "packed_file": "assets/cd/STAGE.TON",
+      "file_offset": 129268,
+      "scsp_address": "0x71d50",
+      "pcm_sha256": "814f61cedc2e6cfe84aa2494249100cbe691a71771aa2d4b9aa542a70d391834",
+      "pcm_format": "signed mono",
+      "bits": 8,
+      "frames": 6256,
+      "rate_at_root_hz": 11025,
+      "root_midi": 47,
+      "native_unity_key": 71,
+      "fine_tuning_byte": 0,
+      "loop_start_frame": null,
+      "loop_end_frame": null,
+      "peak_linear": 0.75,
+      "rms_linear": 0.1786723433298502,
+      "peak_dbfs": -2.4987747321659985,
+      "rms_dbfs": -14.958853333634995,
+      "authoring_import_gain": 1.219849356223211,
+      "provenance_note": "Initial importer gain is historical and baked into the PCM",
+      "later_packed_pcm_scaling_rounded": 0.9577452351172412
+    },
+    {
+      "name": "low_tom",
+      "stage_program": 12,
+      "authored_file": "MF_Instrument_Samples/Drums/Tom 3.wav",
+      "packed_file": "assets/cd/STAGE.TON",
+      "file_offset": 135528,
+      "scsp_address": "0x735c4",
+      "pcm_sha256": "bb525132157aaa215f28caf9015c27968e549b8d07f9fe695d22ade96d9cd3f4",
+      "pcm_format": "signed mono",
+      "bits": 8,
+      "frames": 6256,
+      "rate_at_root_hz": 11025,
+      "root_midi": 43,
+      "native_unity_key": 67,
+      "fine_tuning_byte": 0,
+      "loop_start_frame": null,
+      "loop_end_frame": null,
+      "peak_linear": 0.75,
+      "rms_linear": 0.14066280584184504,
+      "peak_dbfs": -2.4987747321659985,
+      "rms_dbfs": -17.036414476760683,
+      "authoring_import_gain": 1.2017951469272217,
+      "provenance_note": "Initial importer gain is historical and baked into the PCM",
+      "later_packed_pcm_scaling_rounded": 0.9577452351172412
+    }
+  ],
+  "songs": {
+    "Drop Zone street": {
+      "seq": "assets/cd/STAGE.SEQ",
+      "song_id": 0,
+      "seq_sha256": "8c24f95f35ddc7b6cc81de739077093dab8ff0c3fa27f89de8d0c5fc7d6e015f",
+      "notes": 4902,
+      "ppqn": 480,
+      "tempos": [
+        [
+          277920,
+          365854
+        ]
+      ],
+      "loop_ticks": [
+        0,
+        277920
+      ],
+      "max_held_slots": 15
+    },
+    "Drop Zone Bruce entry": {
+      "seq": "assets/cd/STAGE.SEQ",
+      "song_id": 1,
+      "seq_sha256": "8c24f95f35ddc7b6cc81de739077093dab8ff0c3fa27f89de8d0c5fc7d6e015f",
+      "notes": 7315,
+      "ppqn": 480,
+      "tempos": [
+        [
+          130080,
+          365854
+        ],
+        [
+          277920,
+          365854
+        ]
+      ],
+      "loop_ticks": [
+        130080,
+        408000
+      ],
+      "max_held_slots": 15
+    },
+    "Drop Zone arcade edit": {
+      "seq": "assets/mega-arcade/ARCADE.SEQ",
+      "song_id": 0,
+      "seq_sha256": "f6e2515eb589f7c055e70a3469df96c0ab048bad6c16d7ad9968c91f3074ce87",
+      "notes": 6101,
+      "ppqn": 480,
+      "tempos": [
+        [
+          63360,
+          365854
+        ],
+        [
+          277920,
+          365854
+        ]
+      ],
+      "loop_ticks": [
+        63360,
+        341280
+      ],
+      "max_held_slots": 15
+    },
+    "Dance Metal Phase 1B": {
+      "seq": "assets/dance-metal/DANCELP.SEQ",
+      "song_id": 0,
+      "seq_sha256": "044fc4733a2591eb05a75fd1df8bcb0463399ce18d4e0444b99c5602cb6aa1e2",
+      "notes": 1604,
+      "ppqn": 96,
+      "tempos": [
+        [
+          1536,
+          214286
+        ],
+        [
+          18432,
+          214286
+        ]
+      ],
+      "loop_ticks": [
+        1536,
+        19968
+      ],
+      "max_held_slots": 9
+    },
+    "You Win (both routes)": {
+      "seq": "assets/bruce-victory/YOUWIN.SEQ",
+      "song_id": 0,
+      "seq_sha256": "f8e974fecc1e06a15361b2d35c47b06f178f86b955ca51d1af21415ac1e21a41",
+      "notes": 78,
+      "ppqn": 480,
+      "tempos": [
+        [
+          3840,
+          394737
+        ]
+      ],
+      "loop_ticks": [],
+      "max_held_slots": 7
+    }
+  },
+  "instrument_uses": [
+    {
+      "song": "Drop Zone street",
+      "track": null,
+      "bank": 1,
+      "program": 0,
+      "layer": 0,
+      "instrument": "open_guitar",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x52688",
+      "template_tl": 0,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 0,
+      "note_velocities": {
+        "49": 6,
+        "57": 16,
+        "65": 109,
+        "76": 866,
+        "88": 4
+      },
+      "lanes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        48,
+        64,
+        80
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 1001,
+      "velocity_min": 49,
+      "velocity_max": 88,
+      "velocity_mean": 74.38461538461539,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 39,
+          "dipan": 4,
+          "disdl": 7,
+          "keyed_slot_frames": 20
+        },
+        {
+          "tl": 39,
+          "dipan": 19,
+          "disdl": 7,
+          "keyed_slot_frames": 21
+        },
+        {
+          "tl": 51,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 9507
+        },
+        {
+          "tl": 51,
+          "dipan": 4,
+          "disdl": 7,
+          "keyed_slot_frames": 1379
+        },
+        {
+          "tl": 51,
+          "dipan": 19,
+          "disdl": 7,
+          "keyed_slot_frames": 1321
+        },
+        {
+          "tl": 61,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 634
+        },
+        {
+          "tl": 69,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 35
+        },
+        {
+          "tl": 69,
+          "dipan": 4,
+          "disdl": 7,
+          "keyed_slot_frames": 6
+        },
+        {
+          "tl": 69,
+          "dipan": 19,
+          "disdl": 7,
+          "keyed_slot_frames": 5
+        },
+        {
+          "tl": 75,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 18
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -28.125,
+        -25.875,
+        -22.875,
+        -19.125,
+        -14.625
+      ]
+    },
+    {
+      "song": "Drop Zone street",
+      "track": null,
+      "bank": 1,
+      "program": 2,
+      "layer": 0,
+      "instrument": "bass",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x5a968",
+      "template_tl": 0,
+      "velocity_curve": 1,
+      "velocity_bytes": "19 10 3d 09 31 6c 13 5d 7c 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 0,
+      "note_velocities": {
+        "49": 90,
+        "57": 2,
+        "76": 772
+      },
+      "lanes": [
+        0,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 864,
+      "velocity_min": 49,
+      "velocity_max": 76,
+      "velocity_mean": 73.14351851851852,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 39,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 10049
+        },
+        {
+          "tl": 57,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 6
+        },
+        {
+          "tl": 61,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 269
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -22.875,
+        -21.375,
+        -14.625
+      ]
+    },
+    {
+      "song": "Drop Zone street",
+      "track": null,
+      "bank": 1,
+      "program": 12,
+      "layer": 0,
+      "instrument": "low_tom",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x735c4",
+      "template_tl": 7,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 7,
+      "note_velocities": {
+        "121": 1,
+        "122": 3,
+        "125": 1,
+        "126": 3,
+        "127": 11
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 19,
+      "velocity_min": 121,
+      "velocity_max": 127,
+      "velocity_mean": 125.63157894736842,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 33,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 515
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -12.375
+      ]
+    },
+    {
+      "song": "Drop Zone street",
+      "track": null,
+      "bank": 1,
+      "program": 4,
+      "layer": 0,
+      "instrument": "snare",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x5dfec",
+      "template_tl": 4,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 4,
+      "note_velocities": {
+        "25": 4,
+        "36": 4,
+        "58": 5,
+        "96": 1,
+        "114": 2,
+        "115": 1,
+        "116": 7,
+        "119": 1,
+        "121": 3,
+        "122": 1,
+        "123": 10,
+        "125": 2,
+        "126": 210,
+        "127": 104
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 355,
+      "velocity_min": 25,
+      "velocity_max": 127,
+      "velocity_mean": 122.63943661971831,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 31,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 8589
+        },
+        {
+          "tl": 41,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 11
+        },
+        {
+          "tl": 73,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 92
+        },
+        {
+          "tl": 114,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 107
+        },
+        {
+          "tl": 148,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 105
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -55.5,
+        -42.75,
+        -27.375,
+        -15.375,
+        -11.625
+      ]
+    },
+    {
+      "song": "Drop Zone street",
+      "track": null,
+      "bank": 1,
+      "program": 3,
+      "layer": 0,
+      "instrument": "kick",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x5bcfc",
+      "template_tl": 2,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 2,
+      "note_velocities": {
+        "94": 8,
+        "97": 8,
+        "99": 8,
+        "101": 12,
+        "103": 5,
+        "104": 12,
+        "105": 4,
+        "106": 16,
+        "107": 20,
+        "108": 4,
+        "109": 4,
+        "110": 4,
+        "111": 20,
+        "112": 6,
+        "113": 20,
+        "114": 16,
+        "115": 12,
+        "116": 12,
+        "117": 16,
+        "118": 8,
+        "119": 16,
+        "120": 16,
+        "121": 8,
+        "122": 4,
+        "123": 5,
+        "125": 4,
+        "126": 4,
+        "127": 544
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 816,
+      "velocity_min": 94,
+      "velocity_max": 127,
+      "velocity_mean": 121.82598039215686,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 29,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 14181
+        },
+        {
+          "tl": 31,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 365
+        },
+        {
+          "tl": 33,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 459
+        },
+        {
+          "tl": 35,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 305
+        },
+        {
+          "tl": 37,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 171
+        },
+        {
+          "tl": 39,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 85
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -14.625,
+        -13.875,
+        -13.125,
+        -12.375,
+        -11.625,
+        -10.875
+      ]
+    },
+    {
+      "song": "Drop Zone street",
+      "track": null,
+      "bank": 1,
+      "program": 7,
+      "layer": 0,
+      "instrument": "crash",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x63618",
+      "template_tl": 18,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 18,
+      "note_velocities": {
+        "127": 166
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 166,
+      "velocity_min": 127,
+      "velocity_max": 127,
+      "velocity_mean": 127.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 45,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 7102
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -16.875
+      ]
+    },
+    {
+      "song": "Drop Zone street",
+      "track": null,
+      "bank": 1,
+      "program": 1,
+      "layer": 0,
+      "instrument": "muted_guitar",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x57c00",
+      "template_tl": 0,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 0,
+      "note_velocities": {
+        "65": 42,
+        "76": 1191
+      },
+      "lanes": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 1233,
+      "velocity_min": 65,
+      "velocity_max": 76,
+      "velocity_mean": 75.62530413625304,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 51,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 11079
+        },
+        {
+          "tl": 61,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 226
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -22.875,
+        -19.125
+      ]
+    },
+    {
+      "song": "Drop Zone street",
+      "track": null,
+      "bank": 1,
+      "program": 9,
+      "layer": 0,
+      "instrument": "china",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x6bff0",
+      "template_tl": 18,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 18,
+      "note_velocities": {
+        "127": 55
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 55,
+      "velocity_min": 127,
+      "velocity_max": 127,
+      "velocity_mean": 127.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 45,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 2477
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -16.875
+      ]
+    },
+    {
+      "song": "Drop Zone street",
+      "track": null,
+      "bank": 1,
+      "program": 6,
+      "layer": 0,
+      "instrument": "open_hat",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x606b4",
+      "template_tl": 14,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 14,
+      "note_velocities": {
+        "127": 218
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 218,
+      "velocity_min": 127,
+      "velocity_max": 127,
+      "velocity_mean": 127.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 41,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 6437
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -15.375
+      ]
+    },
+    {
+      "song": "Drop Zone street",
+      "track": null,
+      "bank": 1,
+      "program": 8,
+      "layer": 0,
+      "instrument": "ride",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x67b04",
+      "template_tl": 16,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 16,
+      "note_velocities": {
+        "127": 154
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 154,
+      "velocity_min": 127,
+      "velocity_max": 127,
+      "velocity_mean": 127.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 43,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 6723
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -16.125
+      ]
+    },
+    {
+      "song": "Drop Zone street",
+      "track": null,
+      "bank": 1,
+      "program": 11,
+      "layer": 0,
+      "instrument": "mid_tom",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x71d50",
+      "template_tl": 7,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 7,
+      "note_velocities": {
+        "126": 1,
+        "127": 9
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 10,
+      "velocity_min": 126,
+      "velocity_max": 127,
+      "velocity_mean": 126.9,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 33,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 274
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -12.375
+      ]
+    },
+    {
+      "song": "Drop Zone street",
+      "track": null,
+      "bank": 1,
+      "program": 10,
+      "layer": 0,
+      "instrument": "high_tom",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x704dc",
+      "template_tl": 7,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 7,
+      "note_velocities": {
+        "125": 1,
+        "127": 10
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 11,
+      "velocity_min": 125,
+      "velocity_max": 127,
+      "velocity_mean": 126.81818181818181,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 33,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 312
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -12.375
+      ]
+    },
+    {
+      "song": "Drop Zone Bruce entry",
+      "track": null,
+      "bank": 1,
+      "program": 2,
+      "layer": 0,
+      "instrument": "bass",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x5a968",
+      "template_tl": 0,
+      "velocity_curve": 1,
+      "velocity_bytes": "19 10 3d 09 31 6c 13 5d 7c 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 0,
+      "note_velocities": {
+        "49": 154,
+        "57": 2,
+        "76": 1112
+      },
+      "lanes": [
+        0,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "not separately captured",
+      "notes": 1268,
+      "velocity_min": 49,
+      "velocity_max": 76,
+      "velocity_mean": 72.69085173501577,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [],
+      "nominal_sustain_tl_gains_db": []
+    },
+    {
+      "song": "Drop Zone Bruce entry",
+      "track": null,
+      "bank": 1,
+      "program": 0,
+      "layer": 0,
+      "instrument": "open_guitar",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x52688",
+      "template_tl": 0,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 0,
+      "note_velocities": {
+        "49": 8,
+        "57": 16,
+        "65": 215,
+        "72": 3,
+        "76": 1129,
+        "88": 4
+      },
+      "lanes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        35,
+        48,
+        64,
+        80,
+        93
+      ],
+      "runtime_tl_observation": "not separately captured",
+      "notes": 1375,
+      "velocity_min": 49,
+      "velocity_max": 88,
+      "velocity_mean": 73.928,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [],
+      "nominal_sustain_tl_gains_db": []
+    },
+    {
+      "song": "Drop Zone Bruce entry",
+      "track": null,
+      "bank": 1,
+      "program": 3,
+      "layer": 0,
+      "instrument": "kick",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x5bcfc",
+      "template_tl": 2,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 2,
+      "note_velocities": {
+        "94": 16,
+        "97": 16,
+        "99": 16,
+        "101": 24,
+        "103": 10,
+        "104": 24,
+        "105": 8,
+        "106": 32,
+        "107": 40,
+        "108": 8,
+        "109": 8,
+        "110": 8,
+        "111": 40,
+        "112": 12,
+        "113": 40,
+        "114": 32,
+        "115": 24,
+        "116": 25,
+        "117": 32,
+        "118": 14,
+        "119": 32,
+        "120": 32,
+        "121": 16,
+        "122": 8,
+        "123": 8,
+        "125": 6,
+        "126": 8,
+        "127": 770
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "not separately captured",
+      "notes": 1309,
+      "velocity_min": 94,
+      "velocity_max": 127,
+      "velocity_mean": 120.56378915202444,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [],
+      "nominal_sustain_tl_gains_db": []
+    },
+    {
+      "song": "Drop Zone Bruce entry",
+      "track": null,
+      "bank": 1,
+      "program": 7,
+      "layer": 0,
+      "instrument": "crash",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x63618",
+      "template_tl": 18,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 18,
+      "note_velocities": {
+        "127": 228
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "not separately captured",
+      "notes": 228,
+      "velocity_min": 127,
+      "velocity_max": 127,
+      "velocity_mean": 127.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [],
+      "nominal_sustain_tl_gains_db": []
+    },
+    {
+      "song": "Drop Zone Bruce entry",
+      "track": null,
+      "bank": 1,
+      "program": 4,
+      "layer": 0,
+      "instrument": "snare",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x5dfec",
+      "template_tl": 4,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 4,
+      "note_velocities": {
+        "25": 6,
+        "36": 6,
+        "58": 7,
+        "96": 3,
+        "114": 4,
+        "115": 3,
+        "116": 14,
+        "119": 1,
+        "121": 5,
+        "122": 3,
+        "123": 22,
+        "125": 5,
+        "126": 336,
+        "127": 125
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "not separately captured",
+      "notes": 540,
+      "velocity_min": 25,
+      "velocity_max": 127,
+      "velocity_mean": 122.43888888888888,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [],
+      "nominal_sustain_tl_gains_db": []
+    },
+    {
+      "song": "Drop Zone Bruce entry",
+      "track": null,
+      "bank": 1,
+      "program": 1,
+      "layer": 0,
+      "instrument": "muted_guitar",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x57c00",
+      "template_tl": 0,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 0,
+      "note_velocities": {
+        "65": 84,
+        "76": 1815
+      },
+      "lanes": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "not separately captured",
+      "notes": 1899,
+      "velocity_min": 65,
+      "velocity_max": 76,
+      "velocity_mean": 75.5134281200632,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [],
+      "nominal_sustain_tl_gains_db": []
+    },
+    {
+      "song": "Drop Zone Bruce entry",
+      "track": null,
+      "bank": 1,
+      "program": 12,
+      "layer": 0,
+      "instrument": "low_tom",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x735c4",
+      "template_tl": 7,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 7,
+      "note_velocities": {
+        "121": 2,
+        "122": 3,
+        "125": 1,
+        "126": 6,
+        "127": 22
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "not separately captured",
+      "notes": 34,
+      "velocity_min": 121,
+      "velocity_max": 127,
+      "velocity_mean": 125.97058823529412,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [],
+      "nominal_sustain_tl_gains_db": []
+    },
+    {
+      "song": "Drop Zone Bruce entry",
+      "track": null,
+      "bank": 1,
+      "program": 9,
+      "layer": 0,
+      "instrument": "china",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x6bff0",
+      "template_tl": 18,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 18,
+      "note_velocities": {
+        "127": 87
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "not separately captured",
+      "notes": 87,
+      "velocity_min": 127,
+      "velocity_max": 127,
+      "velocity_mean": 127.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [],
+      "nominal_sustain_tl_gains_db": []
+    },
+    {
+      "song": "Drop Zone Bruce entry",
+      "track": null,
+      "bank": 1,
+      "program": 6,
+      "layer": 0,
+      "instrument": "open_hat",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x606b4",
+      "template_tl": 14,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 14,
+      "note_velocities": {
+        "127": 301
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "not separately captured",
+      "notes": 301,
+      "velocity_min": 127,
+      "velocity_max": 127,
+      "velocity_mean": 127.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [],
+      "nominal_sustain_tl_gains_db": []
+    },
+    {
+      "song": "Drop Zone Bruce entry",
+      "track": null,
+      "bank": 1,
+      "program": 8,
+      "layer": 0,
+      "instrument": "ride",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x67b04",
+      "template_tl": 16,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 16,
+      "note_velocities": {
+        "127": 232
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "not separately captured",
+      "notes": 232,
+      "velocity_min": 127,
+      "velocity_max": 127,
+      "velocity_mean": 127.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [],
+      "nominal_sustain_tl_gains_db": []
+    },
+    {
+      "song": "Drop Zone Bruce entry",
+      "track": null,
+      "bank": 1,
+      "program": 11,
+      "layer": 0,
+      "instrument": "mid_tom",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x71d50",
+      "template_tl": 7,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 7,
+      "note_velocities": {
+        "126": 2,
+        "127": 18
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "not separately captured",
+      "notes": 20,
+      "velocity_min": 126,
+      "velocity_max": 127,
+      "velocity_mean": 126.9,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [],
+      "nominal_sustain_tl_gains_db": []
+    },
+    {
+      "song": "Drop Zone Bruce entry",
+      "track": null,
+      "bank": 1,
+      "program": 10,
+      "layer": 0,
+      "instrument": "high_tom",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x704dc",
+      "template_tl": 7,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 7,
+      "note_velocities": {
+        "125": 2,
+        "127": 20
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "not separately captured",
+      "notes": 22,
+      "velocity_min": 125,
+      "velocity_max": 127,
+      "velocity_mean": 126.81818181818181,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [],
+      "nominal_sustain_tl_gains_db": []
+    },
+    {
+      "song": "Drop Zone arcade edit",
+      "track": null,
+      "bank": 1,
+      "program": 0,
+      "layer": 0,
+      "instrument": "open_guitar",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x52688",
+      "template_tl": 0,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 0,
+      "note_velocities": {
+        "49": 8,
+        "57": 16,
+        "65": 215,
+        "76": 1094,
+        "88": 4
+      },
+      "lanes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        48,
+        64,
+        80
+      ],
+      "runtime_tl_observation": "not separately captured",
+      "notes": 1337,
+      "velocity_min": 49,
+      "velocity_max": 88,
+      "velocity_mean": 73.87808526551981,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [],
+      "nominal_sustain_tl_gains_db": []
+    },
+    {
+      "song": "Drop Zone arcade edit",
+      "track": null,
+      "bank": 1,
+      "program": 10,
+      "layer": 0,
+      "instrument": "high_tom",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x704dc",
+      "template_tl": 7,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 7,
+      "note_velocities": {
+        "125": 2,
+        "127": 19
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "not separately captured",
+      "notes": 21,
+      "velocity_min": 125,
+      "velocity_max": 127,
+      "velocity_mean": 126.80952380952381,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [],
+      "nominal_sustain_tl_gains_db": []
+    },
+    {
+      "song": "Drop Zone arcade edit",
+      "track": null,
+      "bank": 1,
+      "program": 3,
+      "layer": 0,
+      "instrument": "kick",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x5bcfc",
+      "template_tl": 2,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 2,
+      "note_velocities": {
+        "94": 16,
+        "97": 16,
+        "99": 16,
+        "101": 24,
+        "103": 10,
+        "104": 24,
+        "105": 8,
+        "106": 32,
+        "107": 40,
+        "108": 8,
+        "109": 8,
+        "110": 8,
+        "111": 40,
+        "112": 12,
+        "113": 40,
+        "114": 32,
+        "115": 24,
+        "116": 24,
+        "117": 32,
+        "118": 12,
+        "119": 32,
+        "120": 32,
+        "121": 16,
+        "122": 8,
+        "123": 6,
+        "125": 4,
+        "126": 8,
+        "127": 637
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "not separately captured",
+      "notes": 1169,
+      "velocity_min": 94,
+      "velocity_max": 127,
+      "velocity_mean": 119.82805816937554,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [],
+      "nominal_sustain_tl_gains_db": []
+    },
+    {
+      "song": "Drop Zone arcade edit",
+      "track": null,
+      "bank": 1,
+      "program": 11,
+      "layer": 0,
+      "instrument": "mid_tom",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x71d50",
+      "template_tl": 7,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 7,
+      "note_velocities": {
+        "126": 1,
+        "127": 17
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "not separately captured",
+      "notes": 18,
+      "velocity_min": 126,
+      "velocity_max": 127,
+      "velocity_mean": 126.94444444444444,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [],
+      "nominal_sustain_tl_gains_db": []
+    },
+    {
+      "song": "Drop Zone arcade edit",
+      "track": null,
+      "bank": 1,
+      "program": 12,
+      "layer": 0,
+      "instrument": "low_tom",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x735c4",
+      "template_tl": 7,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 7,
+      "note_velocities": {
+        "121": 1,
+        "122": 3,
+        "125": 1,
+        "126": 5,
+        "127": 20
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "not separately captured",
+      "notes": 30,
+      "velocity_min": 121,
+      "velocity_max": 127,
+      "velocity_mean": 126.06666666666666,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [],
+      "nominal_sustain_tl_gains_db": []
+    },
+    {
+      "song": "Drop Zone arcade edit",
+      "track": null,
+      "bank": 1,
+      "program": 4,
+      "layer": 0,
+      "instrument": "snare",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x5dfec",
+      "template_tl": 4,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 4,
+      "note_velocities": {
+        "25": 4,
+        "36": 4,
+        "58": 5,
+        "96": 1,
+        "114": 4,
+        "115": 1,
+        "116": 14,
+        "119": 1,
+        "121": 3,
+        "122": 1,
+        "123": 17,
+        "125": 2,
+        "126": 268,
+        "127": 111
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "not separately captured",
+      "notes": 436,
+      "velocity_min": 25,
+      "velocity_max": 127,
+      "velocity_mean": 123.01605504587155,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [],
+      "nominal_sustain_tl_gains_db": []
+    },
+    {
+      "song": "Drop Zone arcade edit",
+      "track": null,
+      "bank": 1,
+      "program": 2,
+      "layer": 0,
+      "instrument": "bass",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x5a968",
+      "template_tl": 0,
+      "velocity_curve": 1,
+      "velocity_bytes": "19 10 3d 09 31 6c 13 5d 7c 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 0,
+      "note_velocities": {
+        "49": 90,
+        "57": 2,
+        "76": 961
+      },
+      "lanes": [
+        0,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "not separately captured",
+      "notes": 1053,
+      "velocity_min": 49,
+      "velocity_max": 76,
+      "velocity_mean": 73.656220322887,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [],
+      "nominal_sustain_tl_gains_db": []
+    },
+    {
+      "song": "Drop Zone arcade edit",
+      "track": null,
+      "bank": 1,
+      "program": 9,
+      "layer": 0,
+      "instrument": "china",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x6bff0",
+      "template_tl": 18,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 18,
+      "note_velocities": {
+        "127": 85
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "not separately captured",
+      "notes": 85,
+      "velocity_min": 127,
+      "velocity_max": 127,
+      "velocity_mean": 127.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [],
+      "nominal_sustain_tl_gains_db": []
+    },
+    {
+      "song": "Drop Zone arcade edit",
+      "track": null,
+      "bank": 1,
+      "program": 7,
+      "layer": 0,
+      "instrument": "crash",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x63618",
+      "template_tl": 18,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 18,
+      "note_velocities": {
+        "127": 210
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "not separately captured",
+      "notes": 210,
+      "velocity_min": 127,
+      "velocity_max": 127,
+      "velocity_mean": 127.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [],
+      "nominal_sustain_tl_gains_db": []
+    },
+    {
+      "song": "Drop Zone arcade edit",
+      "track": null,
+      "bank": 1,
+      "program": 6,
+      "layer": 0,
+      "instrument": "open_hat",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x606b4",
+      "template_tl": 14,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 14,
+      "note_velocities": {
+        "127": 247
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "not separately captured",
+      "notes": 247,
+      "velocity_min": 127,
+      "velocity_max": 127,
+      "velocity_mean": 127.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [],
+      "nominal_sustain_tl_gains_db": []
+    },
+    {
+      "song": "Drop Zone arcade edit",
+      "track": null,
+      "bank": 1,
+      "program": 1,
+      "layer": 0,
+      "instrument": "muted_guitar",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x57c00",
+      "template_tl": 0,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 0,
+      "note_velocities": {
+        "65": 84,
+        "76": 1233
+      },
+      "lanes": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "not separately captured",
+      "notes": 1317,
+      "velocity_min": 65,
+      "velocity_max": 76,
+      "velocity_mean": 75.2984054669704,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [],
+      "nominal_sustain_tl_gains_db": []
+    },
+    {
+      "song": "Drop Zone arcade edit",
+      "track": null,
+      "bank": 1,
+      "program": 8,
+      "layer": 0,
+      "instrument": "ride",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x67b04",
+      "template_tl": 16,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 16,
+      "note_velocities": {
+        "127": 178
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "not separately captured",
+      "notes": 178,
+      "velocity_min": 127,
+      "velocity_max": 127,
+      "velocity_mean": 127.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [],
+      "nominal_sustain_tl_gains_db": []
+    },
+    {
+      "song": "Dance Metal Phase 1B",
+      "track": 1,
+      "bank": 1,
+      "program": 0,
+      "layer": 0,
+      "instrument": "open_guitar",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x52688",
+      "template_tl": 0,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 0,
+      "note_velocities": {
+        "90": 430
+      },
+      "lanes": [
+        0
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "TL partition verified by isolated reference/boost capture",
+      "notes": 430,
+      "velocity_min": 90,
+      "velocity_max": 90,
+      "velocity_mean": 90.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 37,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 10598
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -13.875
+      ]
+    },
+    {
+      "song": "Dance Metal Phase 1B",
+      "track": 3,
+      "bank": 1,
+      "program": 2,
+      "layer": 0,
+      "instrument": "bass",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x5a968",
+      "template_tl": 0,
+      "velocity_curve": 1,
+      "velocity_bytes": "19 10 3d 09 31 6c 13 5d 7c 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 0,
+      "note_velocities": {
+        "90": 344
+      },
+      "lanes": [
+        2
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 344,
+      "velocity_min": 90,
+      "velocity_max": 90,
+      "velocity_mean": 90.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 27,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 4725
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -10.125
+      ]
+    },
+    {
+      "song": "Dance Metal Phase 1B",
+      "track": 5,
+      "bank": 1,
+      "program": 7,
+      "layer": 0,
+      "instrument": "crash",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x63618",
+      "template_tl": 18,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 18,
+      "note_velocities": {
+        "90": 19
+      },
+      "lanes": [
+        7
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 19,
+      "velocity_min": 90,
+      "velocity_max": 90,
+      "velocity_mean": 90.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 55,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 171
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -20.625
+      ]
+    },
+    {
+      "song": "Dance Metal Phase 1B",
+      "track": 5,
+      "bank": 1,
+      "program": 4,
+      "layer": 0,
+      "instrument": "snare",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x5dfec",
+      "template_tl": 4,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 4,
+      "note_velocities": {
+        "90": 118
+      },
+      "lanes": [
+        5
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 118,
+      "velocity_min": 90,
+      "velocity_max": 90,
+      "velocity_mean": 90.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 41,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 1351
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -15.375
+      ]
+    },
+    {
+      "song": "Dance Metal Phase 1B",
+      "track": 5,
+      "bank": 1,
+      "program": 3,
+      "layer": 0,
+      "instrument": "kick",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x5bcfc",
+      "template_tl": 2,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 2,
+      "note_velocities": {
+        "90": 191
+      },
+      "lanes": [
+        4
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 191,
+      "velocity_min": 90,
+      "velocity_max": 90,
+      "velocity_mean": 90.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 39,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 2259
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -14.625
+      ]
+    },
+    {
+      "song": "Dance Metal Phase 1B",
+      "track": 2,
+      "bank": 1,
+      "program": 1,
+      "layer": 0,
+      "instrument": "muted_guitar",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x57c00",
+      "template_tl": 0,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 0,
+      "note_velocities": {
+        "90": 108
+      },
+      "lanes": [
+        1
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 108,
+      "velocity_min": 90,
+      "velocity_max": 90,
+      "velocity_mean": 90.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 37,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 1354
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -13.875
+      ]
+    },
+    {
+      "song": "Dance Metal Phase 1B",
+      "track": 5,
+      "bank": 1,
+      "program": 6,
+      "layer": 0,
+      "instrument": "open_hat",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x606b4",
+      "template_tl": 14,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 14,
+      "note_velocities": {
+        "90": 174
+      },
+      "lanes": [
+        6
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 174,
+      "velocity_min": 90,
+      "velocity_max": 90,
+      "velocity_mean": 90.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 51,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 2161
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -19.125
+      ]
+    },
+    {
+      "song": "Dance Metal Phase 1B",
+      "track": 4,
+      "bank": 7,
+      "program": 0,
+      "layer": 0,
+      "instrument": "open_guitar",
+      "descriptor": "assets/dance-metal/DANCELD.TON",
+      "pcm_address": "0x52688",
+      "template_tl": 0,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 0,
+      "note_velocities": {
+        "90": 208
+      },
+      "lanes": [
+        3
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        80
+      ],
+      "runtime_tl_observation": "TL partition verified by isolated reference/boost capture",
+      "notes": 208,
+      "velocity_min": 90,
+      "velocity_max": 90,
+      "velocity_mean": 90.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 37,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 10598
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -13.875
+      ]
+    },
+    {
+      "song": "Dance Metal Phase 1B",
+      "track": 4,
+      "bank": 7,
+      "program": 0,
+      "layer": 1,
+      "instrument": "open_guitar",
+      "descriptor": "assets/dance-metal/DANCELD.TON",
+      "pcm_address": "0x52688",
+      "template_tl": 44,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 44,
+      "note_velocities": {
+        "90": 208
+      },
+      "lanes": [
+        3
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        80
+      ],
+      "runtime_tl_observation": "TL partition verified by isolated reference/boost capture",
+      "notes": 208,
+      "velocity_min": 90,
+      "velocity_max": 90,
+      "velocity_mean": 90.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 79,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 3619
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -29.625
+      ]
+    },
+    {
+      "song": "Dance Metal Phase 1B",
+      "track": 5,
+      "bank": 1,
+      "program": 11,
+      "layer": 0,
+      "instrument": "mid_tom",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x71d50",
+      "template_tl": 7,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 7,
+      "note_velocities": {
+        "90": 6
+      },
+      "lanes": [
+        8
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 6,
+      "velocity_min": 90,
+      "velocity_max": 90,
+      "velocity_mean": 90.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 43,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 75
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -16.125
+      ]
+    },
+    {
+      "song": "Dance Metal Phase 1B",
+      "track": 5,
+      "bank": 1,
+      "program": 12,
+      "layer": 0,
+      "instrument": "low_tom",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x735c4",
+      "template_tl": 7,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 7,
+      "note_velocities": {
+        "90": 6
+      },
+      "lanes": [
+        9
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 6,
+      "velocity_min": 90,
+      "velocity_max": 90,
+      "velocity_mean": 90.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 43,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 75
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -16.125
+      ]
+    },
+    {
+      "song": "You Win (both routes)",
+      "track": 1,
+      "bank": 5,
+      "program": 0,
+      "layer": 0,
+      "instrument": "open_guitar",
+      "descriptor": "assets/bruce-victory/YOUWIN.SEQ@2112",
+      "pcm_address": "0x52688",
+      "template_tl": 5,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 5,
+      "note_velocities": {
+        "93": 1,
+        "99": 1,
+        "103": 1,
+        "106": 1,
+        "114": 2,
+        "115": 12
+      },
+      "lanes": [
+        0
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 18,
+      "velocity_min": 93,
+      "velocity_max": 115,
+      "velocity_mean": 111.61111111111111,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 31,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 285
+        },
+        {
+          "tl": 35,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 12
+        },
+        {
+          "tl": 37,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 22
+        },
+        {
+          "tl": 39,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 12
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -14.625,
+        -13.875,
+        -13.125,
+        -11.625
+      ]
+    },
+    {
+      "song": "You Win (both routes)",
+      "track": 2,
+      "bank": 5,
+      "program": 0,
+      "layer": 0,
+      "instrument": "open_guitar",
+      "descriptor": "assets/bruce-victory/YOUWIN.SEQ@2112",
+      "pcm_address": "0x52688",
+      "template_tl": 5,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 5,
+      "note_velocities": {
+        "93": 1,
+        "99": 1,
+        "103": 1,
+        "106": 1,
+        "114": 3,
+        "115": 12
+      },
+      "lanes": [
+        1,
+        2
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 19,
+      "velocity_min": 93,
+      "velocity_max": 115,
+      "velocity_mean": 111.73684210526316,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 31,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 285
+        },
+        {
+          "tl": 35,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 12
+        },
+        {
+          "tl": 37,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 22
+        },
+        {
+          "tl": 39,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 12
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -14.625,
+        -13.875,
+        -13.125,
+        -11.625
+      ]
+    },
+    {
+      "song": "You Win (both routes)",
+      "track": null,
+      "bank": 1,
+      "program": 2,
+      "layer": 0,
+      "instrument": "bass",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x5a968",
+      "template_tl": 0,
+      "velocity_curve": 1,
+      "velocity_bytes": "19 10 3d 09 31 6c 13 5d 7c 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 0,
+      "note_velocities": {
+        "123": 14
+      },
+      "lanes": [
+        4
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 14,
+      "velocity_min": 123,
+      "velocity_max": 123,
+      "velocity_mean": 123.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 27,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 154
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -10.125
+      ]
+    },
+    {
+      "song": "You Win (both routes)",
+      "track": null,
+      "bank": 1,
+      "program": 3,
+      "layer": 0,
+      "instrument": "kick",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x5bcfc",
+      "template_tl": 2,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 2,
+      "note_velocities": {
+        "123": 2,
+        "124": 1,
+        "125": 3,
+        "127": 4
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 10,
+      "velocity_min": 123,
+      "velocity_max": 127,
+      "velocity_mean": 125.3,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 29,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 44
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -10.875
+      ]
+    },
+    {
+      "song": "You Win (both routes)",
+      "track": null,
+      "bank": 5,
+      "program": 1,
+      "layer": 0,
+      "instrument": "crash",
+      "descriptor": "assets/bruce-victory/YOUWIN.SEQ@2112",
+      "pcm_address": "0x63618",
+      "template_tl": 2,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 2,
+      "note_velocities": {
+        "127": 4
+      },
+      "lanes": [
+        8,
+        9,
+        10
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 4,
+      "velocity_min": 127,
+      "velocity_max": 127,
+      "velocity_mean": 127.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 29,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 188
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -10.875
+      ]
+    },
+    {
+      "song": "You Win (both routes)",
+      "track": null,
+      "bank": 1,
+      "program": 4,
+      "layer": 0,
+      "instrument": "snare",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x5dfec",
+      "template_tl": 4,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 4,
+      "note_velocities": {
+        "127": 5
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 5,
+      "velocity_min": 127,
+      "velocity_max": 127,
+      "velocity_mean": 127.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 31,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 26
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -11.625
+      ]
+    },
+    {
+      "song": "You Win (both routes)",
+      "track": null,
+      "bank": 5,
+      "program": 2,
+      "layer": 0,
+      "instrument": "china",
+      "descriptor": "assets/bruce-victory/YOUWIN.SEQ@2112",
+      "pcm_address": "0x6bff0",
+      "template_tl": 2,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 2,
+      "note_velocities": {
+        "127": 1
+      },
+      "lanes": [
+        8
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 1,
+      "velocity_min": 127,
+      "velocity_max": 127,
+      "velocity_mean": 127.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 29,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 47
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -10.875
+      ]
+    },
+    {
+      "song": "You Win (both routes)",
+      "track": null,
+      "bank": 1,
+      "program": 10,
+      "layer": 0,
+      "instrument": "high_tom",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x704dc",
+      "template_tl": 7,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 7,
+      "note_velocities": {
+        "125": 1,
+        "127": 3
+      },
+      "lanes": [
+        12,
+        13
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 4,
+      "velocity_min": 125,
+      "velocity_max": 127,
+      "velocity_mean": 126.5,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 33,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 14
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -12.375
+      ]
+    },
+    {
+      "song": "You Win (both routes)",
+      "track": null,
+      "bank": 1,
+      "program": 11,
+      "layer": 0,
+      "instrument": "mid_tom",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x71d50",
+      "template_tl": 7,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 7,
+      "note_velocities": {
+        "127": 2
+      },
+      "lanes": [
+        12
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 2,
+      "velocity_min": 127,
+      "velocity_max": 127,
+      "velocity_mean": 127.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 33,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 10
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -12.375
+      ]
+    },
+    {
+      "song": "You Win (both routes)",
+      "track": null,
+      "bank": 1,
+      "program": 12,
+      "layer": 0,
+      "instrument": "low_tom",
+      "descriptor": "assets/cd/STAGE.TON",
+      "pcm_address": "0x735c4",
+      "template_tl": 7,
+      "velocity_curve": 0,
+      "velocity_bytes": "19 10 36 09 31 66 13 5d 7a 2b",
+      "bend_limit": 12,
+      "ar": 31,
+      "d1r": 0,
+      "d2r": 0,
+      "rr": 31,
+      "dl": 0,
+      "native_direct_send": 7,
+      "native_pan": 0,
+      "attenuation_register_template": 7,
+      "note_velocities": {
+        "127": 1
+      },
+      "lanes": [
+        12
+      ],
+      "cc7": [
+        127
+      ],
+      "cc11": [
+        127
+      ],
+      "cc10": [
+        64
+      ],
+      "runtime_tl_observation": "observed by physical sample address, pooled across lanes",
+      "notes": 1,
+      "velocity_min": 127,
+      "velocity_max": 127,
+      "velocity_mean": 127.0,
+      "sequence_volume": 108,
+      "master_mvol": 15,
+      "runtime": [
+        {
+          "tl": 33,
+          "dipan": 0,
+          "disdl": 7,
+          "keyed_slot_frames": 4
+        }
+      ],
+      "nominal_sustain_tl_gains_db": [
+        -12.375
+      ]
+    }
+  ],
+  "captures": {
+    "Drop Zone street": {
+      "window_frames": [
+        90,
+        12700
+      ],
+      "peak_keyed_slots": 15,
+      "by_address": {
+        "0x52688": [
+          {
+            "tl": 39,
+            "dipan": 4,
+            "disdl": 7,
+            "keyed_slot_frames": 20
+          },
+          {
+            "tl": 39,
+            "dipan": 19,
+            "disdl": 7,
+            "keyed_slot_frames": 21
+          },
+          {
+            "tl": 51,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 9507
+          },
+          {
+            "tl": 51,
+            "dipan": 4,
+            "disdl": 7,
+            "keyed_slot_frames": 1379
+          },
+          {
+            "tl": 51,
+            "dipan": 19,
+            "disdl": 7,
+            "keyed_slot_frames": 1321
+          },
+          {
+            "tl": 61,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 634
+          },
+          {
+            "tl": 69,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 35
+          },
+          {
+            "tl": 69,
+            "dipan": 4,
+            "disdl": 7,
+            "keyed_slot_frames": 6
+          },
+          {
+            "tl": 69,
+            "dipan": 19,
+            "disdl": 7,
+            "keyed_slot_frames": 5
+          },
+          {
+            "tl": 75,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 18
+          }
+        ],
+        "0x57c00": [
+          {
+            "tl": 51,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 11079
+          },
+          {
+            "tl": 61,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 226
+          }
+        ],
+        "0x5a968": [
+          {
+            "tl": 39,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 10049
+          },
+          {
+            "tl": 57,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 6
+          },
+          {
+            "tl": 61,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 269
+          }
+        ],
+        "0x5bcfc": [
+          {
+            "tl": 29,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 14181
+          },
+          {
+            "tl": 31,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 365
+          },
+          {
+            "tl": 33,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 459
+          },
+          {
+            "tl": 35,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 305
+          },
+          {
+            "tl": 37,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 171
+          },
+          {
+            "tl": 39,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 85
+          }
+        ],
+        "0x5dfec": [
+          {
+            "tl": 31,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 8589
+          },
+          {
+            "tl": 41,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 11
+          },
+          {
+            "tl": 73,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 92
+          },
+          {
+            "tl": 114,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 107
+          },
+          {
+            "tl": 148,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 105
+          }
+        ],
+        "0x606b4": [
+          {
+            "tl": 41,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 6437
+          }
+        ],
+        "0x63618": [
+          {
+            "tl": 45,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 7102
+          }
+        ],
+        "0x67b04": [
+          {
+            "tl": 43,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 6723
+          }
+        ],
+        "0x6bff0": [
+          {
+            "tl": 45,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 2477
+          }
+        ],
+        "0x704dc": [
+          {
+            "tl": 33,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 312
+          }
+        ],
+        "0x71d50": [
+          {
+            "tl": 33,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 274
+          }
+        ],
+        "0x735c4": [
+          {
+            "tl": 33,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 515
+          }
+        ]
+      }
+    },
+    "Dance Metal Phase 1B": {
+      "window_frames": [
+        266,
+        5336
+      ],
+      "peak_keyed_slots": 9,
+      "by_address": {
+        "0x52688": [
+          {
+            "tl": 37,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 10598
+          },
+          {
+            "tl": 79,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 3619
+          }
+        ],
+        "0x57c00": [
+          {
+            "tl": 37,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 1354
+          }
+        ],
+        "0x5a968": [
+          {
+            "tl": 27,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 4725
+          }
+        ],
+        "0x5bcfc": [
+          {
+            "tl": 39,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 2259
+          }
+        ],
+        "0x5dfec": [
+          {
+            "tl": 41,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 1351
+          }
+        ],
+        "0x606b4": [
+          {
+            "tl": 51,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 2161
+          }
+        ],
+        "0x63618": [
+          {
+            "tl": 55,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 171
+          }
+        ],
+        "0x71d50": [
+          {
+            "tl": 43,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 75
+          }
+        ],
+        "0x735c4": [
+          {
+            "tl": 43,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 75
+          }
+        ]
+      }
+    },
+    "You Win (both routes)": {
+      "window_frames": [
+        5626,
+        5814
+      ],
+      "peak_keyed_slots": 7,
+      "by_address": {
+        "0x52688": [
+          {
+            "tl": 31,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 285
+          },
+          {
+            "tl": 35,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 12
+          },
+          {
+            "tl": 37,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 22
+          },
+          {
+            "tl": 39,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 12
+          }
+        ],
+        "0x5a968": [
+          {
+            "tl": 27,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 154
+          }
+        ],
+        "0x5bcfc": [
+          {
+            "tl": 29,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 44
+          }
+        ],
+        "0x5dfec": [
+          {
+            "tl": 31,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 26
+          }
+        ],
+        "0x63618": [
+          {
+            "tl": 29,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 188
+          }
+        ],
+        "0x6bff0": [
+          {
+            "tl": 29,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 47
+          }
+        ],
+        "0x704dc": [
+          {
+            "tl": 33,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 14
+          }
+        ],
+        "0x71d50": [
+          {
+            "tl": 33,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 10
+          }
+        ],
+        "0x735c4": [
+          {
+            "tl": 33,
+            "dipan": 0,
+            "disdl": 7,
+            "keyed_slot_frames": 4
+          }
+        ]
+      }
+    }
+  },
+  "emulator_revision": "8926b0c6c347f8c5c755911ddb0ac695420ffbf8",
+  "driver": {
+    "sdk_revision": "556d081146211b6a1cfa6591d70f9487d406758b",
+    "source_path": "Compiler/COMMON/SGL_302j/INC/SDDRVS.DAT",
+    "version": "2.10",
+    "bytes_loaded": 26610,
+    "sha256_loaded": "68890ee4a49fd0c341bc3f0a48643e4db4b175df0b0d7dacfeb88306340052b6"
+  }
+}
