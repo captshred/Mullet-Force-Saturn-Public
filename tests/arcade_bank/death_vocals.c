@@ -31,9 +31,9 @@ static unsigned starts[2], stops, channel_mask, rejected, bank_writes, volume_wr
 static unsigned ball_starts, ball_stops, ball_channels, ball_banks;
 static unsigned impact_at[2], impact_stops, vocal_at[2];
 static int verify_mix;
-static unsigned finale_starts, arcade_continues;
+static unsigned finale_starts, arcade_starts, dance_starts, music_stops;
 static unsigned modes[8];
-static int delayed_pause;
+static int delayed_stop, reject_dance;
 
 int SND_SetSeqVl(int port,int volume,int fade)
 {
@@ -42,15 +42,28 @@ int SND_SetSeqVl(int port,int volume,int fade)
         assert(volume==105);
         ++volume_writes;
     } else if(port==FINALE_PORT)assert(volume==MF_YOUWIN_VOLUME);
+    else if(!port)assert(volume==MF_MUSIC_VOLUME);
     else assert((port==5 || port==6) && volume==MF_SFX_VOLUME);
     return SND_RET_SET;
 }
 
 int SND_StartSeq(int port,int bank,int song,int priority)
 {
+    if(!port) {
+        assert(!song && priority==MF_MUSIC_PRIORITY && modes[0]==SND_MD_STOP);
+        if(bank==MF_DANCE_SEQ_BANK) {
+            if(reject_dance) {--reject_dance;return 1;}
+            ++dance_starts;
+        } else {
+            assert(bank==1);
+            ++arcade_starts;
+        }
+        modes[0]=SND_MD_PLAY;
+        return SND_RET_SET;
+    }
     if(port==FINALE_PORT) {
         assert(bank==FINALE_BANK && !song && priority==MF_MUSIC_PRIORITY);
-        assert(modes[0]==SND_MD_PLAY_PS);
+        assert(modes[0]==SND_MD_STOP);
         modes[port]=SND_MD_PLAY;
         ++finale_starts;
         return SND_RET_SET;
@@ -61,18 +74,22 @@ int SND_StartSeq(int port,int bank,int song,int priority)
 }
 int SND_StopSeq(int port)
 {
+    if(!port) {
+        ++music_stops;
+        if(!delayed_stop)modes[0]=SND_MD_STOP;
+        return SND_RET_SET;
+    }
     assert(port==5);
     ++impact_stops;
     return SND_RET_SET;
 }
 int SND_PauseSeq(int port)
 {
-    if(port!=0 || !delayed_pause)modes[port]=SND_MD_PLAY_PS;
+    modes[port]=SND_MD_PLAY_PS;
     return SND_RET_SET;
 }
 int SND_ContSeq(int port)
 {
-    if(!port)++arcade_continues;
     modes[port]=SND_MD_PLAY;
     return SND_RET_SET;
 }
@@ -192,13 +209,30 @@ int main(void)
 
     modes[0]=SND_MD_PLAY;
     modes[FINALE_PORT]=SND_MD_STOP;
-    delayed_pause=1;
+    reject_dance=1;
+    mf_music_beach_intro();
+    dance_service(0);
+    assert(dance==DANCE_START && music_stops==1 && !dance_starts);
+    mf_music_beach_intro();
+    dance_service(0);
+    assert(dance==DANCE_PLAY && music_stops==1 && dance_starts==1);
+    dance_service(0);
+    assert(dance_starts==1);
+    dance_service(1);
+    assert(modes[0]==SND_MD_PLAY_PS);
+    dance_service(0);
+    assert(modes[0]==SND_MD_PLAY && dance_starts==1);
+    puts("PASS Dance Metal: ordered handoff, start retry, one intro, pause and continue");
+
+    delayed_stop=1;
     mf_music_beach_finale();
     finale_service(100,1,0);
-    assert(finale==FINALE_START && !finale_starts);
-    modes[0]=SND_MD_PLAY_PS;
-    delayed_pause=0;
+    assert(dance==DANCE_IDLE && finale==FINALE_START && music_stops==2 && !finale_starts);
     finale_service(101,1,0);
+    assert(!finale_starts && music_stops==2);
+    modes[0]=SND_MD_STOP;
+    delayed_stop=0;
+    finale_service(102,1,0);
     mf_music_beach_finale();
     assert(finale_starts==1 && mf_music_beach_finale_hold());
     finale_service(120,1,1);
@@ -207,9 +241,9 @@ int main(void)
     assert(modes[FINALE_PORT]==SND_MD_PLAY);
     modes[FINALE_PORT]=SND_MD_STOP;
     finale_service(300,160,0);
-    assert(mf_music_beach_finale_hold() && !arcade_continues);
-    finale_service(312,12,0);
-    assert(!mf_music_beach_finale_hold() && arcade_continues==1);
+    assert(mf_music_beach_finale_hold() && !arcade_starts);
+    finale_service(313,13,0);
+    assert(!mf_music_beach_finale_hold() && arcade_starts==1);
     assert(finale_starts==1 && modes[0]==SND_MD_PLAY);
-    puts("PASS finale: wait for arcade pause, one start, pause/continue, full decay and resume existing sequence");
+    puts("PASS finale: retire Dance Metal, one You Win, pause/continue, full decay and restart arcade theme");
 }

@@ -340,7 +340,8 @@ if [[ $eugene_combat == 1 ]]; then
     sha256sum assets/eugene/EUGENE[01].BIN tools/pack-eugene.py \
       assets/bruce-victory/{YOUWIN.SEQ,CHUG.TON,manifest.json} tools/pack-bruce-victory-chug.py \
       assets/arcade-death-vocals/{DEATHVOX.TON,manifest.json} tools/pack-arcade-death-vocals.py \
-      assets/arcade-dance-floor/{ARHYBRID,DANCEWAL,DJWALL,DJSTAGE,DJSHINE,NEONBALL,VPOSE}.BIN tools/pack-arcade-dance-floor.py assets/arcade-dance-floor/BALLHIT.TON tools/pack-beach-contact.py >> build/SOURCE-SHA256SUMS.txt
+      assets/arcade-dance-floor/{ARHYBRID,DANCEWAL,DJWALL,DJSTAGE,DJSHINE,NEONBALL,VPOSE}.BIN tools/pack-arcade-dance-floor.py assets/arcade-dance-floor/BALLHIT.TON tools/pack-beach-contact.py \
+      assets/dance-metal/{DANCELP.SEQ,DANCELD.TON} src/dance_metal_data.h tools/dance-metal/phase1b.py >> build/SOURCE-SHA256SUMS.txt
 fi
 source_hash=$(sha256sum build/SOURCE-SHA256SUMS.txt | cut -d' ' -f1)
 printf '#define MF_BUILD_SOURCE "%s"\n' "$source_hash" >> build/build-info.h
@@ -544,6 +545,7 @@ if [[ ${MF_NOAH_RUN:-0} == 1 ]]; then
               assets/arcade-dance-floor/{ARHYBRID,DJWALL,DJSTAGE,DJSHINE,NEONBALL,VPOSE}.BIN build/cd/COMBAT/
             cp assets/arcade-dance-floor/BALLHIT.TON build/cd/COMBAT/
             cp assets/bruce-victory/{YOUWIN.SEQ,CHUG.TON} build/cd/COMBAT/
+            cp assets/dance-metal/{DANCELP.SEQ,DANCELD.TON} build/cd/COMBAT/
             arcade_bank_args+=(--eugene)
             printf 'Eugene Combat Phase B: enabled\n' >> build/BUILD-INFO.txt
         fi

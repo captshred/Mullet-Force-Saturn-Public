@@ -9,6 +9,7 @@
 #include "bruce_victory_audio_data.h"
 #if MF_ARCADE_HYBRID
 #include "beach_contact_data.h"
+#include "dance_metal_data.h"
 #endif
 #endif
 #if MF_MEGA_ARCADE
@@ -45,10 +46,12 @@ static struct { unsigned end; unsigned char phase; } chug[2];
 enum { BALL_HIT_BANK=6, BALL_HIT_FIRST_CHANNEL=5, BALL_HIT_VOICES=3 };
 static struct { unsigned until; unsigned char phase; } ball_voice[BALL_HIT_VOICES];
 static unsigned char ball_pending;
-/* Control 3 normally carries world impacts. Results own it until the arcade
-   sequence on control 0 has continued. Leave the dry MIDI controls alone. */
+/* Control 0 owns both arcade and round music. Results borrow control 3
+   for You Win after Dance Metal retires. Leave the dry MIDI controls alone. */
+enum { DANCE_IDLE, DANCE_STOP_ARCADE, DANCE_START, DANCE_PLAY };
+static unsigned char dance, dance_paused;
 enum { FINALE_PORT=3, FINALE_BANK=3 };
-enum { FINALE_IDLE, FINALE_PAUSE, FINALE_START, FINALE_PLAY, FINALE_RESUME, FINALE_DONE };
+enum { FINALE_IDLE, FINALE_STOP, FINALE_START, FINALE_PLAY, FINALE_RESUME, FINALE_DONE };
 static unsigned char finale, finale_paused;
 static unsigned finale_at;
 
@@ -197,6 +200,10 @@ _Static_assert(CHUG_ADDR+MF_CHUG_BYTES<=0x80000 && MF_YOUWIN_BYTES<=MF_STAGE_SEQ
 #if MF_ARCADE_HYBRID
 enum { BALL_HIT_ADDR=CHUG_ADDR+MF_CHUG_BYTES,
        FINALE_ADDR=BALL_HIT_ADDR+MF_BALL_HIT_TONE_BYTES };
+_Static_assert(MF_DANCE_SEQ_ADDR>=0x1c580u &&
+               MF_DANCE_SEQ_ADDR+MF_DANCE_SEQ_BYTES<=MF_DANCE_LEAD_ADDR &&
+               MF_DANCE_LEAD_ADDR+MF_DANCE_LEAD_BYTES<=MF_FX_SEQ_ADDR,
+               "Dance Metal must fit the idle PCM/work region");
 _Static_assert(FINALE_ADDR+MF_YOUWIN_BYTES<=0x80000u,"Finale sequence exceeds SCSP tail");
 _Static_assert(BALL_HIT_ADDR+MF_BALL_HIT_TONE_BYTES<=0x80000u,"Ball tone exceeds SCSP tail");
 _Static_assert(BALL_HIT_FIRST_CHANNEL>=DEATH_VOCAL_CHANNELS+2 &&
@@ -433,7 +440,7 @@ int mf_music_init(void)
     /* Preserve all six stock map entries. One more describes the standalone
        vehicle bank. Padding covers the SDK's word-sized initialization copy. */
 #if MF_ARCADE_HYBRID
-    unsigned int extended_map[52]={0};
+    unsigned int extended_map[60]={0};
 #elif MF_ARCADE_DEATH_VOCALS
     unsigned int extended_map[44]={0};
 #else
@@ -459,6 +466,10 @@ int mf_music_init(void)
         0x80,0,MF_BALL_HIT_TONE_BYTES>>8,MF_BALL_HIT_TONE_BYTES&255,
         0x10|FINALE_BANK,FINALE_ADDR>>16,(FINALE_ADDR>>8)&255,FINALE_ADDR&255,
         0x80,0,MF_YOUWIN_BYTES>>8,MF_YOUWIN_BYTES&255,
+        0x10|MF_DANCE_SEQ_BANK,MF_DANCE_SEQ_ADDR>>16,(MF_DANCE_SEQ_ADDR>>8)&255,MF_DANCE_SEQ_ADDR&255,
+        0x80,0,MF_DANCE_SEQ_BYTES>>8,MF_DANCE_SEQ_BYTES&255,
+        MF_DANCE_LEAD_BANK,MF_DANCE_LEAD_ADDR>>16,(MF_DANCE_LEAD_ADDR>>8)&255,MF_DANCE_LEAD_ADDR&255,
+        0x80,0,MF_DANCE_LEAD_BYTES>>8,MF_DANCE_LEAD_BYTES&255,
 #endif
 #endif
         0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff
@@ -517,6 +528,11 @@ int mf_music_init(void)
     int ball_bytes=0;
     char *ball_tone=jo_fs_read_file_in_dir("BALLHIT.TON","COMBAT",&ball_bytes);
     ok=upload_data(ball_tone,ball_bytes,MF_BALL_HIT_TONE_BYTES,BALL_HIT_ADDR)&&ok;
+    int dance_bytes=0;
+    char *dance_data=jo_fs_read_file_in_dir("DANCELP.SEQ","COMBAT",&dance_bytes);
+    ok=upload_data(dance_data,dance_bytes,MF_DANCE_SEQ_BYTES,MF_DANCE_SEQ_ADDR)&&ok;
+    dance_data=jo_fs_read_file_in_dir("DANCELD.TON","COMBAT",&dance_bytes);
+    ok=upload_data(dance_data,dance_bytes,MF_DANCE_LEAD_BYTES,MF_DANCE_LEAD_ADDR)&&ok;
 #endif
     if(win_score)jo_free(win_score);
     int win_bytes=0;
@@ -532,6 +548,8 @@ int mf_music_init(void)
         slDMAWait();
     }
     finale=FINALE_IDLE;
+    dance=DANCE_IDLE;
+    dance_paused=0;
 #endif
     win_state=win_loaded=win_paused=bruce_final_done=arcade_exit_prepared=0;
 #endif
@@ -669,6 +687,8 @@ int mf_music_set_arcade(int interior)
         win_state=WIN_IDLE;
 #if MF_ARCADE_HYBRID
         finale=FINALE_IDLE;
+        dance=DANCE_IDLE;
+        dance_paused=0;
 #endif
 #endif
     }
@@ -750,10 +770,31 @@ static void win_service(unsigned now,unsigned elapsed,int paused,int protected)
 }
 
 #if MF_ARCADE_HYBRID
+void mf_music_beach_intro(void)
+{
+    if(ready && arcade_sequence && music_state==MUSIC_ARCADE &&
+       dance==DANCE_IDLE && finale==FINALE_IDLE)
+        dance=DANCE_STOP_ARCADE;
+}
+
+static __attribute__((noinline,optimize("Os"))) void dance_service(int paused)
+{
+    if(!paused && dance==DANCE_STOP_ARCADE && SND_StopSeq(0)==SND_RET_SET)
+        dance=DANCE_START;
+    /* Driver commands are consumed in queue order. A rejected start retries
+       without issuing another stop or retriggering an accepted song. */
+    if(!paused && dance==DANCE_START &&
+       SND_StartSeq(0,MF_DANCE_SEQ_BANK,0,MF_MUSIC_PRIORITY)==SND_RET_SET)
+        dance=DANCE_PLAY;
+    if(dance==DANCE_PLAY && paused!=dance_paused &&
+       (paused?SND_PauseSeq(0):SND_ContSeq(0))==SND_RET_SET)
+        dance_paused=paused;
+}
+
 void mf_music_beach_finale(void)
 {
     if(ready && arcade_sequence && music_state==MUSIC_ARCADE && finale==FINALE_IDLE)
-        finale=FINALE_PAUSE;
+        finale=FINALE_STOP;
 }
 
 int mf_music_beach_finale_hold(void)
@@ -764,11 +805,15 @@ int mf_music_beach_finale_hold(void)
 static __attribute__((noinline,optimize("Os"))) void finale_service(unsigned now,unsigned elapsed,int paused)
 {
     SndSeqStat status;
-    if(finale==FINALE_PAUSE && !paused &&
-       SND_PauseSeq(0)==SND_RET_SET)finale=FINALE_START;
-    if(finale==FINALE_START && !paused) {
+    if(finale==FINALE_STOP && !paused && SND_StopSeq(0)==SND_RET_SET) {
+        dance=DANCE_IDLE;
+        dance_paused=0;
+        finale_at=now;
+        finale=FINALE_START;
+    }
+    if(finale==FINALE_START && !paused && now!=finale_at) {
         SND_GetSeqStat(&status,0);
-        if(SND_SEQ_STAT_MODE(status)!=SND_MD_PLAY_PS)return;
+        if(SND_SEQ_STAT_MODE(status)!=SND_MD_STOP)return;
         SND_GetSeqStat(&status,FINALE_PORT);
         if(SND_SEQ_STAT_MODE(status)!=SND_MD_STOP)return;
         if(SND_SetSeqVl(FINALE_PORT,MF_YOUWIN_VOLUME,0)!=SND_RET_SET ||
@@ -787,7 +832,7 @@ static __attribute__((noinline,optimize("Os"))) void finale_service(unsigned now
         SND_GetSeqStat(&status,FINALE_PORT);
         if(SND_SEQ_STAT_MODE(status)==SND_MD_STOP)finale=FINALE_RESUME;
     }
-    if(finale==FINALE_RESUME && !paused && SND_ContSeq(0)==SND_RET_SET)
+    if(finale==FINALE_RESUME && !paused && start_music(0))
         finale=FINALE_DONE;
 }
 
@@ -976,6 +1021,8 @@ int mf_music_section_reset(unsigned now, int post_bruce)
     arcade_exit_prepared=1;
 #if MF_ARCADE_HYBRID
     finale=FINALE_IDLE;
+    dance=DANCE_IDLE;
+    dance_paused=0;
 #endif
     win_state=WIN_IDLE;
     win_loaded=win_paused=bruce_final_done=0;
@@ -1045,6 +1092,7 @@ void mf_music_update(int started,int paused,int events,unsigned int now)
     update_music(1,music_events);
 #if MF_ARCADE_HYBRID
     if(mf_music_beach_finale_hold())finale_service(now,elapsed,paused);
+    else if(dance!=DANCE_IDLE)dance_service(paused);
 #endif
     /* Hiss is stopped above. Pause/resume owns SFX ports1..6; music control0 keeps running. */
     if(paused!=paused_state || pause_target>=0) {

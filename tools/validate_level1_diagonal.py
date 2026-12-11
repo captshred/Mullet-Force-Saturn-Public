@@ -306,10 +306,23 @@ def validate_hq_scope():
     if subprocess.run(["git", "cat-file", "-e", APPROVED_HILL], cwd=ROOT, capture_output=True).returncode:
         git("fetch", "--no-tags", "--depth=1", "origin", APPROVED_HILL)
     changed = protected_changes(APPROVED_HILL)
+    dance_metal = {
+        "assets/dance-metal/DANCE.SEQ", "assets/dance-metal/validation.json",
+        "assets/dance-metal/DANCELP.SEQ", "assets/dance-metal/DANCELD.TON",
+        "docs/dance-metal/README.md", "docs/dance-metal/emulator-validation.json",
+        "docs/dance-metal/phase1b.md", "docs/dance-metal/phase1b-audit.json",
+        "downloads/dance-metal/dance-metal-phase1b.flac",
+        "downloads/dance-metal/dance-metal-listening.zip",
+        "downloads/dance-metal/dance-metal-saturn.flac",
+        "src/dance_metal_data.h", "tests/arcade_bank/death_vocals.c",
+        "tools/dance-metal/build-listening-disc.sh", "tools/dance-metal/convert.py",
+        "tools/dance-metal/listening-main.c", "tools/dance-metal/listening.mk",
+        "tools/dance-metal/phase1b.py",
+    }
     import drop_zone_sequence
     import level1_housekeeping
     scope = (
-        HQ_DELTA | DJ_STAGE_INSTALL | DJ_STAGE_TOOLING | bruce_scope() | drop_zone_sequence.SCOPE
+        HQ_DELTA | dance_metal | DJ_STAGE_INSTALL | DJ_STAGE_TOOLING | bruce_scope() | drop_zone_sequence.SCOPE
         | level1_housekeeping.SCOPE | ARCADE_ENEMY_BANK_PHASE_B_DELTA | ROXIE_COMBAT_PHASE_C_DELTA | EUGENE_COMBAT_PHASE_B_DELTA | ARCADE_EXPANSION_DELTA | CLOSED_HAT_DELTA
         | ARCADE_HYBRID_PHASE1A_DELTA | ARCADE_DEATH_VOCALS_PHASE1A_DELTA | DANCE_FLOOR_PHASE3A_DELTA | DANCE_FLOOR_PHASE3B_DELTA | BRUCE_VICTORY_CHUG_DELTA
     )

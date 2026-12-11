@@ -1636,6 +1636,9 @@ static void update(void)
         /* Keep the last results tick until audio has queued the arcade resume. */
         if(game.beach.results==1 && mf_music_beach_finale_hold())++game.beach.results;
 #endif
+#if MF_ARCADE_HYBRID
+        int beach_phase=game.beach.phase;
+#endif
         MF_PERF_BEGIN(logic_start);
         mf_game_step_inputs(&game,held,pressed,(sampled_input[0].connected?1u:0u)|(sampled_input[1].connected?2u:0u));
 #if MF_DEV_MODE
@@ -1659,6 +1662,8 @@ static void update(void)
 #if MF_ARCADE_DEATH_VOCALS
         mf_music_enemy_defeats(game.enemy_death_vocals);
 #if MF_ARCADE_HYBRID
+        if(beach_phase==BEACH_WAIT && game.beach.phase==BEACH_INTRO)
+            mf_music_beach_intro();
         mf_music_beach_hits(game.beach.hit_events);
         if(game.beach.results==MF_BEACH_RESULTS_TICKS)mf_music_beach_finale();
 #endif
