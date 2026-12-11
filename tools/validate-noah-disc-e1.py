@@ -165,8 +165,10 @@ def eugene_payloads():
     sys.path.insert(0, str(root.parents[1] / "tools/dance-metal"))
     from phase1b import payloads as approved_dance_payloads
     from phase1d import payloads as rebalanced_payloads
+    from phase1e import payloads as sustain_payloads
     files.update(approved_dance_payloads())
     files.update(rebalanced_payloads())
+    files.update(sustain_payloads())
     return files
 
 
