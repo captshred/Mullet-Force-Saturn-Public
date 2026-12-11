@@ -13,6 +13,10 @@ int mf_parallax_load(void);
 #if MF_MEGA_ARCADE
 int mf_parallax_set_arcade(int interior, unsigned short *palette);
 #endif
+#if MF_ARCADE_HYBRID
+int mf_parallax_set_stair(unsigned short *palette);
+void mf_parallax_stair_draw(int x,int y);
+#endif
 int mf_parallax_enter(void);
 void mf_parallax_leave(void);
 int mf_parallax_active(void);

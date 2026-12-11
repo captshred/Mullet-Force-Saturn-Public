@@ -155,7 +155,8 @@ int jo_sprite_add(const jo_img *im)
         assert(im->width==mf_stair_texture_size[material][0] &&
                im->height==mf_stair_texture_size[material][1]);
         const unsigned char *data=(const unsigned char *)im->data;
-        for(unsigned i=0;i<im->width*im->height*2u;i+=2)assert(data[i]&0x80);
+        for(unsigned i=0;i<im->width*im->height*2u;i+=2)
+            assert((data[i]&0x80) || (material==MF_STAIR_POST && !data[i] && !data[i+1]));
         return push(im->width,im->height,COL_32K);
     }
     static const int dimensions[4][2]={{88,5},{88,8},{72,8},{24,27}};
@@ -740,7 +741,7 @@ int main(void)
     assert(last+1==MF_SHARED_DEFS+MF_STAIR_MATERIALS);
     assert(end-0x10000==MF_SHARED_BYTES+MF_STAIR_TEXTURE_BYTES);
     swap(&mf_arcade_bank_spec);
-    assert(!mf_stair_texture[MF_STAIR_WALL] && last+1==226);
+    assert(!mf_stair_texture[MF_STAIR_TREAD_MAT] && last+1==226);
     swap(&mf_stair_bank_spec); /* live room entry retires the arcade suffix */
     assert(last+1==MF_SHARED_DEFS+MF_STAIR_MATERIALS && mf_stair_texture[MF_STAIR_DOOR]);
     swap(&street);

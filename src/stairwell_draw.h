@@ -14,6 +14,7 @@ static void stair_submit(SPRITE *quad,int appearance,int key)
     quad->PMOD=ECdis|SPdis;
     if(appearance<MF_STAIR_MATERIALS && mf_stair_texture[appearance]) {
         quad->CTRL=FUNC_Texture;
+        if(appearance==MF_STAIR_POST)quad->PMOD=ECdis;
         quad->PMOD|=5<<3; /* RGB555 replacement, with all source pixels opaque. */
         quad->SRCA=mf_stair_texture[appearance];
         quad->SIZE=mf_stair_texture_cmd_size(appearance);
@@ -40,43 +41,24 @@ static __attribute__((noinline)) void stair_quad(mf_stair_point a,mf_stair_point
     stair_submit(&quad,appearance,key);
 }
 
-static void stair_screen_tile(int x,int y,int w,int h,int appearance,int key)
-{
-    SPRITE tile={.XA=x,.YA=y,.XB=x+w-1,.YB=y,.XC=x+w-1,.YC=y+h-1,.XD=x,.YD=y+h-1};
-    stair_submit(&tile,appearance,key);
-}
-
-static __attribute__((noinline)) void stair_wall(stair_view camera)
-{
-    int xscroll=camera.x/2,yscroll=camera.y;
-    for(int y=-120+(yscroll%64)-64;y<120;y+=64)
-        for(int x=-160-(xscroll%64);x<160;x+=64)
-            stair_screen_tile(x,y,64,64,MF_STAIR_WALL,900);
-    for(int row=0;row<4;row++) {
-        int x=(row&1?92:288)-160-xscroll,y=yscroll-82-row*129;
-        stair_screen_tile(x,y,40,20,MF_STAIR_LAMP,896);
-    }
-}
-
 static __attribute__((noinline)) void stair_rail(mf_stair_point a,mf_stair_point b,
                                                 int post,int key,stair_view camera)
 {
     if(post){
         mf_stair_point right=a,top=a,top_right=a;
-        right.x+=3;top_right.x+=3;
-        top.elevation+=23;top_right.elevation+=23;
-        stair_quad(top,top_right,right,a,0x9ccd,key,camera);
+        right.x+=6;top_right.x+=6;
+        top.elevation+=MF_STAIR_RAIL_HEIGHT;top_right.elevation+=MF_STAIR_RAIL_HEIGHT;
+        stair_quad(top,top_right,right,a,MF_STAIR_POST,key,camera);
     }
-    a.elevation+=23;b.elevation+=23;
+    a.elevation+=MF_STAIR_RAIL_HEIGHT;b.elevation+=MF_STAIR_RAIL_HEIGHT;
     mf_stair_point low_a=a,low_b=b;
-    low_a.elevation-=3;low_b.elevation-=3;
-    stair_quad(a,b,low_b,low_a,0xc8f7,key-1,camera);
+    low_a.elevation-=4;low_b.elevation-=4;
+    stair_quad(a,b,low_b,low_a,MF_STAIR_RAIL,key-1,camera);
 }
 
 static __attribute__((noinline)) void stairwell_draw(int camera_x,int camera_y)
 {
     stair_view camera={camera_x,camera_y};
-    stair_wall(camera);
     for(int edge=0;edge<MF_STAIR_EDGES;edge++) {
         mf_stair_point first=mf_stair_nodes[edge],last=mf_stair_nodes[edge+1];
         int flight=first.elevation!=last.elevation;

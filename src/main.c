@@ -904,7 +904,10 @@ static void draw_game(void)
     if (dev_camera >= 0) camera = dev_camera;
 #endif
 #if MF_ARCADE_HYBRID
-    if(game.stairwell)stairwell_draw(game.stair_camera_x,game.camera);
+    if(game.stairwell) {
+        mf_parallax_stair_draw(game.stair_camera_x,game.camera);
+        stairwell_draw(game.stair_camera_x,game.camera);
+    }
     else
 #endif
     mf_street_draw(street,street_palette.id,camera);
@@ -1405,6 +1408,16 @@ static void update(void)
         if (mf_music_section_reset(now, dev_target == MF_SECTION_APRON)) {
             current_section = (mf_section)dev_target;
 #if MF_MEGA_ARCADE
+#if MF_ARCADE_HYBRID
+            if(current_section==MF_SECTION_STAIRWELL) {
+                arcade_background=2; /* Fence the exterior VBlank palette writer before upload. */
+                if(!mf_parallax_set_stair(street_palette.data)) {
+                    asset_failure(861,"STAIRWELL WALL",0);
+                    dev_target=-1;
+                    return;
+                }
+            }else
+#endif
             if(!mf_section_is_arcade(current_section) && arcade_background) {
                 if(!mf_parallax_set_arcade(0,street_palette.data) || !mf_music_set_arcade(0)) {
                     asset_failure(862,"ARCADE EXIT",0);
@@ -1524,7 +1537,7 @@ static void update(void)
             if(!mf_enemy_bank_prepare(JO_NULL,&game,now))asset_failure(864,"ARCADE VDP1",0);
 #endif
         }else if(mf_music_arcade_stopped(now)) {
-            if(!arcade_background) {
+            if(arcade_background!=1) {
                 arcade_background=1; /* Suspend the exterior CRAM animator. */
                 if(!mf_parallax_set_arcade(1,street_palette.data)) {
                     asset_failure(861,"ARCADE BG",mf_parallax_error());
@@ -1618,6 +1631,13 @@ static void update(void)
             last_vblank=now;
             if(!game.stairwell && game.stair_fade==MF_STAIR_FADE_TICKS) {
                 if(mf_enemy_bank_current()==&mf_stair_bank_spec) {
+                    if(!mf_parallax_set_stair(street_palette.data)) {
+                        asset_failure(861,"STAIRWELL WALL",0);
+                        jo_disable_all_screen_color_filter();
+                        draw_asset_diagnostics();
+                        return;
+                    }
+                    arcade_background=2;
                     mf_stairwell_enter(&game);
 #if MF_DEV_MODE
                     current_section=MF_SECTION_STAIRWELL;

@@ -108,10 +108,21 @@ def eugene_payloads():
     files["COMBAT/BALLHIT.TON"] = contact
     files["COMBAT/DJSHINE.BIN"] = shine
     files["COMBAT/ARHYBRID.BIN"] = hybrid
-    stair = (root.parent / "stairwell" / "STARMAT.BIN").read_bytes()
-    assert len(stair) == 16896
-    assert sha256(stair).hexdigest() == "656bf5a37d56f1864dd091f5fbfda6c4d3461895d3ed925af9457d289ecd5df6"
-    files["COMBAT/STARMAT.BIN"] = stair
+    for name, size, digest in (
+        ('STARMAT.BIN', 12032, 'a6f556f6453dbbfc458bac516c6ed2ff69806d704632ed037ea9ab4cb4c79911'),
+        ('STARWAL.BIN', 113516, 'c3a08e74d30eea975117fc334e25824402b151cd7d32792e1690473c39a228c9'),
+    ):
+        data = (root.parent / "stairwell" / name).read_bytes()
+        assert len(data) == size and sha256(data).hexdigest() == digest
+        if name == "STARWAL.BIN":
+            cols, rows, header = 58, 82, 258
+            count, = struct.unpack_from(">H", data)
+            names = struct.unpack_from(f">{cols*rows}H", data, header*2)
+            pixels = data[(header+cols*rows)*2:]
+            assert 0 < count <= 1664 and len(pixels) == count*64
+            assert max(names) < count and min(pixels) > 0
+            assert cols*8 >= 320+274//2 and rows*8 >= 240+415
+        files[f"COMBAT/{name}"] = data
     files.update(import_module("validate-dj-stage").payloads())
     victory = root.parent / "bruce-victory"
     report = json.loads((victory / "manifest.json").read_text())

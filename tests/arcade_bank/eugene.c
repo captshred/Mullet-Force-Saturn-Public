@@ -640,7 +640,11 @@ bool slSetSprite(SPRITE *quad,FIXED depth)
     if(quad->CTRL==FUNC_Texture) {
         unsigned material=quad->SRCA-9000u;
         assert(material<MF_STAIR_MATERIALS && quad->SIZE==mf_stair_texture_cmd_size(material));
-        assert(quad->PMOD==(ECdis|SPdis|(5<<3)) && !quad->GRDA);
+        assert(quad->PMOD==(ECdis|(material==MF_STAIR_POST?0:SPdis)|(5<<3)) && !quad->GRDA);
+        if(material==MF_STAIR_POST) {
+            assert(quad->XA==quad->XD && quad->XB==quad->XC);
+            assert(quad->YD-quad->YA==46 && quad->YC-quad->YB==46);
+        }
         assert(quad->XA<=quad->XB && quad->XD<=quad->XC);
         stair_material_seen|=1u<<material;
     }

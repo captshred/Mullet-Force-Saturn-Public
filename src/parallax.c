@@ -48,6 +48,9 @@ static const world_background arcade = {
 };
 static unsigned short exterior_palette[255];
 static int world_arcade;
+#if MF_ARCADE_HYBRID
+static int world_stair;
+#endif
 #endif
 static const world_background *background=&exterior;
 
@@ -465,12 +468,60 @@ static int world_install(void)
     return 1;
 }
 
+#if MF_ARCADE_HYBRID
+/* Two existing B0 pages become a 512x1024 NBG1 plane pair. A0 and palette
+   bank 1 retain their current owners and are restored by world_install. */
+int mf_parallax_set_stair(unsigned short *palette)
+{
+    enum {COLS=58, ROWS=82, HEADER=258, NAMES=COLS*ROWS};
+    if(world_stair)return 1;
+    int size;
+    unsigned short *data=(unsigned short *)jo_fs_read_file_in_dir("STARWAL.BIN","COMBAT",&size);
+    if(!data)return 0;
+    unsigned count=size>=2?data[0]:0;
+    int ok=count && count<=MF_INTERSECTION_CACHE_TILES &&
+           size==(int)((HEADER+NAMES)*2+count*64);
+    for(int i=0;ok && i<NAMES;i++)ok=data[HEADER+i]<count;
+    if(ok){
+        slTVOff();
+        if(!world_arcade)
+            for(int i=0;i<255;i++)exterior_palette[i]=palette[i];
+        jo_palette_to_cram(data+2,palette,255);
+        slDMACopy(data+HEADER+NAMES,(void *)VDP2_VRAM_A0,count*64);
+        slDMAWait();
+        volatile unsigned short *map=(volatile unsigned short *)VDP2_VRAM_B0;
+        for(int y=0;y<128;y++)for(int x=0;x<64;x++) {
+            unsigned name=y<ROWS && x<COLS?data[HEADER+y*COLS+x]:0;
+            map[y*64+x]=0x1000u|name*2u;
+        }
+        void *lower=(void *)(VDP2_VRAM_B0+8192);
+        slPlaneNbg1(PL_SIZE_1x1);
+        slMapNbg1((void *)VDP2_VRAM_B0,(void *)VDP2_VRAM_B0,lower,lower);
+        slScrPosNbg1(0,415*65536);
+        ok=slScrAutoDisp(NBG0ON|NBG1ON)>=0;
+        world_stair=ok;
+        slTVOn();
+    }
+    jo_free(data);
+    return ok;
+}
+
+void mf_parallax_stair_draw(int x,int y)
+{
+    slScrPosNbg1((x/2)*65536,(415-y)*65536);
+}
+#endif
+
 #if MF_MEGA_ARCADE
 int mf_parallax_set_arcade(int interior, unsigned short *palette)
 {
     unsigned int colors[129]; /* Aligned, with room for Jo's trailing NUL. */
     int ok;
-    if(world_arcade==interior)return live_ready;
+    if(world_arcade==interior
+#if MF_ARCADE_HYBRID
+       && !world_stair
+#endif
+    )return live_ready;
     if(interior && GFS_NameToId((Sint8 *)"COMBAT")<0)return 0;
     slTVOff();
     background=interior?&arcade:&exterior;
@@ -481,9 +532,20 @@ int mf_parallax_set_arcade(int interior, unsigned short *palette)
         live_ready=0;live_error=861;slTVOn();return 0;
     }
     if(interior) {
+#if MF_ARCADE_HYBRID
+        if(!world_stair)
+#endif
         for(unsigned i=0;i<255;i++)exterior_palette[i]=palette[i];
         jo_palette_to_cram((unsigned short *)colors+1,palette,255);
     }else jo_palette_to_cram(exterior_palette,palette,255);
+#if MF_ARCADE_HYBRID
+    if(world_stair) {
+        slPlaneNbg1(PL_SIZE_2x1);
+        slMapNbg1((void *)VDP2_VRAM_B0,(void *)VDP2_VRAM_B0,
+                  (void *)VDP2_VRAM_B0,(void *)VDP2_VRAM_B0);
+        world_stair=0;
+    }
+#endif
     world_arcade=interior;
     world_map_update(0);
     slTVOn();
