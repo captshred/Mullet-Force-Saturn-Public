@@ -305,6 +305,7 @@ def protected_changes(base):
 STAIRWELL_DELTA = {
     "src/stairwell.h", "src/stairwell_draw.h",
     "docs/stairwell-phase1b/README.md", "docs/stairwell-phase1b/geometry.png",
+    "docs/stairwell-phase1c/README.md", "docs/stairwell-phase1c/geometry.png",
 } | {f"docs/stairwell-phase1a/{name}" for name in (
     "README.md", "solo-transition.mp4", "coop-transition.mp4", "rear-before.png",
     "rear-after.png", "entrance.png", "saturn-playtest.zip",

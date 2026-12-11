@@ -904,7 +904,7 @@ static void draw_game(void)
     if (dev_camera >= 0) camera = dev_camera;
 #endif
 #if MF_ARCADE_HYBRID
-    if(game.stairwell)stairwell_draw(game.camera);
+    if(game.stairwell)stairwell_draw(game.stair_camera_x,game.camera);
     else
 #endif
     mf_street_draw(street,street_palette.id,camera);
@@ -1022,10 +1022,10 @@ static void draw_game(void)
         int actor_depth=depth_key(y,0);
 #if MF_ARCADE_HYBRID
         if(game.stairwell) {
-            mf_stair_point at=mf_stairwell_point(game.stair_station[j]);
-            x=mf_stair_screen_x(at.x,at.depth);
+            mf_stair_point at=mf_stairwell_feet(game.stair_actor[j]);
+            x=mf_stair_screen_x(at.x,at.depth)-game.stair_camera_x;
             y=mf_stair_screen_y(at.depth,at.elevation)+game.camera;
-            actor_depth=mf_stair_depth_key(at.depth)-j;
+            actor_depth=mf_stair_actor_key(game.stair_actor[j])-j;
         }
 #endif
 #if MF_DEV_MODE

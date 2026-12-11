@@ -1236,13 +1236,13 @@ __attribute__((noinline,optimize("Os"))) void mf_stairwell_enter(mf_game *g)
     g->stairwell=1;
     g->in_arcade=1;
     g->beach.phase=BEACH_DONE;
-    g->camera=g->camera_floor=0;
+    g->camera=g->camera_floor=g->stair_camera_x=0;
     g->spark=g->hitstop=0;
     for(int i=0;i<MF_PLAYERS;i++) {
         mf_player *p=&g->players[i];
         if(!p->active)continue;
-        g->stair_station[i]=12+36*i;
-        p->facing=-1;
+        g->stair_actor[i]=(mf_stair_actor){.x=46+36*i,.depth=MF_STAIR_REAR_DEPTH+10*i};
+        p->facing=1;
         p->height=p->vz=p->landing=p->moving=p->walk=p->hurt=p->knockback=0;
         p->attack=p->attack_air=p->bat=p->buffered=p->hit_mask=0;
         p->air_bat_used=p->combo_dir=p->tap_window=p->bat_window=0;
@@ -1261,71 +1261,114 @@ __attribute__((noinline,optimize("Os"))) void mf_stairwell_enter(mf_game *g)
     }
 }
 
-static const mf_stair_point stair_nodes[MF_STAIR_EDGES+1]={
-    {264,-MF_STAIR_DEPTH,0}, {224,-MF_STAIR_DEPTH,0},
-    {70,-MF_STAIR_DEPTH,MF_STAIR_RISE}, {70,0,MF_STAIR_RISE},
-    {224,0,2*MF_STAIR_RISE}, {224,MF_STAIR_DEPTH,2*MF_STAIR_RISE},
-    {70,MF_STAIR_DEPTH,3*MF_STAIR_RISE}, {42,MF_STAIR_DEPTH,3*MF_STAIR_RISE}
+const mf_stair_point mf_stair_nodes[MF_STAIR_EDGES+1]={
+    {24,MF_STAIR_REAR_DEPTH,0}, {MF_STAIR_LEFT,MF_STAIR_REAR_DEPTH,0},
+    {MF_STAIR_RIGHT,MF_STAIR_REAR_DEPTH,MF_STAIR_RISE},
+    {MF_STAIR_RIGHT,MF_STAIR_FRONT_DEPTH,MF_STAIR_RISE},
+    {MF_STAIR_LEFT,MF_STAIR_FRONT_DEPTH,2*MF_STAIR_RISE},
+    {MF_STAIR_LEFT,MF_STAIR_REAR_DEPTH,2*MF_STAIR_RISE},
+    {MF_STAIR_RIGHT,MF_STAIR_REAR_DEPTH,3*MF_STAIR_RISE},
+    {MF_STAIR_RIGHT,MF_STAIR_GALLERY_DEPTH,3*MF_STAIR_RISE},
+    {MF_STAIR_LEFT,MF_STAIR_GALLERY_DEPTH,3*MF_STAIR_RISE}
 };
 
-mf_stair_point mf_stairwell_point(int station)
+static int stair_elevation(mf_stair_point a,mf_stair_point b,int t)
 {
-    if(station==MF_STAIR_END)return stair_nodes[MF_STAIR_EDGES];
-    const mf_stair_point *a=&stair_nodes[station/MF_STAIR_EDGE],*b=a+1;
-    int t=station%MF_STAIR_EDGE;
     int rise=t/MF_STAIR_TREAD*MF_STAIR_TREAD+
         clamp(t%MF_STAIR_TREAD-MF_STAIR_FLAT,0,MF_STAIR_TREAD-MF_STAIR_FLAT)*4;
+    return a.elevation+(b.elevation-a.elevation)*rise/MF_STAIR_EDGE;
+}
+
+mf_stair_point mf_stairwell_point(int edge,int station)
+{
+    mf_stair_point a=mf_stair_nodes[edge],b=mf_stair_nodes[edge+1];
     return (mf_stair_point){
-        a->x+(b->x-a->x)*t/MF_STAIR_EDGE,
-        a->depth+(b->depth-a->depth)*t/MF_STAIR_EDGE,
-        a->elevation+(b->elevation-a->elevation)*rise/MF_STAIR_EDGE
+        a.x+(b.x-a.x)*station/MF_STAIR_EDGE,
+        a.depth+(b.depth-a.depth)*station/MF_STAIR_EDGE,
+        stair_elevation(a,b,station)
     };
 }
 
-static int stair_y(int station)
+mf_stair_point mf_stairwell_feet(mf_stair_actor actor)
 {
-    mf_stair_point feet=mf_stairwell_point(station);
-    return mf_stair_screen_y(feet.depth,feet.elevation);
+    mf_stair_point a=mf_stair_nodes[actor.edge],b=mf_stair_nodes[actor.edge+1];
+    int z=a.elevation;
+    if(a.elevation!=b.elevation)
+        z=stair_elevation(a,b,(actor.x-a.x)*MF_STAIR_EDGE/(b.x-a.x));
+    return (mf_stair_point){actor.x,actor.depth,z};
+}
+
+static mf_stair_actor stair_clamp(mf_stair_actor p)
+{
+    mf_stair_point a=mf_stair_nodes[p.edge],b=mf_stair_nodes[p.edge+1];
+    int x0=a.x,x1=b.x,d0=a.depth,d1=b.depth;
+    if(a.depth==b.depth){d0-=MF_STAIR_WIDTH;d1+=MF_STAIR_WIDTH;}
+    else{x1+=mf_stair_landing_out(a.x);d0-=a.depth<b.depth?MF_STAIR_WIDTH:-MF_STAIR_WIDTH;
+         d1+=a.depth<b.depth?MF_STAIR_WIDTH:-MF_STAIR_WIDTH;}
+    p.x=clamp(p.x,x0<x1?x0:x1,x0>x1?x0:x1);
+    p.depth=clamp(p.depth,d0<d1?d0:d1,d0>d1?d0:d1);
+    return p;
+}
+
+static __attribute__((noinline,optimize("Os"))) mf_stair_actor stair_move(mf_stair_actor p,int dx,int dd)
+{
+    mf_stair_actor next={p.x+dx,p.depth+dd,p.edge},bounded=stair_clamp(next);
+    if(next.x==bounded.x)return bounded;
+    for(int dir=-1;dir<=1;dir+=2) {
+        int edge=p.edge+dir;
+        if(edge<0 || edge>=MF_STAIR_EDGES)continue;
+        next.edge=edge;
+        mf_stair_actor probe=stair_clamp(next);
+        if(probe.x!=next.x || probe.depth!=next.depth)continue;
+        /* Both rectangles meet at X. Only cross at the actual depth seam. */
+        mf_stair_point seam=mf_stair_nodes[dir>0?edge:p.edge];
+        if(abs_i(next.depth-seam.depth)<=MF_STAIR_WIDTH)return probe;
+    }
+    return bounded;
 }
 
 static __attribute__((noinline,optimize("Os"))) void stairwell_step(mf_game *g,const unsigned held[2])
 {
-    int highest=240,lowest=0;
+    int high=1000,low=-1000,left=1000,right=-1000;
     ++g->ticks;
     for(int i=0;i<MF_PLAYERS;i++) {
         mf_player *p=&g->players[i];
         if(!p->active)continue;
-        int station=g->stair_station[i],peer=g->stair_station[1-i];
         if(!p->health && p->defeated && !--p->defeated)recover_player(g,i,0);
         if(p->invulnerable)--p->invulnerable;
-        int sx=!!(held[i]&MF_RIGHT)-!!(held[i]&MF_LEFT);
-        int sd=!!(held[i]&MF_DOWN)-!!(held[i]&MF_UP);
-        int next=station;
-        for(int dir=1;p->health && dir>=-1;dir-=2) {
-            int edge=(station+(dir<0?-1:0))/MF_STAIR_EDGE;
-            if((dir<0 && !station) || (dir>0 && station==MF_STAIR_END))continue;
-            const mf_stair_point *a=&stair_nodes[edge],*b=a+1;
-            int dx=b->x-a->x,dd=b->depth-a->depth;
-            if(dx*sx*dir<=0 && dd*sd*dir<=0)continue;
-            next=clamp(station+dir*(dx && b->elevation!=a->elevation?1:2),
-                       edge*MF_STAIR_EDGE,(edge+1)*MF_STAIR_EDGE);
-            int separation=abs_i(stair_y(next)-stair_y(peer));
-            if(living(&g->players[1-i]) && separation>MF_STAIR_COOP_SPAN &&
-               separation>abs_i(stair_y(station)-stair_y(peer)))next=station;
-            if(next!=station && dx)p->facing=dx*dir<0?-1:1;
-            break;
+        mf_stair_actor at=g->stair_actor[i],next=at;
+        int dx=!!(held[i]&MF_RIGHT)-!!(held[i]&MF_LEFT);
+        int dd=!!(held[i]&MF_DOWN)-!!(held[i]&MF_UP);
+        mf_stair_point old=mf_stairwell_feet(at),now=old;
+        if(p->health && (dx || dd)) {
+            next=stair_move(at,dx*(dd?2:3),dd*2);
+            now=mf_stairwell_feet(next);
+            if(living(&g->players[1-i])) {
+                mf_stair_point peer=mf_stairwell_feet(g->stair_actor[1-i]);
+                int x=mf_stair_screen_x(now.x,now.depth)-mf_stair_screen_x(peer.x,peer.depth);
+                int y=mf_stair_screen_y(now.depth,now.elevation)-mf_stair_screen_y(peer.depth,peer.elevation);
+                int oldx=mf_stair_screen_x(old.x,old.depth)-mf_stair_screen_x(peer.x,peer.depth);
+                int oldy=mf_stair_screen_y(old.depth,old.elevation)-mf_stair_screen_y(peer.depth,peer.elevation);
+                if((abs_i(x)>MF_STAIR_COOP_X && abs_i(x)>abs_i(oldx)) ||
+                   (abs_i(y)>MF_STAIR_COOP_Y && abs_i(y)>abs_i(oldy))) {next=at;now=old;}
+            }
         }
-        p->moving=next!=station;
+        p->moving=at.x!=next.x || at.depth!=next.depth;
         p->walk=p->moving?p->walk+1:0;
-        g->stair_station[i]=next;
-        int y=stair_y(next);
-        if(y<highest)highest=y;
-        if(y>lowest)lowest=y;
+        if(at.x!=next.x)p->facing=dx;
+        g->stair_actor[i]=next;
+        int y=mf_stair_screen_y(now.depth,now.elevation),x=mf_stair_screen_x(now.x,now.depth);
+        if(y<high)high=y;
+        if(y>low)low=y;
+        if(x<left)left=x;
+        if(x>right)right=x;
     }
-    if(lowest) {
-        int target=clamp(188-highest,0,MF_STAIR_CAMERA_MAX);
-        if(target>218-lowest)target=218-lowest;
-        g->camera+=clamp(target-g->camera,-2,2);
+    if(right>=left) {
+        int target=clamp(188-high,0,MF_STAIR_CAMERA_Y);
+        if(target>218-low)target=218-low;
+        g->camera+=clamp(target-g->camera,-3,3);
+        int pan=clamp((left+right)/2-160,0,MF_STAIR_CAMERA_X);
+        g->stair_camera_x+=clamp(pan-g->stair_camera_x,-3,3);
     }
 }
 
@@ -2888,7 +2931,7 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
     if((connected&2u) && !g->players[1].active && (pressed[1]&MF_START)){
         g->started=1;recover_player(g,1,1);
 #if MF_ARCADE_HYBRID
-        if(g->stairwell)g->stair_station[1]=g->stair_station[0];
+        if(g->stairwell)g->stair_actor[1]=g->stair_actor[0];
         if(g->in_arcade && g->beach.phase!=BEACH_DONE)g->beach.hits[1]=0;
 #endif
     }

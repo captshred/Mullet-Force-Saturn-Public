@@ -611,13 +611,13 @@ static void stairwell_transition(int coop)
     mf_stairwell_enter(&g); /* The Saturn loader commits after audio drains. */
     for(int i=0;i<MF_STAIR_FADE_TICKS;i++)
         mf_game_step(&g,MF_RIGHT,0);
-    assert(!g.stair_fade && g.stairwell && g.stair_station[0]==12);
+    assert(!g.stair_fade && g.stairwell && g.stair_actor[0].x==46 && g.stair_actor[0].edge==0);
     assert(g.players[0].health==83 && g.players[1].active==coop && g.score==1234);
-    if(coop)assert(g.players[1].health==60 && g.stair_station[1]==48);
+    if(coop)assert(g.players[1].health==60 && g.stair_actor[1].x==82 && g.stair_actor[1].edge==0);
     assert(g.camera==0 && !g.stair_fade && !live_enemies(&g));
     assert(mf_section_current(&g,MF_SECTION_DANCE_FLOOR)==MF_SECTION_STAIRWELL);
     mf_section_init(&g,MF_SECTION_STAIRWELL);
-    assert(g.stair_station[0]==12 && g.players[0].health==83 && g.score==1234);
+    assert(g.stair_actor[0].x==46 && g.stair_actor[0].edge==0 && g.players[0].health==83 && g.score==1234);
     if(coop)assert(g.players[1].active && g.players[1].health==60);
     printf("PASS %s stairwell gate, locked fades, persistent state, room bounds and checkpoint restart\n",
            coop?"co-op Chuck-led":"solo Buck-led");
@@ -629,7 +629,7 @@ static void stairwell_transition(int coop)
 #undef MF_ARCADE_ENEMY_BANK
 #include "stairwell_draw.h"
 
-static struct {SPRITE quad;int key;} stair_commands[110];
+static struct {SPRITE quad;int key;} stair_commands[256];
 static unsigned stair_command_count;
 
 bool slSetSprite(SPRITE *quad,FIXED depth)
@@ -652,74 +652,124 @@ static int stair_covers(SPRITE q,int x,int y)
     return !(positive && negative);
 }
 
+static int stair_occluded(mf_stair_actor actor,int camera_x,int camera_y,int height)
+{
+    mf_stair_point p=mf_stairwell_feet(actor);
+    int x=mf_stair_screen_x(p.x,p.depth)-camera_x-160;
+    int y=mf_stair_screen_y(p.depth,p.elevation)+camera_y-120-height;
+    int key=mf_stair_actor_key(actor);
+    for(unsigned i=0;i<stair_command_count;i++)
+        if(stair_commands[i].key<key && stair_covers(stair_commands[i].quad,x,y))return 1;
+    return 0;
+}
+
 static void stairwell_projection(void)
 {
-    int camera=48;
-    stairwell_draw(camera);
-    assert(stair_command_count==102);
-    for(int edge=1;edge<=5;edge+=2) {
-        for(int offset=3;offset<MF_STAIR_EDGE;offset+=MF_STAIR_TREAD) {
-            mf_stair_point a=mf_stairwell_point(edge*MF_STAIR_EDGE+offset);
-            int x=mf_stair_screen_x(a.x,a.depth)-160;
-            int y=mf_stair_screen_y(a.depth,a.elevation)+camera-120;
-            int key=mf_stair_depth_key(a.depth),support=0;
-            for(unsigned i=0;i<stair_command_count;i++)
-                if(stair_commands[i].key==key+4 && stair_covers(stair_commands[i].quad,x,y))support=1;
-            assert(support);
+    int lower_only=0,under=0,three_in_view=0;
+    unsigned peak=0;
+    for(int x=0;x<=MF_STAIR_CAMERA_X;x++)
+        for(int y=0;y<=MF_STAIR_CAMERA_Y;y++) {
+            stair_command_count=0;
+            stairwell_draw(x,y);
+            if(stair_command_count>peak)peak=stair_command_count;
+            int visible=0;
+            for(int edge=1;edge<=5;edge+=2) {
+                mf_stair_point a=mf_stair_nodes[edge];
+                int key=mf_stair_depth_key(a.depth,a.elevation)+12;
+                for(unsigned i=0;i<stair_command_count;i++)
+                    if(stair_commands[i].key==key && stair_commands[i].quad.COLR==0xbdef)visible|=1<<edge;
+            }
+            three_in_view|=visible==((1<<1)|(1<<3)|(1<<5));
         }
+    for(int edge=1;edge<=5;edge+=2)
+        for(int t=3;t<MF_STAIR_EDGE;t+=MF_STAIR_TREAD) {
+            mf_stair_point p=mf_stairwell_point(edge,t);
+            mf_stair_actor actor={p.x,p.depth+12,edge};
+            p=mf_stairwell_feet(actor);
+            int x=mf_stair_screen_x(p.x,p.depth),y=mf_stair_screen_y(p.depth,p.elevation);
+            int camera_x=clamp(x-160,0,MF_STAIR_CAMERA_X);
+            int camera_y=clamp(150-y,0,MF_STAIR_CAMERA_Y);
+            stair_command_count=0;
+            stairwell_draw(camera_x,camera_y);
+            int key=mf_stair_depth_key(mf_stair_nodes[edge].depth,mf_stair_nodes[edge].elevation)+12;
+            int support=0;
+            for(unsigned i=0;i<stair_command_count;i++)
+                if(stair_commands[i].key==key &&
+                   stair_covers(stair_commands[i].quad,x-camera_x-160,y+camera_y-120))support=1;
+            assert(support);
+            if(edge==1) {
+                int body=stair_occluded(actor,camera_x,camera_y,68);
+                int legs=stair_occluded(actor,camera_x,camera_y,12);
+                lower_only|=legs && !body;
+                under|=body && !stair_occluded(actor,camera_x,camera_y,0);
+            }
+        }
+    assert(mf_stair_actor_key((mf_stair_actor){260,MF_STAIR_REAR_DEPTH,1})>
+           mf_stair_actor_key((mf_stair_actor){260,MF_STAIR_REAR_DEPTH,5}));
+    assert(mf_stair_actor_key((mf_stair_actor){260,MF_STAIR_FRONT_DEPTH,3})<
+           mf_stair_actor_key((mf_stair_actor){260,MF_STAIR_REAR_DEPTH,5}));
+    assert(lower_only && under && three_in_view);
+    printf("PASS expanded stairwell VDP1: %u peak commands, tread support, lower-body mask, underpass and three flights in view\n",peak);
+}
+
+static void stair_input(mf_game *g,unsigned button,int ticks)
+{
+    while(ticks--) {
+        int x=g->stair_camera_x,y=g->camera;
+        mf_stair_point feet=mf_stairwell_feet(g->stair_actor[0]);
+        mf_game_step(g,button,0);
+        mf_stair_point next=mf_stairwell_feet(g->stair_actor[0]);
+        assert(abs_i(next.elevation-feet.elevation)<=8);
+        assert(abs_i(g->stair_camera_x-x)<=3 && abs_i(g->camera-y)<=3);
+        assert(g->stair_camera_x>=0 && g->stair_camera_x<=MF_STAIR_CAMERA_X);
+        assert(g->camera>=0 && g->camera<=MF_STAIR_CAMERA_Y);
     }
-    mf_stair_point a=mf_stairwell_point(96);
-    int x=mf_stair_screen_x(a.x,a.depth)-160;
-    int feet=mf_stair_screen_y(a.depth,a.elevation)+camera-120;
-    int key=mf_stair_depth_key(a.depth),occluded=0,visible=0;
-    for(int y=feet-75;y<feet;y++) {
-        int covered=0;
-        for(unsigned i=0;i<stair_command_count;i++)
-            if(stair_commands[i].key<key && stair_covers(stair_commands[i].quad,x,y))covered=1;
-        occluded+=covered;visible+=!covered;
-    }
-    assert(occluded>0 && visible>0);
-    puts("PASS stairwell VDP1: 102 textureless commands, shared projected tread roots and partial foreground occlusion");
 }
 
 static void stairwell_traversal(void)
 {
-    static const unsigned up[]={MF_LEFT,MF_LEFT,MF_DOWN,MF_RIGHT,MF_DOWN,MF_LEFT,MF_LEFT};
-    static const unsigned down[]={MF_RIGHT,MF_RIGHT,MF_UP,MF_LEFT,MF_UP,MF_RIGHT,MF_RIGHT};
     mf_game g;
     beach_results_setup(&g,0);
     mf_stairwell_enter(&g);
-    g.stair_station[0]=0;
-    for(int pass=0;pass<2;pass++) {
-        for(int i=0;i<MF_STAIR_EDGES;i++) {
-            int edge=pass?MF_STAIR_EDGES-1-i:i;
-            int target=(edge+!pass)*MF_STAIR_EDGE;
-            int before=stair_y(g.stair_station[0]);
-            for(int tick=0;tick<MF_STAIR_EDGE && g.stair_station[0]!=target;tick++) {
-                int previous=g.camera;
-                mf_game_step(&g,pass?down[edge]:up[edge],0);
-                assert(abs_i(g.camera-previous)<=2 && g.camera>=0 && g.camera<=MF_STAIR_CAMERA_MAX);
-            }
-            assert(g.stair_station[0]==target);
-            int after=stair_y(target);
-            if(edge==1 || edge==3 || edge==5)assert(after-before==(pass?MF_STAIR_RISE:-MF_STAIR_RISE));
-        }
-    }
-    mf_game_step(&g,MF_RIGHT|MF_UP,0);
-    assert(!g.stair_station[0]);
+    stair_input(&g,MF_DOWN,25);
+    assert(g.stair_actor[0].depth==MF_STAIR_REAR_DEPTH+MF_STAIR_WIDTH);
+    stair_input(&g,MF_UP,15);
+    stair_input(&g,MF_RIGHT,145);
+    assert(g.stair_actor[0].edge==2 && g.stair_camera_x>0);
+    stair_input(&g,MF_DOWN,64);
+    stair_input(&g,MF_LEFT,125);
+    assert(g.stair_actor[0].edge==4 && g.stair_actor[0].depth==MF_STAIR_FRONT_DEPTH);
+    stair_input(&g,MF_UP,64);
+    stair_input(&g,MF_RIGHT,125);
+    assert(g.stair_actor[0].edge==6 && mf_stairwell_feet(g.stair_actor[0]).elevation==360);
+    stair_input(&g,MF_UP,42);
+    stair_input(&g,MF_LEFT,125);
+    assert(g.stair_actor[0].edge==7 && g.stair_actor[0].x==MF_STAIR_LEFT);
+    stair_input(&g,MF_RIGHT,125);
+    stair_input(&g,MF_DOWN,42);
+    stair_input(&g,MF_LEFT,125);
+    assert(g.stair_actor[0].edge==4 && g.stair_actor[0].depth==MF_STAIR_REAR_DEPTH);
+    stair_input(&g,MF_DOWN,64);
+    stair_input(&g,MF_RIGHT,125);
+    stair_input(&g,MF_UP,64);
+    stair_input(&g,MF_LEFT,160);
+    assert(g.stair_actor[0].edge==0 && g.stair_actor[0].x==24 && !g.camera && !g.stair_camera_x);
 
     beach_results_setup(&g,1);
     mf_stairwell_enter(&g);
-    g.stair_station[0]=MF_STAIR_EDGE;
-    g.stair_station[1]=MF_STAIR_EDGE*3;
-    for(int i=0;i<100;i++)mf_game_step_coop(&g,(unsigned[]){0,MF_RIGHT},(unsigned[]){0,0});
-    assert(g.stair_station[1]>3*MF_STAIR_EDGE && g.stair_station[1]<4*MF_STAIR_EDGE);
-    assert(abs_i(stair_y(g.stair_station[0])-stair_y(g.stair_station[1]))<=MF_STAIR_COOP_SPAN);
-    mf_game_step_coop(&g,(unsigned[]){MF_LEFT,MF_RIGHT},(unsigned[]){0,0});
-    assert(g.stair_station[0]>MF_STAIR_EDGE);
-    for(int i=0;i<MF_PLAYERS;i++)assert(stair_y(g.stair_station[i])+g.camera>=120 &&
-                                         stair_y(g.stair_station[i])+g.camera<=218);
-    puts("PASS vertical stairwell: all seven edges both ways, tread elevation, camera bounds and co-op tether");
+    for(int i=0;i<180;i++)mf_game_step_coop(&g,(unsigned[]){0,MF_RIGHT},(unsigned[]){0,0});
+    assert(g.stair_actor[1].edge==1 && g.stair_actor[1].x<MF_STAIR_RIGHT);
+    assert(g.stair_actor[1].x-g.stair_actor[0].x<=MF_STAIR_COOP_X+3);
+    g.stair_actor[0]=(mf_stair_actor){MF_STAIR_RIGHT-20,MF_STAIR_REAR_DEPTH,1};
+    g.stair_actor[1]=(mf_stair_actor){MF_STAIR_RIGHT-26,MF_STAIR_FRONT_DEPTH,3};
+    for(int i=0;i<200;i++)mf_game_step_coop(&g,(unsigned[]){0,MF_LEFT},(unsigned[]){0,0});
+    assert(g.stair_actor[0].edge==1 && g.stair_actor[1].edge==3 && g.stair_actor[1].x>MF_STAIR_LEFT);
+    for(int i=0;i<MF_PLAYERS;i++){
+        mf_stair_point p=mf_stairwell_feet(g.stair_actor[i]);
+        int y=mf_stair_screen_y(p.depth,p.elevation)+g.camera;
+        assert(y>=110 && y<=218);
+    }
+    puts("PASS expanded switchbacks: all surfaces both ways, lateral clearance, continuous rise, two-axis tracking and co-op framing");
 }
 
 static void stairwell_rear_boundary(void)

@@ -1,5 +1,8 @@
 #ifndef MF_GAME_H
 #define MF_GAME_H
+#if MF_ARCADE_HYBRID
+#include "stairwell.h"
+#endif
 #include "input.h"
 #ifndef MF_MEGA_ARCADE
 #define MF_MEGA_ARCADE 0
@@ -205,7 +208,8 @@ typedef struct {
 #if MF_ARCADE_HYBRID
     unsigned char dance_floor_entered, dance_floor_light_tick;
     unsigned char stairwell, stair_fade;
-    unsigned short stair_station[MF_PLAYERS];
+    mf_stair_actor stair_actor[MF_PLAYERS];
+    short stair_camera_x;
     mf_beach_round beach;
 #endif
     unsigned char eugene_events, arcade_spawn_wait, arcade_spawn_mix, arcade_kos, arcade_coop;
