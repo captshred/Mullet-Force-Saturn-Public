@@ -317,7 +317,10 @@ def validate_hq_scope():
         "src/dance_metal_data.h", "tests/arcade_bank/death_vocals.c",
         "tools/dance-metal/build-listening-disc.sh", "tools/dance-metal/convert.py",
         "tools/dance-metal/listening-main.c", "tools/dance-metal/listening.mk",
-        "tools/dance-metal/phase1b.py",
+        "tools/dance-metal/phase1b.py", "tools/dance-metal/phase1d.py",
+        "assets/music-rebalance/DANCELP.SEQ", "assets/music-rebalance/YOUWIN.SEQ",
+        "docs/dance-metal/phase1d.md", "docs/dance-metal/phase1d-measurements.json",
+        "downloads/music-phase1d/listening.zip", "downloads/music-phase1d/saturn-playtest.zip",
     }
     import drop_zone_sequence
     import level1_housekeeping

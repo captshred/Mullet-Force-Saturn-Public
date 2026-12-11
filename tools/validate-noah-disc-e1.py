@@ -161,9 +161,12 @@ def eugene_payloads():
     values = [value for value, in struct.iter_unpack("b", contact[pcm:pcm+count])]
     assert (min(values),max(values)) == (-120,127) and not any(contact[pcm+count:])
     assert contact_audit["address"] == report["chug"]["address"] + len(glug)
-    import runpy
-    dance = runpy.run_path(str(root.parents[1] / "tools/dance-metal/phase1b.py"))
-    files.update(dance["payloads"]())
+    import sys
+    sys.path.insert(0, str(root.parents[1] / "tools/dance-metal"))
+    from phase1b import payloads as approved_dance_payloads
+    from phase1d import payloads as rebalanced_payloads
+    files.update(approved_dance_payloads())
+    files.update(rebalanced_payloads())
     return files
 
 
