@@ -306,6 +306,8 @@ STAIRWELL_DELTA = {
     "src/stairwell.h", "src/stairwell_draw.h", "assets/stairwell/STARWAL.BIN",
     "tools/import-stairwell-art.py", "docs/stairwell-phase1d1/README.md",
     "docs/stairwell-phase1d1/production-views.png",
+    "docs/stairwell-phase1d2/README.md", "docs/stairwell-phase1d2/lower-and-switchback.png",
+    "docs/stairwell-phase1d2/buck-and-casino.png",
     "src/stairwell_materials.h", "src/stairwell_materials.c", "assets/stairwell/STARMAT.BIN",
     "tools/pack-stairwell.py", "docs/stairwell-phase1d/README.md",
     "docs/stairwell-phase1d/materials.png", "docs/stairwell-phase1d/interior.png",

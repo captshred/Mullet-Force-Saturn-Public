@@ -676,6 +676,47 @@ static int stair_occluded(mf_stair_actor actor,int camera_x,int camera_y,int hei
     return 0;
 }
 
+static void stairwell_slab_faces(void)
+{
+    int risers=0;
+    for(int edge=0;edge<MF_STAIR_EDGES;edge++) {
+        mf_stair_point a=mf_stair_nodes[edge],b=mf_stair_nodes[edge+1];
+        if(a.elevation!=b.elevation)continue;
+        int x=(a.x+b.x)/2,depth=(a.depth+b.depth)/2;
+        int across=a.depth!=b.depth;
+        int face_x=across?x+mf_stair_landing_out(x):x;
+        int face_depth=across?depth:depth+MF_STAIR_WIDTH;
+        int screen_x=mf_stair_screen_x(x,depth),screen_y=mf_stair_screen_y(depth,a.elevation);
+        int cx=clamp(screen_x-160,0,MF_STAIR_CAMERA_X);
+        int cy=clamp(155-screen_y,0,MF_STAIR_CAMERA_Y);
+        int fx=mf_stair_screen_x(face_x,face_depth)-cx-160;
+        int fy=mf_stair_screen_y(face_depth,a.elevation)+cy-120;
+        int deck=0,face=0,shade=0;
+        stair_command_count=0;
+        stairwell_draw(cx,cy);
+        for(unsigned i=0;i<stair_command_count;i++){
+            SPRITE q=stair_commands[i].quad;
+            int material=q.SRCA? q.SRCA-9000:-1;
+            if(material==MF_STAIR_FASCIA && q.XA==q.XD && q.XB==q.XC &&
+               q.YD-q.YA==MF_STAIR_SLAB_HEIGHT && q.YC-q.YB==MF_STAIR_SLAB_HEIGHT &&
+               stair_covers(q,fx,fy+MF_STAIR_SLAB_HEIGHT/2))face=1;
+            if(material==MF_STAIR_LANDING_MAT &&
+               stair_covers(q,screen_x-cx-160,screen_y+cy-120)){
+                assert(stair_commands[i].key>mf_stair_actor_key((mf_stair_actor){x,depth,edge}));
+                deck=1;
+            }
+            if(q.CTRL==FUNC_Polygon && q.COLR==0x9406 &&
+               stair_covers(q,screen_x-cx-160,screen_y+cy-120+MF_STAIR_SLAB_HEIGHT))shade=1;
+            risers+=material==MF_STAIR_RISER && q.XA==q.XD && q.XB==q.XC &&
+                q.YD-q.YA>=7 && q.YD-q.YA<=8;
+        }
+        assert(deck && face && shade);
+    }
+    assert(risers);
+    assert(mf_stair_screen_x(200,64)-mf_stair_screen_x(200,-64)==16);
+    puts("PASS five slabs: existing deck support, upright 34-pixel faces, underside planes and vertical riser lips");
+}
+
 static void stairwell_projection(void)
 {
     int lower_only=0,under=0,three_in_view=0;
@@ -724,6 +765,7 @@ static void stairwell_projection(void)
            mf_stair_actor_key((mf_stair_actor){260,MF_STAIR_REAR_DEPTH,5}));
     assert(lower_only && under && three_in_view);
     assert(stair_material_seen==(1u<<MF_STAIR_MATERIALS)-1);
+    stairwell_slab_faces();
     printf("PASS textured stairwell VDP1: %u peak commands, tread support, lower-body mask, underpass and three flights in view\n",peak);
 }
 

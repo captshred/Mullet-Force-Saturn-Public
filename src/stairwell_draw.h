@@ -56,6 +56,28 @@ static __attribute__((noinline)) void stair_rail(mf_stair_point a,mf_stair_point
     stair_quad(a,b,low_b,low_a,MF_STAIR_RAIL,key-1,camera);
 }
 
+enum { MF_STAIR_SLAB_HEIGHT=34 };
+
+/* The same drop is used for flights, flats and their exposed ends. The cap
+   projects straight down from the existing tread edge in world space. */
+static __attribute__((noinline)) void stair_fascia(mf_stair_point a,mf_stair_point b,
+                                                   int material,int key,stair_view camera)
+{
+    mf_stair_point c=b,d=a;
+    c.elevation-=MF_STAIR_SLAB_HEIGHT;d.elevation-=MF_STAIR_SLAB_HEIGHT;
+    stair_quad(a,b,c,d,material,key,camera);
+}
+
+static __attribute__((noinline)) void stair_slab(mf_stair_point a,mf_stair_point b,
+                                                 mf_stair_point c,mf_stair_point d,
+                                                 int key,stair_view camera)
+{
+    a.elevation-=MF_STAIR_SLAB_HEIGHT;b.elevation-=MF_STAIR_SLAB_HEIGHT;
+    c.elevation-=MF_STAIR_SLAB_HEIGHT;d.elevation-=MF_STAIR_SLAB_HEIGHT;
+    /* Dark lower plane behind the textured perimeter and walking surface. */
+    stair_quad(a,b,c,d,0x9406,key+14,camera);
+}
+
 static __attribute__((noinline)) void stairwell_draw(int camera_x,int camera_y)
 {
     stair_view camera={camera_x,camera_y};
@@ -73,7 +95,10 @@ static __attribute__((noinline)) void stairwell_draw(int camera_x,int camera_y)
                 mf_stair_point a={first.x,depth,first.elevation},b={out,depth,first.elevation};
                 mf_stair_point c=b,d=a;c.depth=d.depth=end;
                 int key=mf_stair_depth_key(band,a.elevation);
+                stair_slab(a,b,c,d,key,camera);
                 stair_quad(a,b,c,d,MF_STAIR_LANDING_MAT,key+12,camera);
+                stair_fascia(b,c,MF_STAIR_FASCIA,key+8,camera);
+                if(end==near)stair_fascia(d,c,MF_STAIR_FASCIA,key+7,camera);
                 stair_rail(b,c,depth==far || !(depth&31),key-6,camera);
                 depth=end;
             }
@@ -87,10 +112,17 @@ static __attribute__((noinline)) void stairwell_draw(int camera_x,int camera_y)
                 c.depth+=MF_STAIR_WIDTH;d.depth+=MF_STAIR_WIDTH;
                 int material=flight?(ramp?MF_STAIR_RISER:MF_STAIR_TREAD_MAT):MF_STAIR_LANDING_MAT;
                 stair_quad(a,b,c,d,material,key+12,camera);
-                if(flight) {
-                    a=d;b=c;
-                    a.elevation-=34;b.elevation-=34;
-                    stair_quad(d,c,b,a,MF_STAIR_FASCIA,key+8,camera);
+                stair_fascia(d,c,MF_STAIR_FASCIA,key+8,camera);
+                if(!flight) {
+                    stair_slab(a,b,c,d,key,camera);
+                    if(!edge)stair_fascia(a,d,MF_STAIR_FASCIA,key+7,camera);
+                    else stair_fascia(b,c,MF_STAIR_FASCIA,key+7,camera);
+                }else if(ramp) {
+                    /* Keep the collision ramp cap. A vertical panel under
+                       its high lip defines the riser without moving feet. */
+                    mf_stair_point low_far=b,low_near=c;
+                    low_far.elevation=a.elevation;low_near.elevation=d.elevation;
+                    stair_quad(b,c,low_near,low_far,MF_STAIR_RISER,key+13,camera);
                 }
                 station+=step;
             }

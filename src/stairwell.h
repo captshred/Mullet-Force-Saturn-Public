@@ -18,7 +18,7 @@ extern const mf_stair_point mf_stair_nodes[MF_STAIR_EDGES+1];
 mf_stair_point mf_stairwell_point(int edge,int station);
 mf_stair_point mf_stairwell_feet(mf_stair_actor actor);
 
-static inline int mf_stair_screen_x(int x,int depth) {return 44+x+depth/4;}
+static inline int mf_stair_screen_x(int x,int depth) {return 44+x+depth/8;}
 static inline int mf_stair_screen_y(int depth,int elevation) {return 224+depth/2-elevation;}
 static inline int mf_stair_depth_key(int depth,int elevation) {return 500-2*depth-elevation/4;}
 static inline int mf_stair_landing_out(int x) {return x==MF_STAIR_LEFT?-MF_STAIR_LANDING:MF_STAIR_LANDING;}
