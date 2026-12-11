@@ -1,0 +1,549 @@
+{
+  "emulator": "Yabause libretro 0.9.15 HLE, Sega SDDRV 2.10 native fixture",
+  "sample_rate": 44100,
+  "metrics": {
+    "dance_whole": {
+      "before": {
+        "seconds": 43.85,
+        "peak_pcm16": 17316,
+        "peak_dbfs": -5.540047156371978,
+        "true_peak_dbtp": -5.5,
+        "rms_dbfs": -19.437910054496584,
+        "integrated_lufs": -16.8,
+        "short_term_lufs": [
+          -18.1,
+          -15.8
+        ],
+        "crest_factor_db": 13.897862898124604,
+        "clip_rails": 0
+      },
+      "after": {
+        "seconds": 43.85,
+        "peak_pcm16": 12905,
+        "peak_dbfs": -8.093838521596604,
+        "true_peak_dbtp": -8.1,
+        "rms_dbfs": -20.515297572720435,
+        "integrated_lufs": -18.7,
+        "short_term_lufs": [
+          -19.6,
+          -18.0
+        ],
+        "crest_factor_db": 12.421459051123836,
+        "clip_rails": 0
+      }
+    },
+    "you_win_whole": {
+      "before": {
+        "seconds": 3.1666666666666665,
+        "peak_pcm16": 16720,
+        "peak_dbfs": -5.844273237134407,
+        "true_peak_dbtp": -5.6,
+        "rms_dbfs": -18.85250553783576,
+        "integrated_lufs": -15.6,
+        "short_term_lufs": [
+          -15.8,
+          -15.6
+        ],
+        "crest_factor_db": 13.008232300701355,
+        "clip_rails": 0
+      },
+      "after": {
+        "seconds": 3.1666666666666665,
+        "peak_pcm16": 10956,
+        "peak_dbfs": -9.515958227555883,
+        "true_peak_dbtp": -9.3,
+        "rms_dbfs": -21.508775305332662,
+        "integrated_lufs": -19.5,
+        "short_term_lufs": [
+          -19.6,
+          -19.4
+        ],
+        "crest_factor_db": 11.992817077776778,
+        "clip_rails": 0
+      }
+    },
+    "dance_guitar": {
+      "before": {
+        "seconds": 5.0,
+        "peak_pcm16": 11898,
+        "peak_dbfs": -8.799519407415433,
+        "true_peak_dbtp": -8.5,
+        "rms_dbfs": -24.07132881469108,
+        "integrated_lufs": -19.0,
+        "short_term_lufs": [
+          -19.5,
+          -18.8
+        ],
+        "crest_factor_db": 15.271809407275645,
+        "clip_rails": 0
+      },
+      "after": {
+        "seconds": 5.0,
+        "peak_pcm16": 6498,
+        "peak_dbfs": -14.053404559015078,
+        "true_peak_dbtp": -13.8,
+        "rms_dbfs": -29.342885008287375,
+        "integrated_lufs": -24.2,
+        "short_term_lufs": [
+          -24.8,
+          -24.0
+        ],
+        "crest_factor_db": 15.289480449272297,
+        "clip_rails": 0
+      }
+    },
+    "you-win_guitar": {
+      "before": {
+        "seconds": 3.1666666666666665,
+        "peak_pcm16": 9421,
+        "peak_dbfs": -10.827058623311736,
+        "true_peak_dbtp": -10.9,
+        "rms_dbfs": -24.372012116266276,
+        "integrated_lufs": -18.7,
+        "short_term_lufs": [
+          -18.9,
+          -18.7
+        ],
+        "crest_factor_db": 13.54495349295454,
+        "clip_rails": 0
+      },
+      "after": {
+        "seconds": 3.1666666666666665,
+        "peak_pcm16": 3930,
+        "peak_dbfs": -18.421147691685825,
+        "true_peak_dbtp": -18.3,
+        "rms_dbfs": -32.13230022134767,
+        "integrated_lufs": -26.4,
+        "short_term_lufs": [
+          -26.6,
+          -26.4
+        ],
+        "crest_factor_db": 13.711152529661847,
+        "clip_rails": 0
+      }
+    },
+    "dance_bass": {
+      "before": {
+        "seconds": 5.0,
+        "peak_pcm16": 5424,
+        "peak_dbfs": -15.622605082014221,
+        "true_peak_dbtp": -15.0,
+        "rms_dbfs": -22.815506731468687,
+        "integrated_lufs": -22.0,
+        "short_term_lufs": [
+          -22.2,
+          -21.9
+        ],
+        "crest_factor_db": 7.192901649454465,
+        "clip_rails": 0
+      },
+      "after": {
+        "seconds": 5.0,
+        "peak_pcm16": 2117,
+        "peak_dbfs": -23.79458153880612,
+        "true_peak_dbtp": -22.7,
+        "rms_dbfs": -27.5141268651106,
+        "integrated_lufs": -26.6,
+        "short_term_lufs": [
+          -26.9,
+          -26.5
+        ],
+        "crest_factor_db": 3.719545326304484,
+        "clip_rails": 0
+      }
+    },
+    "you-win_bass": {
+      "before": {
+        "seconds": 3.1666666666666665,
+        "peak_pcm16": 5320,
+        "peak_dbfs": -15.790766053293394,
+        "true_peak_dbtp": -15.3,
+        "rms_dbfs": -24.009863631406674,
+        "integrated_lufs": -23.0,
+        "short_term_lufs": [
+          -23.2,
+          -23.0
+        ],
+        "crest_factor_db": 8.219097578113281,
+        "clip_rails": 0
+      },
+      "after": {
+        "seconds": 3.1666666666666665,
+        "peak_pcm16": 2117,
+        "peak_dbfs": -23.79458153880612,
+        "true_peak_dbtp": -22.6,
+        "rms_dbfs": -28.57116314870833,
+        "integrated_lufs": -27.5,
+        "short_term_lufs": [
+          -27.8,
+          -27.6
+        ],
+        "crest_factor_db": 4.776581609902212,
+        "clip_rails": 0
+      }
+    },
+    "dance_drums": {
+      "before": {
+        "seconds": 5.0,
+        "peak_pcm16": 5290,
+        "peak_dbfs": -15.839885258490645,
+        "true_peak_dbtp": -15.4,
+        "rms_dbfs": -25.431164370852557,
+        "integrated_lufs": -24.2,
+        "short_term_lufs": [
+          -24.6,
+          -23.9
+        ],
+        "crest_factor_db": 9.591279112361914,
+        "clip_rails": 0
+      },
+      "after": {
+        "seconds": 5.0,
+        "peak_pcm16": 7677,
+        "peak_dbfs": -12.6051678870574,
+        "true_peak_dbtp": -11.8,
+        "rms_dbfs": -22.23040407051907,
+        "integrated_lufs": -21.0,
+        "short_term_lufs": [
+          -21.5,
+          -20.6
+        ],
+        "crest_factor_db": 9.625236183461666,
+        "clip_rails": 0
+      }
+    },
+    "you-win_drums": {
+      "before": {
+        "seconds": 3.1666666666666665,
+        "peak_pcm16": 9971,
+        "peak_dbfs": -10.334224374078005,
+        "true_peak_dbtp": -9.9,
+        "rms_dbfs": -22.578419971485474,
+        "integrated_lufs": -20.2,
+        "short_term_lufs": [
+          -20.6,
+          -20.4
+        ],
+        "crest_factor_db": 12.244195597407469,
+        "clip_rails": 0
+      },
+      "after": {
+        "seconds": 3.1666666666666665,
+        "peak_pcm16": 8691,
+        "peak_dbfs": -11.527603700725875,
+        "true_peak_dbtp": -10.6,
+        "rms_dbfs": -22.90095906617001,
+        "integrated_lufs": -20.9,
+        "short_term_lufs": [
+          -21.5,
+          -21.2
+        ],
+        "crest_factor_db": 11.37335536544414,
+        "clip_rails": 0
+      }
+    },
+    "you_win_bruce_after": {
+      "seconds": 3.1666666666666665,
+      "peak_pcm16": 11819,
+      "peak_dbfs": -8.857384046215364,
+      "true_peak_dbtp": -8.9,
+      "rms_dbfs": -21.475018210410212,
+      "integrated_lufs": -19.5,
+      "short_term_lufs": [
+        -19.6,
+        -19.4
+      ],
+      "crest_factor_db": 12.617634164194847,
+      "clip_rails": 0
+    },
+    "stress_before": {
+      "seconds": 47.5,
+      "peak_pcm16": 28663,
+      "peak_dbfs": -1.1625658256576734,
+      "true_peak_dbtp": -0.9,
+      "rms_dbfs": -18.639661963899346,
+      "integrated_lufs": -15.7,
+      "short_term_lufs": [
+        -40.1,
+        -14.4
+      ],
+      "crest_factor_db": 17.477096138241674,
+      "clip_rails": 0
+    },
+    "stress_after": {
+      "seconds": 47.5,
+      "peak_pcm16": 31051,
+      "peak_dbfs": -0.4674868746502153,
+      "true_peak_dbtp": -0.1,
+      "rms_dbfs": -19.276685280422342,
+      "integrated_lufs": -16.7,
+      "short_term_lufs": [
+        -40.1,
+        -15.8
+      ],
+      "crest_factor_db": 18.80919840577213,
+      "clip_rails": 0
+    }
+  },
+  "scsp_tl": {
+    "open_guitar": {
+      "drop_zone": [
+        39,
+        51,
+        61,
+        69,
+        75
+      ],
+      "dance_before": [
+        37,
+        79
+      ],
+      "dance_after": [
+        51,
+        90
+      ],
+      "you_win_before": [
+        31,
+        35,
+        37,
+        39
+      ],
+      "you_win_after": [
+        51,
+        57,
+        59,
+        61,
+        65
+      ],
+      "you_win_bruce_after": [
+        51,
+        57,
+        59,
+        61,
+        65
+      ]
+    },
+    "muted_guitar": {
+      "drop_zone": [
+        51,
+        61
+      ],
+      "dance_before": [
+        37
+      ],
+      "dance_after": [
+        51,
+        69
+      ],
+      "you_win_before": [],
+      "you_win_after": [],
+      "you_win_bruce_after": []
+    },
+    "bass": {
+      "drop_zone": [
+        39,
+        57,
+        61
+      ],
+      "dance_before": [
+        27
+      ],
+      "dance_after": [
+        39,
+        57
+      ],
+      "you_win_before": [
+        27
+      ],
+      "you_win_after": [
+        39
+      ],
+      "you_win_bruce_after": [
+        39
+      ]
+    },
+    "kick": {
+      "drop_zone": [
+        29,
+        31,
+        33,
+        35,
+        37,
+        39
+      ],
+      "dance_before": [
+        39
+      ],
+      "dance_after": [
+        29,
+        35,
+        69
+      ],
+      "you_win_before": [
+        29
+      ],
+      "you_win_after": [
+        29
+      ],
+      "you_win_bruce_after": [
+        29
+      ]
+    },
+    "snare": {
+      "drop_zone": [
+        31,
+        41,
+        73,
+        114,
+        148
+      ],
+      "dance_before": [
+        41
+      ],
+      "dance_after": [
+        31,
+        41
+      ],
+      "you_win_before": [
+        31
+      ],
+      "you_win_after": [
+        31
+      ],
+      "you_win_bruce_after": [
+        31
+      ]
+    },
+    "open_hat": {
+      "drop_zone": [
+        41
+      ],
+      "dance_before": [
+        51
+      ],
+      "dance_after": [
+        41
+      ],
+      "you_win_before": [],
+      "you_win_after": [],
+      "you_win_bruce_after": []
+    },
+    "crash": {
+      "drop_zone": [
+        45
+      ],
+      "dance_before": [
+        55
+      ],
+      "dance_after": [
+        45,
+        77
+      ],
+      "you_win_before": [
+        29
+      ],
+      "you_win_after": [
+        45
+      ],
+      "you_win_bruce_after": [
+        45
+      ]
+    },
+    "ride": {
+      "drop_zone": [
+        43
+      ],
+      "dance_before": [],
+      "dance_after": [],
+      "you_win_before": [],
+      "you_win_after": [],
+      "you_win_bruce_after": []
+    },
+    "china": {
+      "drop_zone": [
+        45
+      ],
+      "dance_before": [],
+      "dance_after": [],
+      "you_win_before": [
+        29
+      ],
+      "you_win_after": [
+        45
+      ],
+      "you_win_bruce_after": [
+        45
+      ]
+    },
+    "tom_1": {
+      "drop_zone": [
+        33
+      ],
+      "dance_before": [],
+      "dance_after": [],
+      "you_win_before": [
+        33
+      ],
+      "you_win_after": [
+        33
+      ],
+      "you_win_bruce_after": [
+        33
+      ]
+    },
+    "tom_2": {
+      "drop_zone": [
+        33
+      ],
+      "dance_before": [
+        43
+      ],
+      "dance_after": [
+        33
+      ],
+      "you_win_before": [
+        33
+      ],
+      "you_win_after": [
+        33
+      ],
+      "you_win_bruce_after": [
+        33
+      ]
+    },
+    "tom_3": {
+      "drop_zone": [
+        33
+      ],
+      "dance_before": [
+        43
+      ],
+      "dance_after": [
+        33
+      ],
+      "you_win_before": [
+        33
+      ],
+      "you_win_after": [
+        33
+      ],
+      "you_win_bruce_after": [
+        33
+      ]
+    }
+  },
+  "keyed_slots": {
+    "dance_before": 9,
+    "dance_after": 9,
+    "you_win_time_up_after": 7,
+    "you_win_bruce_after": 7,
+    "stress_before": 15,
+    "stress_after": 15
+  },
+  "dance_loop_lag_seconds": 40.483333333333334,
+  "loop_correlation": 0.9798381746271867,
+  "dance_reentry_frame": 6031.0,
+  "dance_reentry_intro_correlation": 0.9992969804446918,
+  "bruce_cue_frame": 314.0,
+  "bruce_vs_time_up_correlation": 0.9999999999999997
+}
