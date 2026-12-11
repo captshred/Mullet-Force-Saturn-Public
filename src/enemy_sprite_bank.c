@@ -52,7 +52,7 @@ static int failure(unsigned reason)
 static unsigned base_defs(const mf_enemy_bank_spec *bank)
 {
 #if MF_ARCADE_ENEMY_BANK
-    if(bank && bank->kind==MF_ENEMY_BANK_ARCADE)return MF_SHARED_DEFS;
+    if(bank && (bank->kind==MF_ENEMY_BANK_ARCADE || bank->kind==MF_ENEMY_BANK_STAIR))return MF_SHARED_DEFS;
 #else
     (void)bank;
 #endif
@@ -61,7 +61,7 @@ static unsigned base_defs(const mf_enemy_bank_spec *bank)
 static unsigned base_bytes(const mf_enemy_bank_spec *bank)
 {
 #if MF_ARCADE_ENEMY_BANK
-    if(bank && bank->kind==MF_ENEMY_BANK_ARCADE)return MF_SHARED_BYTES;
+    if(bank && (bank->kind==MF_ENEMY_BANK_ARCADE || bank->kind==MF_ENEMY_BANK_STAIR))return MF_SHARED_BYTES;
 #else
     (void)bank;
 #endif

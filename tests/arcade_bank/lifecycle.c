@@ -9,6 +9,7 @@
 #include "roxie.h"
 #if MF_ARCADE_HYBRID
 #include "arcade_hybrid.h"
+#include "stairwell_materials.h"
 #endif
 
 jo_texture_definition __jo_sprite_def[255];
@@ -20,6 +21,9 @@ static struct { int id,x,y,depth; } props[8];
 static int prop_count, capture_props;
 #endif
 static unsigned end=0x10000;
+#if MF_ARCADE_HYBRID
+static int stair_upload;
+#endif
 static jo_color colors[3][255];
 static jo_palette base={2,colors[0]},flash={3,colors[1]},weapons={4,colors[2]};
 
@@ -61,6 +65,8 @@ char *jo_fs_read_file_in_dir(const char *name,const char *dir,int *size)
     assert(!strcmp(dir,"COMBAT"));
     const char *folder=name[0]=='E'?"eugene":"roxie";
 #if MF_ARCADE_HYBRID
+    stair_upload=!strcmp(name,"STARMAT.BIN");
+    if(stair_upload)folder="stairwell";
     if (!strcmp(name,"ARHYBRID.BIN") || !strcmp(name,"DJSTAGE.BIN") || !strcmp(name,"DJSHINE.BIN") || !strcmp(name,"NEONBALL.BIN") || !strcmp(name,"VPOSE.BIN")) folder="arcade-dance-floor";
 #endif
     snprintf(path,sizeof(path),"assets/%s/%s",folder,name);
@@ -143,6 +149,15 @@ int jo_sprite_add(const jo_img *im)
 {
     if (fail_upload && ++uploads==fail_upload) return -1;
     int id=last+1;
+    if(stair_upload) {
+        unsigned material=id-MF_SHARED_DEFS;
+        assert(material<MF_STAIR_MATERIALS);
+        assert(im->width==mf_stair_texture_size[material][0] &&
+               im->height==mf_stair_texture_size[material][1]);
+        const unsigned char *data=(const unsigned char *)im->data;
+        for(unsigned i=0;i<im->width*im->height*2u;i+=2)assert(data[i]&0x80);
+        return push(im->width,im->height,COL_32K);
+    }
     static const int dimensions[4][2]={{88,5},{88,8},{72,8},{24,27}};
     if (id<220) {
         assert(im->width==MF_HYBRID_TEXTURE_WIDTH && im->height==MF_HYBRID_TEXTURE_HEIGHT);
@@ -720,6 +735,18 @@ int main(void)
 #endif
         assert(last+1==189 && end-0x10000==433536);
     }
+#if MF_ARCADE_HYBRID
+    swap(&mf_stair_bank_spec); /* exterior -> direct checkpoint */
+    assert(last+1==MF_SHARED_DEFS+MF_STAIR_MATERIALS);
+    assert(end-0x10000==MF_SHARED_BYTES+MF_STAIR_TEXTURE_BYTES);
+    swap(&mf_arcade_bank_spec);
+    assert(!mf_stair_texture[MF_STAIR_WALL] && last+1==226);
+    swap(&mf_stair_bank_spec); /* live room entry retires the arcade suffix */
+    assert(last+1==MF_SHARED_DEFS+MF_STAIR_MATERIALS && mf_stair_texture[MF_STAIR_DOOR]);
+    swap(&street);
+    assert(!mf_stair_texture[MF_STAIR_DOOR] && last+1==189);
+    puts("PASS fenced stairwell material bank, shared prefix, and arcade/exterior checkpoint reloads");
+#endif
     assert(!memcmp(preserved,__jo_sprite_def,sizeof(preserved)) && colors[2][0]==0x4444);
 #if MF_EUGENE_COMBAT
 #if MF_ARCADE_HYBRID

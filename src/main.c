@@ -1383,6 +1383,9 @@ static void update(void)
 #if MF_ARCADE_ENEMY_BANK
         if(!mf_section_is_arcade((mf_section)dev_target)) {
             const mf_enemy_bank_spec *target=dev_target>=MF_SECTION_BRUCE?&mf_bruce_bank_spec:&mf_ricky_bank_spec;
+#if MF_ARCADE_HYBRID
+            if(dev_target==MF_SECTION_STAIRWELL)target=&mf_stair_bank_spec;
+#endif
             if(mf_enemy_bank_diagnostics()->state==MF_BANK_DRAIN)mf_enemy_bank_service(now);
             if(mf_enemy_bank_diagnostics()->state==MF_BANK_FAILED) {
                 asset_failure(864,"CHECKPOINT VDP1",mf_enemy_bank_diagnostics()->error);
@@ -1437,6 +1440,9 @@ static void update(void)
         now=vblanks;last_vblank=now;pending[0]=pending[1]=0;
         MF_PERF_BEGIN(drain_audio);
         int started=game.started;
+#if MF_ARCADE_HYBRID
+        if(game.stair_fade || game.stairwell)started=0;
+#endif
 #if MF_MEGA_ARCADE
         if(game.victory_state==MF_VICTORY_LOAD_ARCADE)started=0;
 #endif
@@ -1446,6 +1452,14 @@ static void update(void)
 #if MF_MEGA_ARCADE
             if(state==MF_BANK_FAILED && game.victory_state==MF_VICTORY_LOAD_ARCADE) {
                 asset_failure(864,"ARCADE VDP1",mf_enemy_bank_diagnostics()->error);
+                jo_disable_all_screen_color_filter();
+                draw_asset_diagnostics();
+                return;
+            }
+#endif
+#if MF_ARCADE_HYBRID
+            if(state==MF_BANK_FAILED && game.stair_fade) {
+                asset_failure(864,"STAIRWELL VDP1",mf_enemy_bank_diagnostics()->error);
                 jo_disable_all_screen_color_filter();
                 draw_asset_diagnostics();
                 return;
@@ -1603,11 +1617,18 @@ static void update(void)
         if(now!=last_vblank) {
             last_vblank=now;
             if(!game.stairwell && game.stair_fade==MF_STAIR_FADE_TICKS) {
-                if(mf_music_section_reset(now,0)) {
+                if(mf_enemy_bank_current()==&mf_stair_bank_spec) {
                     mf_stairwell_enter(&game);
 #if MF_DEV_MODE
                     current_section=MF_SECTION_STAIRWELL;
 #endif
+                }else if(mf_enemy_bank_ready() && mf_music_section_reset(now,0)) {
+                    if(!mf_enemy_bank_checkpoint(&mf_stair_bank_spec,now)) {
+                        asset_failure(864,"STAIRWELL VDP1",mf_enemy_bank_diagnostics()->error);
+                        jo_disable_all_screen_color_filter();
+                        draw_asset_diagnostics();
+                        return;
+                    }
                 }
             }else {
                 const unsigned locked[2]={0,0};

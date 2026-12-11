@@ -304,6 +304,9 @@ def protected_changes(base):
 
 STAIRWELL_DELTA = {
     "src/stairwell.h", "src/stairwell_draw.h",
+    "src/stairwell_materials.h", "src/stairwell_materials.c", "assets/stairwell/STARMAT.BIN",
+    "tools/pack-stairwell.py", "docs/stairwell-phase1d/README.md",
+    "docs/stairwell-phase1d/materials.png", "docs/stairwell-phase1d/interior.png",
     "docs/stairwell-phase1b/README.md", "docs/stairwell-phase1b/geometry.png",
     "docs/stairwell-phase1c/README.md", "docs/stairwell-phase1c/geometry.png",
 } | {f"docs/stairwell-phase1a/{name}" for name in (

@@ -26,7 +26,7 @@ if args.eugene or args.hybrid:
 sources = ['tests/arcade_bank/lifecycle.c', 'src/enemy_sprite_bank.c', 'src/roxie.c']
 if args.hybrid:
     FLAGS.append('MF_ARCADE_HYBRID')
-    sources.append('src/arcade_hybrid.c')
+    sources += ['src/arcade_hybrid.c', 'src/stairwell_materials.c']
 with tempfile.TemporaryDirectory(prefix='mf-arcade-bank-') as directory:
     work = Path(directory)
     header = work / 'build-info.h'

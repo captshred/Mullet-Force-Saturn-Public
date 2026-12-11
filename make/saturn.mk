@@ -6,7 +6,7 @@ ifeq ($(MF_LEVEL2_WINGSUIT),1)
 SRCS += wingsuit.c wingsuit_runtime.c wingsuit_audio.c
 endif
 ifeq ($(MF_EUGENE_COMBAT),1)
-SRCS += arcade_hybrid.c
+SRCS += arcade_hybrid.c stairwell_materials.c
 endif
 MF_PERFORMANCE_AUDIT ?= 0
 ifeq ($(MF_PERFORMANCE_AUDIT),1)
@@ -56,7 +56,7 @@ MF_EUGENE_COMBAT ?= 0
 CCFLAGS += -DMF_EUGENE_COMBAT=$(MF_EUGENE_COMBAT)
 ifeq ($(MF_EUGENE_COMBAT),1)
 CCFLAGS += -DMF_ARCADE_HYBRID=1 -DMF_ARCADE_DEATH_VOCALS=1
-main.o arcade_hybrid.o: CCFLAGS += -Os
+main.o arcade_hybrid.o stairwell_materials.o: CCFLAGS += -Os
 # Keep the mixed arcade renderer and HUD below the SGL high-WRAM boundary.
 roxie.o arcade_hud.o music.o wingsuit_runtime.o wingsuit.o player_animation.o: CCFLAGS += -Os
 bruce.o enemy_sprite_bank.o corporate_animation.o ricky_animation.o wingsuit_audio.o: CCFLAGS += -Os

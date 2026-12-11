@@ -108,6 +108,10 @@ def eugene_payloads():
     files["COMBAT/BALLHIT.TON"] = contact
     files["COMBAT/DJSHINE.BIN"] = shine
     files["COMBAT/ARHYBRID.BIN"] = hybrid
+    stair = (root.parent / "stairwell" / "STARMAT.BIN").read_bytes()
+    assert len(stair) == 16896
+    assert sha256(stair).hexdigest() == "656bf5a37d56f1864dd091f5fbfda6c4d3461895d3ed925af9457d289ecd5df6"
+    files["COMBAT/STARMAT.BIN"] = stair
     files.update(import_module("validate-dj-stage").payloads())
     victory = root.parent / "bruce-victory"
     report = json.loads((victory / "manifest.json").read_text())

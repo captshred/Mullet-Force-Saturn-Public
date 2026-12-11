@@ -629,12 +629,21 @@ static void stairwell_transition(int coop)
 #undef MF_ARCADE_ENEMY_BANK
 #include "stairwell_draw.h"
 
-static struct {SPRITE quad;int key;} stair_commands[256];
+unsigned short mf_stair_texture[MF_STAIR_MATERIALS];
+static struct {SPRITE quad;int key;} stair_commands[320];
+static unsigned stair_material_seen;
 static unsigned stair_command_count;
 
 bool slSetSprite(SPRITE *quad,FIXED depth)
 {
     assert(stair_command_count<sizeof stair_commands/sizeof *stair_commands);
+    if(quad->CTRL==FUNC_Texture) {
+        unsigned material=quad->SRCA-9000u;
+        assert(material<MF_STAIR_MATERIALS && quad->SIZE==mf_stair_texture_cmd_size(material));
+        assert(quad->PMOD==(ECdis|SPdis|(5<<3)) && !quad->GRDA);
+        assert(quad->XA<=quad->XB && quad->XD<=quad->XC);
+        stair_material_seen|=1u<<material;
+    }
     stair_commands[stair_command_count].quad=*quad;
     stair_commands[stair_command_count++].key=depth/65536;
     return true;
@@ -667,6 +676,7 @@ static void stairwell_projection(void)
 {
     int lower_only=0,under=0,three_in_view=0;
     unsigned peak=0;
+    for(int i=0;i<MF_STAIR_MATERIALS;i++)mf_stair_texture[i]=9000+i;
     for(int x=0;x<=MF_STAIR_CAMERA_X;x++)
         for(int y=0;y<=MF_STAIR_CAMERA_Y;y++) {
             stair_command_count=0;
@@ -677,7 +687,7 @@ static void stairwell_projection(void)
                 mf_stair_point a=mf_stair_nodes[edge];
                 int key=mf_stair_depth_key(a.depth,a.elevation)+12;
                 for(unsigned i=0;i<stair_command_count;i++)
-                    if(stair_commands[i].key==key && stair_commands[i].quad.COLR==0xbdef)visible|=1<<edge;
+                    if(stair_commands[i].key==key && stair_commands[i].quad.SRCA==mf_stair_texture[MF_STAIR_TREAD_MAT])visible|=1<<edge;
             }
             three_in_view|=visible==((1<<1)|(1<<3)|(1<<5));
         }
@@ -709,7 +719,8 @@ static void stairwell_projection(void)
     assert(mf_stair_actor_key((mf_stair_actor){260,MF_STAIR_FRONT_DEPTH,3})<
            mf_stair_actor_key((mf_stair_actor){260,MF_STAIR_REAR_DEPTH,5}));
     assert(lower_only && under && three_in_view);
-    printf("PASS expanded stairwell VDP1: %u peak commands, tread support, lower-body mask, underpass and three flights in view\n",peak);
+    assert(stair_material_seen==(1u<<MF_STAIR_MATERIALS)-1);
+    printf("PASS textured stairwell VDP1: %u peak commands, tread support, lower-body mask, underpass and three flights in view\n",peak);
 }
 
 static void stair_input(mf_game *g,unsigned button,int ticks)
