@@ -1,0 +1,280 @@
+{
+  "emulator": "Yabause libretro 0.9.15 HLE, production Saturn audio and SCSP banks in isolated game-transport fixtures",
+  "measurements": {
+    "full_mix": {
+      "before": {
+        "seconds": 43.85,
+        "peak_pcm16": 12905,
+        "peak_dbfs": -8.093838521596604,
+        "true_peak_dbtp": -8.1,
+        "rms_dbfs": -20.515297572720435,
+        "integrated_lufs": -18.7,
+        "short_term_lufs": [
+          -19.6,
+          -18.0
+        ],
+        "crest_factor_db": 12.421459051123836,
+        "clip_rails": 0
+      },
+      "after": {
+        "seconds": 43.85,
+        "peak_pcm16": 13371,
+        "peak_dbfs": -7.785720923077583,
+        "true_peak_dbtp": -7.8,
+        "rms_dbfs": -20.359931816160625,
+        "integrated_lufs": -18.5,
+        "short_term_lufs": [
+          -19.4,
+          -17.8
+        ],
+        "crest_factor_db": 12.574210893083047,
+        "clip_rails": 0
+      }
+    },
+    "drums": {
+      "before": {
+        "seconds": 43.85,
+        "peak_pcm16": 10404,
+        "peak_dbfs": -9.964991828717656,
+        "true_peak_dbtp": -9.8,
+        "rms_dbfs": -22.130097532892226,
+        "integrated_lufs": -20.9,
+        "short_term_lufs": [
+          -21.5,
+          -19.6
+        ],
+        "crest_factor_db": 12.165105704174566,
+        "clip_rails": 0
+      },
+      "after": {
+        "seconds": 43.85,
+        "peak_pcm16": 10296,
+        "peak_dbfs": -10.055628021267752,
+        "true_peak_dbtp": -10.0,
+        "rms_dbfs": -21.95190146602374,
+        "integrated_lufs": -20.7,
+        "short_term_lufs": [
+          -21.2,
+          -19.3
+        ],
+        "crest_factor_db": 11.896273444755987,
+        "clip_rails": 0
+      }
+    },
+    "loop": {
+      "before": {
+        "seconds": 9.0,
+        "peak_pcm16": 7677,
+        "peak_dbfs": -12.6051678870574,
+        "true_peak_dbtp": -11.8,
+        "rms_dbfs": -22.23372988007977,
+        "integrated_lufs": -21.1,
+        "short_term_lufs": [
+          -21.5,
+          -20.5
+        ],
+        "crest_factor_db": 9.62856199302237,
+        "clip_rails": 0
+      },
+      "after": {
+        "seconds": 9.0,
+        "peak_pcm16": 9082,
+        "peak_dbfs": -11.1453687478954,
+        "true_peak_dbtp": -10.9,
+        "rms_dbfs": -22.059317939895777,
+        "integrated_lufs": -20.9,
+        "short_term_lufs": [
+          -21.2,
+          -20.3
+        ],
+        "crest_factor_db": 10.913949192000377,
+        "clip_rails": 0
+      }
+    },
+    "stress": {
+      "before": {
+        "seconds": 30.983333333333334,
+        "peak_pcm16": 31051,
+        "peak_dbfs": -0.4674868746502153,
+        "true_peak_dbtp": -0.1,
+        "rms_dbfs": -18.65475350127785,
+        "integrated_lufs": -16.3,
+        "short_term_lufs": [
+          -18.9,
+          -15.8
+        ],
+        "crest_factor_db": 18.187266626627633,
+        "clip_rails": 0
+      },
+      "after": {
+        "seconds": 30.983333333333334,
+        "peak_pcm16": 25501,
+        "peak_dbfs": -2.1778544740709043,
+        "true_peak_dbtp": -2.1,
+        "rms_dbfs": -18.582498773399156,
+        "integrated_lufs": -16.2,
+        "short_term_lufs": [
+          -18.6,
+          -15.7
+        ],
+        "crest_factor_db": 16.40464429932825,
+        "clip_rails": 0
+      }
+    },
+    "you_win": {
+      "before": {
+        "seconds": 3.1666666666666665,
+        "peak_pcm16": 10956,
+        "peak_dbfs": -9.515958227555883,
+        "true_peak_dbtp": -9.3,
+        "rms_dbfs": -21.508775305332662,
+        "integrated_lufs": -19.5,
+        "short_term_lufs": [
+          -19.6,
+          -19.4
+        ],
+        "crest_factor_db": 11.992817077776778,
+        "clip_rails": 0
+      },
+      "after": {
+        "seconds": 3.1666666666666665,
+        "peak_pcm16": 11309,
+        "peak_dbfs": -9.24051461780747,
+        "true_peak_dbtp": -9.3,
+        "rms_dbfs": -21.52611534676283,
+        "integrated_lufs": -19.5,
+        "short_term_lufs": [
+          -19.6,
+          -19.4
+        ],
+        "crest_factor_db": 12.285600728955359,
+        "clip_rails": 0
+      }
+    }
+  },
+  "keyed_slots": {
+    "whole": {
+      "total_before": 9,
+      "total_after": 10,
+      "drums_before": 2,
+      "drums_after": 6
+    },
+    "drums": {
+      "total_before": 2,
+      "total_after": 6,
+      "drums_before": 2,
+      "drums_after": 6
+    },
+    "stress": {
+      "total_before": 15,
+      "total_after": 16,
+      "drums_before": 2,
+      "drums_after": 6
+    }
+  },
+  "drum_programs": {
+    "3": {
+      "count": 191,
+      "sample_ms": 405.351,
+      "gate_ticks_after": {
+        "48": 60,
+        "96": 93,
+        "144": 16,
+        "187": 22
+      }
+    },
+    "4": {
+      "count": 118,
+      "sample_ms": 449.977,
+      "gate_ticks_after": {
+        "48": 11,
+        "96": 10,
+        "144": 10,
+        "192": 84,
+        "207": 3
+      }
+    },
+    "6": {
+      "count": 174,
+      "sample_ms": 549.977,
+      "gate_ticks_after": {
+        "96": 168,
+        "192": 3,
+        "253": 3
+      }
+    },
+    "7": {
+      "count": 19,
+      "sample_ms": 800.0,
+      "gate_ticks_after": {
+        "96": 3,
+        "144": 6,
+        "367": 10
+      }
+    },
+    "11": {
+      "count": 6,
+      "sample_ms": 567.438,
+      "gate_ticks_after": {
+        "48": 3,
+        "261": 3
+      }
+    },
+    "12": {
+      "count": 6,
+      "sample_ms": 567.438,
+      "gate_ticks_after": {
+        "48": 3,
+        "261": 3
+      }
+    }
+  },
+  "loop_lag_seconds": 40.483333333333334,
+  "loop_correlation": 0.9830421979948654,
+  "cross_loop_keyed_frames_inclusive": {
+    "tom_2": [
+      2871,
+      2911
+    ],
+    "tom_3": [
+      2884,
+      2924
+    ]
+  },
+  "you_win_correlation": 0.9890381124673248,
+  "you_win_frame": 5626.0,
+  "reentry_intro_correlation": 0.9999999999999992,
+  "reentry_frame": 6031.0,
+  "audible_output_peak_pcm16_whole": 14962,
+  "audible_output_peak_pcm16_stress": 25501,
+  "native_keyons_first_pass": {
+    "kick": 191,
+    "snare": 118,
+    "open_hi_hat": 174,
+    "crash": 19,
+    "tom_2": 6,
+    "tom_3": 6
+  },
+  "last_tom_pair_keyons": {
+    "tom_2": [
+      {
+        "frame": 2871,
+        "slot": 14
+      },
+      {
+        "frame": 2878,
+        "slot": 14
+      }
+    ],
+    "tom_3": [
+      {
+        "frame": 2884,
+        "slot": 15
+      },
+      {
+        "frame": 2890,
+        "slot": 15
+      }
+    ]
+  }
+}
