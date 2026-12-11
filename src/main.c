@@ -1027,19 +1027,21 @@ static void draw_game(void)
         mf_stair_point feet=mf_stairwell_feet(at);
         int sx=mf_stair_screen_x(feet.x,feet.depth)-game.stair_camera_x;
         int sy=mf_stair_screen_y(feet.depth,feet.elevation)+game.camera;
-        if(sx<-80 || sx>400 || sy<-16 || sy>320)continue;
+        int flight=game.enemy_class[slot]==MF_ENEMY_STAIR_RAT?
+            game.stair_flight[slot].z/MF_STAIR_RAT_Z_UNIT-feet.elevation:0;
+        if(sx<-80 || sx>400 || sy-flight<-16 || sy-flight>320)continue;
         int key=mf_stair_actor_key(at)-slot;
-        jo_sprite_draw3D(shadow,sx-160,sy-122,key+2);
+        if(sy>=-16 && sy<=256)jo_sprite_draw3D(shadow,sx-160,sy-122,key+2);
         if(game.enemy_class[slot]==MF_ENEMY_RICKY){
             if(e->facing<0)jo_sprite_enable_horizontal_flip();
             mf_ricky_draw(&game,slot,sx,sy,key);
             jo_sprite_disable_horizontal_flip();
         }else{
             mf_rat_bird bird={.vx=e->facing,.age=e->walk,
-                .height=e->state==MF_ENEMY_DYING?0:4,
-                .state=e->state==MF_ENEMY_ACTIVE?MF_RAT_SWOOP:
-                       e->state==MF_ENEMY_WINDUP || e->state==MF_ENEMY_HURT?MF_RAT_FALL:
-                       e->state==MF_ENEMY_DYING?MF_RAT_SPLAT:MF_RAT_STAGE};
+                .height=flight,
+                .state=e->state==MF_ENEMY_DYING?(flight?MF_RAT_FALL:MF_RAT_SPLAT):
+                       e->state==MF_ENEMY_ACTIVE?MF_RAT_SWOOP:
+                       e->state==MF_ENEMY_WINDUP || e->state==MF_ENEMY_HURT?MF_RAT_FALL:MF_RAT_STAGE};
             if(bird.state==MF_RAT_SWOOP)bird.age=0;
             mf_rat_bird_draw(&bird,sx,sy,key);
         }

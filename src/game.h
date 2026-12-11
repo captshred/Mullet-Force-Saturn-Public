@@ -209,7 +209,10 @@ typedef struct {
     unsigned char dance_floor_entered, dance_floor_light_tick;
     unsigned char stairwell, stair_fade;
     mf_stair_actor stair_actor[MF_PLAYERS], stair_enemy[MF_ENEMIES];
-    unsigned char stair_kos, stair_wave, stair_quota, stair_complete;
+    mf_stair_flight stair_flight[MF_ENEMIES];
+    unsigned stair_rng;
+    unsigned char stair_kos, stair_arrivals, stair_quota, stair_complete;
+    unsigned char stair_next, stair_highwater;
     short stair_spark_elevation, stair_spark_key;
     short stair_camera_x;
     mf_beach_round beach;

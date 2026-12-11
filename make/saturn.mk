@@ -55,7 +55,9 @@ CCFLAGS += -DMF_ROXIE_COMBAT=$(MF_ROXIE_COMBAT)
 MF_EUGENE_COMBAT ?= 0
 CCFLAGS += -DMF_EUGENE_COMBAT=$(MF_EUGENE_COMBAT)
 ifeq ($(MF_EUGENE_COMBAT),1)
-CCFLAGS += -DMF_ARCADE_HYBRID=1 -DMF_ARCADE_DEATH_VOCALS=1
+# Game and enabled Jo modules format only integers and strings. Avoid linking
+# Newlib's floating-point formatter into the combined arcade image.
+CCFLAGS += -DMF_ARCADE_HYBRID=1 -DMF_ARCADE_DEATH_VOCALS=1 -Dsprintf=siprintf
 main.o arcade_hybrid.o stairwell_materials.o: CCFLAGS += -Os
 # Keep the mixed arcade renderer and HUD below the SGL high-WRAM boundary.
 roxie.o arcade_hud.o music.o wingsuit_runtime.o wingsuit.o player_animation.o: CCFLAGS += -Os

@@ -121,6 +121,11 @@ static mf_hitbox stair_box_height(mf_hitbox box,int elevation)
     return box;
 }
 
+static int stair_rat(const mf_game *g,int i)
+{
+    return g->stairwell && g->enemy_class[i]==MF_ENEMY_STAIR_RAT;
+}
+
 static int stair_height(mf_stair_actor actor)
 {
     return mf_stairwell_feet(actor).elevation;
@@ -132,8 +137,9 @@ static mf_hitbox enemy_slot_hurtbox(const mf_game *g,int slot)
     const mf_enemy *e=&g->enemies[slot];
 #if MF_ARCADE_HYBRID
     if(g->stairwell) {
-        int rat=g->enemy_class[slot]==MF_ENEMY_STAIR_RAT;
-        return hurtbox(e->x/256,e->y/256,stair_height(g->stair_enemy[slot]),13,8,rat?46:84);
+        if(stair_rat(g,slot))
+            return hurtbox(e->x>>8,e->y>>8,g->stair_flight[slot].z/MF_STAIR_RAT_Z_UNIT,14,8,24);
+        return hurtbox(e->x/256,e->y/256,stair_height(g->stair_enemy[slot]),13,8,84);
     }
 #endif
     if(g->in_arcade && g->enemy_class[slot]==MF_ENEMY_ROXIE)
@@ -1268,7 +1274,8 @@ __attribute__((noinline,optimize("Os"))) void mf_stairwell_enter(mf_game *g)
     g->beach.phase=BEACH_DONE;
     g->camera=g->camera_floor=g->stair_camera_x=0;
     g->spark=g->hitstop=0;
-    g->stair_kos=g->stair_wave=g->stair_complete=0;
+    g->stair_kos=g->stair_arrivals=g->stair_complete=g->stair_highwater=g->stair_next=0;
+    g->stair_rng=g->ticks+0x91c53u;
     g->roxie_slow[0]=g->roxie_slow[1]=0;
     g->stair_quota=g->players[1].active?MF_STAIR_COOP_KOS:MF_STAIR_SOLO_KOS;
     for(int i=0;i<MF_ENEMIES;i++)g->enemies[i]=(mf_enemy){.state=MF_ENEMY_ABSENT};
@@ -1394,6 +1401,38 @@ static int stair_player_motion(mf_game *g,int i,int dx,int dd)
     }
     p->x=x;p->y=d;g->stair_actor[i]=next;
     return moving;
+}
+
+/* Sample the same surface envelope used by the renderer. The flight hull
+   is narrower than the wing artwork so wingtips can overhang the treads. */
+static __attribute__((noinline)) int stair_solid(int x,int depth,int bottom,int top,int radius)
+{
+    for(int edge=0;edge<MF_STAIR_EDGES;edge++) {
+        mf_stair_actor at={(short)x,(short)depth,(unsigned char)edge};
+        mf_stair_actor near=stair_clamp(at);
+        if(abs_i(near.x-x)>radius || abs_i(near.depth-depth)>radius)continue;
+        at.x=x-radius;
+        int low=stair_height(stair_clamp(at));
+        at.x=x+radius;
+        int high=stair_height(stair_clamp(at));
+        if(top>=(low<high?low:high)-MF_STAIR_SLAB_HEIGHT && bottom<=(low>high?low:high))return 1;
+    }
+    return 0;
+}
+
+static __attribute__((noinline)) int stair_rat_contact(const mf_game *g,int i,int player)
+{
+    const mf_enemy *e=&g->enemies[i];
+    const mf_player *p=&g->players[player];
+    int x=p->x>>8,depth=p->y>>8;
+    int z=stair_height(g->stair_actor[player])+p->height/256+32;
+    int dx=(e->x>>8)-x,dd=(e->y>>8)-depth;
+    int dz=g->stair_flight[i].z/MF_STAIR_RAT_Z_UNIT+12-z;
+    for(int t=1;t<8;t++) {
+        int sample=z+dz*t/8;
+        if(stair_solid(x+dx*t/8,depth+dd*t/8,sample,sample,0))return 0;
+    }
+    return 1;
 }
 
 static void stair_effect(mf_game *g,mf_stair_actor at)
@@ -1622,6 +1661,20 @@ static int arcade_enemy_audio(const mf_game *g,int slot)
 }
 #endif
 
+static void enemy_death_voice(mf_game *g,int slot,int owner)
+{
+#if MF_ARCADE_HYBRID
+    /* MF_COMBAT_CONNECT already requests exactly one heavy impact. */
+    if(stair_rat(g,slot))return;
+#endif
+#if MF_ROXIE_COMBAT
+    if(arcade_enemy_audio(g,slot))return;
+#else
+    (void)slot;
+#endif
+    g->events|=MF_COMBAT_HUMAN_DEATH(owner);
+}
+
 static void fire_damage(mf_game *g,mf_enemy *e,int ignite,int owner)
 {
 #if MF_LEVEL1_STAGE_CLEAR
@@ -1640,10 +1693,7 @@ static void fire_damage(mf_game *g,mf_enemy *e,int ignite,int owner)
     if(ignite)hud_contact(g,owner,(int)(e-g->enemies));
 #endif
     hit_sound(g,owner,e->hp,0);
-#if MF_ROXIE_COMBAT
-    if(!arcade_enemy_audio(g,(int)(e-g->enemies)))
-#endif
-        if(!e->hp)g->events|=MF_COMBAT_HUMAN_DEATH(owner);
+    if(!e->hp)enemy_death_voice(g,(int)(e-g->enemies),owner);
     if(ignite){if(!e->burn)e->burn_clock=MF_BURN_DAMAGE_TICKS;e->burn=MF_BURN_TICKS;}
     if(!e->hp){
         e->state=MF_ENEMY_DYING;e->timer=30;e->vx=0;e->burn=e->burn_clock=0;
@@ -1783,36 +1833,135 @@ static void stair_chase(mf_game *g,int i,int speed)
     e->state=MF_ENEMY_WALK;++e->walk;
 }
 
-static void stair_rat_step(mf_game *g,int i)
+static unsigned stair_roll(mf_game *g)
+{
+    g->stair_rng=g->stair_rng*1664525u+1013904223u;
+    return g->stair_rng>>16;
+}
+
+static int stair_rat_delay(mf_game *g)
+{
+    return MF_STAIR_RAT_WAIT+(int)(stair_roll(g)%MF_STAIR_RAT_JITTER);
+}
+
+static void stair_rat_retreat(mf_enemy *e)
+{
+    e->state=MF_ENEMY_RECOVER;e->timer=MF_STAIR_RAT_RECOVERY;
+}
+
+/* Keep the flight hull inside the open side of the guard rails. The
+   connecting ends stay open so a bird can bank into the next lane. */
+static mf_stair_actor stair_rat_lane(mf_stair_actor at)
+{
+    mf_stair_point a=mf_stair_nodes[at.edge],b=mf_stair_nodes[at.edge+1];
+    if(a.depth==b.depth)at.depth=clamp(at.depth,a.depth-24,a.depth+23);
+    else if(a.x==MF_STAIR_LEFT)at.x=clamp(at.x,a.x-40,a.x);
+    else at.x=clamp(at.x,a.x,a.x+40);
+    return at;
+}
+
+/* X and depth use the shaft's connected navigation corridor. Altitude is
+   integrated separately and the body has to clear the actual slab volumes. */
+static __attribute__((noinline,optimize("Os"))) void stair_rat_move(mf_game *g,int i,int dx,int dd,int dz)
 {
     mf_enemy *e=&g->enemies[i];
-    if(e->state==MF_ENEMY_RECOVER){
-        if(--e->timer>0)return;
-        e->state=MF_ENEMY_IDLE;
-    }
-    if(e->state==MF_ENEMY_WINDUP) {
-        if(--e->timer>0)return;
-        e->state=MF_ENEMY_ACTIVE;e->timer=4;g->events|=MF_SWOOSH;
-    }
-    if(e->state==MF_ENEMY_ACTIVE) {
-        stair_motion(&g->stair_enemy[i],&e->x,&e->y,e->facing*560,0);
-        mf_hitbox strike=attackbox(e->x/256,e->y/256,stair_height(g->stair_enemy[i]),e->facing,5,27,12,40);
-        for(int p=0;p<MF_PLAYERS;p++)
-            if(!(e->hit_done&(1<<p)) && living(&g->players[p]) && !g->players[p].invulnerable && stair_range(g,i,p) &&
-               mf_boxes_overlap(strike,stair_box_height(mf_player_hurtbox(&g->players[p]),stair_height(g->stair_actor[p])))){
-                e->hit_done|=1<<p;player_take_hit(g,p,MF_STAIR_RAT_DAMAGE,e->facing);hud_contact(g,p,i);
-            }
-        if(!--e->timer){e->state=MF_ENEMY_RECOVER;e->timer=MF_STAIR_RAT_RECOVERY;}
+    mf_stair_flight *bird=&g->stair_flight[i];
+    mf_stair_actor at=g->stair_enemy[i];
+    int x=e->x,depth=e->y,z=bird->z+dz;
+    stair_motion(&at,&x,&depth,dx,dd);
+    mf_stair_actor lane=stair_rat_lane(at);
+    if(lane.x!=at.x)x=lane.x*256;
+    if(lane.depth!=at.depth)depth=lane.depth*256;
+    at=lane;
+    int floor=stair_height(at),bottom=z/MF_STAIR_RAT_Z_UNIT;
+    if(bottom<floor+6 || stair_solid(at.x,at.depth,bottom,bottom+24,5)){
+        /* Rise in place before proceeding over a riser. A descending dive
+           that reaches the floor keeps its last clear altitude. */
+        floor=stair_height(g->stair_enemy[i]);
+        z=bird->z+(dz>0?dz:0);
+        bottom=z/MF_STAIR_RAT_Z_UNIT;
+        if(bottom>=floor+6 && !stair_solid(e->x>>8,e->y>>8,bottom,bottom+24,5))bird->z=z;
         return;
     }
-    choose_target(g,e,i);
+    if((x>>8)!=(e->x>>8))e->facing=sign(x-e->x);
+    g->stair_enemy[i]=at;e->x=x;e->y=depth;bird->z=z;
+}
+
+static __attribute__((noinline,optimize("Os"))) void stair_rat_step(mf_game *g,int i)
+{
+    mf_enemy *e=&g->enemies[i];
+    mf_stair_flight *bird=&g->stair_flight[i];
+    mf_stair_actor at=g->stair_enemy[i];
+    if(e->state==MF_ENEMY_ACTIVE && (e->target<0 || !living(&g->players[e->target])))
+        stair_rat_retreat(e);
+    if(e->state!=MF_ENEMY_ACTIVE)choose_target(g,e,i);
     if(e->target<0)return;
     mf_player *p=&g->players[e->target];
-    int dx=p->x-e->x;
-    if(abs_i(dx)<=30*256 && abs_i(p->y-e->y)<=13*256 && stair_range(g,i,e->target) && !e->grace) {
-        if(dx)e->facing=sign(dx);
-        e->state=MF_ENEMY_WINDUP;e->timer=MF_STAIR_RAT_WINDUP;e->hit_done=0;
-    }else stair_chase(g,i,MF_STAIR_RAT_SPEED);
+    mf_stair_actor target=g->stair_actor[e->target];
+    int floor=stair_height(at),x=target.x,depth=target.depth,z=floor+54;
+    int speed=MF_STAIR_RAT_FLAP,vertical=40;
+    int near=at.edge==target.edge && abs_i(x-at.x)<=84 && abs_i(depth-at.depth)<=30;
+    ++e->walk;
+    if(e->state==MF_ENEMY_WINDUP && !--e->timer) {
+        bird->dive_x=x;bird->dive_depth=depth;
+        bird->dive_z=stair_height(target)+18+clamp(p->height/256,0,26);
+        e->state=MF_ENEMY_ACTIVE;e->timer=MF_STAIR_RAT_DIVE;
+        g->events|=MF_SWOOSH;
+    }
+    if(e->state==MF_ENEMY_ACTIVE) {
+        x=bird->dive_x;depth=bird->dive_depth;z=bird->dive_z;
+        speed=MF_STAIR_RAT_RUSH;vertical=76;
+    }else if(at.edge!=target.edge) {
+        int dir=at.edge<target.edge?1:-1;
+        mf_stair_point seam=mf_stair_nodes[at.edge+(dir>0)];
+        depth=seam.depth;x=seam.x;
+        if(abs_i(at.depth-depth)<=5) {
+            if(mf_stair_nodes[at.edge].depth!=mf_stair_nodes[at.edge+1].depth)
+                x-=mf_stair_landing_out(seam.x);
+            else if(at.edge==0)x+=8;
+            else if(at.edge==7)x+=8;
+            else x+=mf_stair_landing_out(seam.x);
+        }
+        if(e->state==MF_ENEMY_WINDUP)stair_rat_retreat(e);
+    }else {
+        int side=(e->walk&64)?1:-1;
+        if(e->state==MF_ENEMY_WINDUP) {
+            x=at.x;depth=at.depth;z=floor+64;
+            e->facing=x<=target.x?1:-1;
+        }else {
+            x+=side*46;depth+=(e->walk&32)?17:-17;
+            z=floor+((e->walk&32)?46:66);
+            if(e->state==MF_ENEMY_RECOVER) {
+                x+=(at.x<target.x?-1:1)*30;z=floor+72;
+            }else if(near && e->timer<=0 && !e->grace) {
+                e->state=MF_ENEMY_WINDUP;e->timer=MF_STAIR_RAT_WINDUP;
+            }
+        }
+        mf_stair_actor goal=stair_clamp((mf_stair_actor){x,depth,at.edge});
+        x=goal.x;depth=goal.depth;
+    }
+    if(e->state==MF_ENEMY_RECOVER && !--e->timer) {
+        e->state=MF_ENEMY_WALK;e->timer=stair_rat_delay(g);e->target_lock=0;
+    }else if(e->state==MF_ENEMY_WALK && e->timer>0)--e->timer;
+
+    z=clamp(z,floor+11,MF_STAIR_RISE*3+100);
+    stair_rat_move(g,i,clamp(x*256-e->x,-speed,speed),
+        clamp(depth*256-e->y,-speed/2,speed/2),
+        clamp(z*MF_STAIR_RAT_Z_UNIT-bird->z,-vertical,vertical));
+
+    if(e->state==MF_ENEMY_ACTIVE){
+        mf_hitbox strike=enemy_slot_hurtbox(g,i);
+        mf_hitbox body=stair_box_height(mf_player_hurtbox(p),stair_height(target));
+        int visible=mf_stair_screen_x(e->x>>8,e->y>>8)-g->stair_camera_x;
+        int screen_y=mf_stair_screen_y(e->y>>8,bird->z/MF_STAIR_RAT_Z_UNIT)+g->camera;
+        if(!p->invulnerable && visible>=12 && visible<=308 && screen_y>=10 && screen_y<=240 &&
+           mf_boxes_overlap(strike,body) && stair_rat_contact(g,i,e->target)) {
+            int direction=(p->x>=e->x)?1:-1;
+            player_take_hit(g,e->target,MF_STAIR_RAT_DAMAGE,direction);
+            hud_contact(g,e->target,i);
+            stair_rat_retreat(e);
+        }else if(!--e->timer)stair_rat_retreat(e);
+    }
 }
 #endif
 #if MF_RICKY_ENEMY
@@ -1919,7 +2068,7 @@ static void ricky_step(mf_game *g,int index)
     e->x=clamp(e->x,MF_ENEMY_WORLD_LEFT*256,MF_ENEMY_WORLD_RIGHT*256);e->y=mf_world_clamp_y(e->x,e->y);
 }
 #endif
-static void enemy_step(mf_game *g,int index)
+static __attribute__((noinline)) void enemy_step(mf_game *g,int index)
 {
     mf_enemy *e=&g->enemies[index];mf_player *p;int dx,dy,i;
 #if MF_LEVEL1_STAGE_CLEAR
@@ -1965,7 +2114,11 @@ static void enemy_step(mf_game *g,int index)
     if(e->state==MF_ENEMY_DYING){
 
 #if MF_ARCADE_HYBRID
-        if(g->stairwell)stair_motion(&g->stair_enemy[index],&e->x,&e->y,e->vx,0);
+        if(stair_rat(g,index)){
+            int floor=stair_height(g->stair_enemy[index])*MF_STAIR_RAT_Z_UNIT;
+            mf_stair_flight *bird=&g->stair_flight[index];
+            bird->z=clamp(bird->z-96,floor,bird->z);
+        }else if(g->stairwell)stair_motion(&g->stair_enemy[index],&e->x,&e->y,e->vx,0);
         else
 #endif
         e->x=clamp(e->x+e->vx,MF_ENEMY_WORLD_LEFT*256,MF_ENEMY_WORLD_RIGHT*256);
@@ -1992,6 +2145,13 @@ static void enemy_step(mf_game *g,int index)
             -stair_height(g->stair_actor[i]));
 #endif
         if(!living(&g->players[i]) || !mf_torch_hits(&g->players[i],body))continue;
+#if MF_ARCADE_HYBRID
+        if(stair_rat(g,index)){
+            if(!stair_rat_contact(g,index,i))continue;
+            if(e->state!=MF_ENEMY_RECOVER)stair_rat_retreat(e);
+            break;
+        }
+#endif
         e->state=MF_ENEMY_IDLE;e->timer=0;e->hit_done=0;
         g->punk[index].phase=MF_PUNK_CLOSE;g->punk[index].clock=0;
 #if MF_RICKY_ENEMY
@@ -2003,6 +2163,12 @@ static void enemy_step(mf_game *g,int index)
         g->punk[index].phase=MF_PUNK_CLOSE;g->punk[index].clock=0;
 
 #if MF_ARCADE_HYBRID
+        if(stair_rat(g,index)){
+            stair_rat_move(g,index,e->vx,0,16);
+            e->vx=e->vx*7/8;
+            if(--e->timer<=0)stair_rat_retreat(e);
+            return;
+        }
         if(g->stairwell)stair_motion(&g->stair_enemy[index],&e->x,&e->y,e->vx,0);
         else
 #endif
@@ -2419,7 +2585,11 @@ static void torch_hits(mf_game *g,mf_player *p)
 #if MF_ARCADE_HYBRID
         if(g->stairwell)target=stair_box_height(target,-stair_height(g->stair_actor[p-g->players]));
 #endif
-        if(mf_torch_hits(p,target))fire_damage(g,&g->enemies[i],1,(int)(p-g->players));
+        if(!mf_torch_hits(p,target))continue;
+#if MF_ARCADE_HYBRID
+        if(stair_rat(g,i) && !stair_rat_contact(g,i,(int)(p-g->players)))continue;
+#endif
+        fire_damage(g,&g->enemies[i],1,(int)(p-g->players));
     }
 #if MF_ARCADE_HYBRID
     if(g->stairwell)return;
@@ -2730,6 +2900,9 @@ static void player_hits(mf_game *g,mf_player *p)
 #endif
         if(e->hp>0 && e->state!=MF_ENEMY_ABSENT && !(p->hit_mask&bit) && (e->x-p->x)*p->facing>0 &&
            mf_boxes_overlap(strike,enemy_slot_hurtbox(g,i))){
+#if MF_ARCADE_HYBRID
+            if(stair_rat(g,i) && !stair_rat_contact(g,i,(int)(p-g->players)))continue;
+#endif
             p->hit_mask|=bit;
             if(g->enemy_class[i]==MF_ENEMY_CORPORATE_PUNK){
                 if(p->bat || p->attack_air)g->punk[i].punches=g->punk[i].expiry=0;
@@ -2751,10 +2924,7 @@ static void player_hits(mf_game *g,mf_player *p)
                 hud_contact(g,(int)(p-g->players),i);
 #endif
             /* Audio classification only; the existing hit mask owns suppression. */
-#if MF_ROXIE_COMBAT
-            if(!arcade_enemy_audio(g,i))
-#endif
-                if(!e->hp)g->events|=MF_COMBAT_HUMAN_DEATH((int)(p-g->players));
+            if(!e->hp)enemy_death_voice(g,i,(int)(p-g->players));
             heavy_hit_sound(g,p,e->hp);
             e->state=e->hp?MF_ENEMY_HURT:MF_ENEMY_DYING;e->timer=e->hp?
                 (g->enemy_class[i]==MF_ENEMY_CORPORATE_PUNK?
@@ -2769,7 +2939,10 @@ static void player_hits(mf_game *g,mf_player *p)
 #endif
 #endif
 #if MF_ARCADE_HYBRID
-            if(g->stairwell)stair_effect(g,g->stair_enemy[i]);
+            if(g->stairwell){
+                stair_effect(g,g->stair_enemy[i]);
+                if(stair_rat(g,i))g->stair_spark_elevation=g->stair_flight[i].z/MF_STAIR_RAT_Z_UNIT-32;
+            }
 #endif
             impact(g,e->x/256,e->y/256,p->bat?contact_height(p,84):48);if(!e->hp){
                 g->score+=MF_ENEMY_DEFEAT_SCORE;
@@ -3075,28 +3248,49 @@ static void victory_step(mf_game *g)
 #endif
 
 #if MF_ARCADE_HYBRID
-static void stair_progress(mf_game *g)
+static __attribute__((noinline,optimize("Os"))) void stair_progress(mf_game *g)
 {
-    int lead=-1;
+    /* Index is the number already admitted. Later Ricky arrivals are
+       separated by Ratbirds, while the last four extend the co-op route. */
+    static const unsigned char route[]={1,1,2,2,3,3,4,5,5,6,6,6,7,7};
+    const unsigned ricky=(1u<<0)|(1u<<3)|(1u<<6)|(1u<<9)|(1u<<12);
+    int lead=-1,slot=-1;
     for(int i=0;i<MF_PLAYERS;i++)if(living(&g->players[i])) {
         mf_stair_actor at=g->stair_actor[i];
-        if(at.edge>lead)lead=at.edge;
+        if(lead<0 || at.edge>g->stair_actor[lead].edge)lead=i;
         if(g->stair_kos>=g->stair_quota && at.edge==7 && at.x<=160)g->stair_complete=1;
     }
-    if(g->stair_wave>=3 || lead<1+2*g->stair_wave)return;
-    for(int i=0;i<MF_ENEMIES;i++)if(g->enemies[i].state!=MF_ENEMY_ABSENT)return;
-    int wave=g->stair_wave++,count=g->stair_quota==MF_STAIR_COOP_KOS?3:2;
-    for(int i=0;i<count;i++){
-        int rat=i || wave==1,edge=1+2*wave;
-        mf_stair_point pos=mf_stairwell_point(edge,52+22*i);
-        int depth=pos.depth+(i-1)*14;
-        g->stair_enemy[i]=(mf_stair_actor){pos.x,depth,edge};
-        g->enemy_class[i]=rat?MF_ENEMY_STAIR_RAT:MF_ENEMY_RICKY;
-        g->enemies[i]=(mf_enemy){.x=pos.x*256,.y=depth*256,.hp=rat?MF_STAIR_RAT_HP:MF_ENEMY_MAX_HP,
-            .state=MF_ENEMY_IDLE,.facing=wave==1?1:-1,.target=-1,.grace=45};
-        g->ricky_jump[i]=(mf_ricky_jump){0};
-        g->ricky_punch[i]=0;
+    if(lead<0 || g->stair_arrivals>=g->stair_quota)return;
+    mf_stair_actor at=g->stair_actor[lead];
+    if(at.edge>g->stair_highwater)g->stair_highwater=at.edge;
+    if(!g->stair_arrivals && at.edge<2 && (at.edge!=1 || at.x<367))return;
+    if(g->stair_next)--g->stair_next;
+    if(g->stair_next || g->stair_highwater<route[g->stair_arrivals])return;
+    for(int i=0;i<MF_ENEMIES;i++)if(g->enemies[i].state==MF_ENEMY_ABSENT){slot=i;break;}
+    if(slot<0)return;
+    int rat=!(ricky&(1u<<g->stair_arrivals));
+    if(!g->stair_arrivals)at=(mf_stair_actor){428,MF_STAIR_REAR_DEPTH+10,2};
+    else {
+        mf_stair_point a=mf_stair_nodes[at.edge],b=mf_stair_nodes[at.edge+1];
+        int offset=rat?62:88;
+        at.x+=a.x==b.x?mf_stair_landing_out(a.x)/2:sign(b.x-a.x)*offset;
+        at.depth+=a.x==b.x?sign(b.depth-a.depth)*offset:((g->stair_arrivals&1)?12:-12);
+        at=stair_clamp(at);
     }
+    if(rat)at=stair_rat_lane(at);
+    g->stair_enemy[slot]=at;
+    g->enemy_class[slot]=rat?MF_ENEMY_STAIR_RAT:MF_ENEMY_RICKY;
+    g->enemies[slot]=(mf_enemy){.x=at.x*256,.y=at.depth*256,.hp=rat?MF_STAIR_RAT_HP:MF_ENEMY_MAX_HP,
+        .state=rat?MF_ENEMY_WALK:MF_ENEMY_IDLE,.facing=at.x>g->stair_actor[lead].x?-1:1,
+        .target=-1,.grace=rat?16:45};
+    g->ricky_jump[slot]=(mf_ricky_jump){0};
+    g->ricky_punch[slot]=0;
+    if(rat){
+        g->stair_flight[slot]=(mf_stair_flight){.z=(stair_height(at)+48)*MF_STAIR_RAT_Z_UNIT};
+        g->enemies[slot].timer=stair_rat_delay(g);
+    }
+    ++g->stair_arrivals;
+    g->stair_next=62+(unsigned char)(stair_roll(g)%29u);
 }
 #endif
 
@@ -3171,7 +3365,7 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
 #if MF_ARCADE_HYBRID
         if(g->stairwell) {
             g->stair_actor[1]=g->stair_actor[0];
-            if(!g->stair_wave)g->stair_quota=MF_STAIR_COOP_KOS;
+            if(!g->stair_complete)g->stair_quota=MF_STAIR_COOP_KOS;
         }
         if(g->in_arcade && g->beach.phase!=BEACH_DONE)g->beach.hits[1]=0;
 #endif

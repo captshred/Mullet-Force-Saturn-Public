@@ -9,13 +9,17 @@ enum {
     MF_STAIR_TREAD=8, MF_STAIR_FLAT=6,
     MF_STAIR_CAMERA_X=274, MF_STAIR_CAMERA_Y=415,
     MF_STAIR_COOP_X=212, MF_STAIR_COOP_Y=80,
-    MF_STAIR_SOLO_KOS=6, MF_STAIR_COOP_KOS=9,
-    MF_STAIR_RAT_HP=2, MF_STAIR_RAT_DAMAGE=6, MF_STAIR_RAT_SPEED=440,
-    MF_STAIR_RAT_WINDUP=10, MF_STAIR_RAT_RECOVERY=18
+    MF_STAIR_SLAB_HEIGHT=34,
+    MF_STAIR_SOLO_KOS=10, MF_STAIR_COOP_KOS=14,
+    MF_STAIR_RAT_HP=2, MF_STAIR_RAT_DAMAGE=6,
+    MF_STAIR_RAT_WINDUP=14, MF_STAIR_RAT_DIVE=26, MF_STAIR_RAT_RECOVERY=22,
+    MF_STAIR_RAT_WAIT=30, MF_STAIR_RAT_JITTER=50,
+    MF_STAIR_RAT_FLAP=640, MF_STAIR_RAT_RUSH=1152, MF_STAIR_RAT_Z_UNIT=16
 };
 
 typedef struct { short x, depth, elevation; } mf_stair_point;
 typedef struct { short x, depth; unsigned char edge; } mf_stair_actor;
+typedef struct { short z, dive_x, dive_depth, dive_z; } mf_stair_flight;
 
 extern const mf_stair_point mf_stair_nodes[MF_STAIR_EDGES+1];
 mf_stair_point mf_stairwell_point(int edge,int station);

@@ -56,8 +56,6 @@ static __attribute__((noinline)) void stair_rail(mf_stair_point a,mf_stair_point
     stair_quad(a,b,low_b,low_a,MF_STAIR_RAIL,key-1,camera);
 }
 
-enum { MF_STAIR_SLAB_HEIGHT=34 };
-
 /* The same drop is used for flights, flats and their exposed ends. The cap
    projects straight down from the existing tread edge in world space. */
 static __attribute__((noinline)) void stair_fascia(mf_stair_point a,mf_stair_point b,

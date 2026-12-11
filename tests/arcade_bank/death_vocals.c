@@ -29,7 +29,7 @@ void slDMAWait(void){assert(0 && "Arcade vocals must not submit DMA");}
 static unsigned starts[2], stops, channel_mask, rejected, bank_writes, volume_writes;
 
 static unsigned ball_starts, ball_stops, ball_channels, ball_banks;
-static unsigned impact_at[2], impact_stops, vocal_at[2];
+static unsigned impact_at[2], impact_starts, impact_stops, vocal_at[2];
 static int verify_mix;
 static unsigned finale_starts, arcade_starts, dance_starts, music_stops;
 static unsigned modes[8];
@@ -69,7 +69,7 @@ int SND_StartSeq(int port,int bank,int song,int priority)
         return SND_RET_SET;
     }
     assert((port==5 || port==6) && !bank && song==6 && priority==MF_SFX_PRIORITY);
-    impact_at[port-5]=audio_tick;
+    impact_at[port-5]=audio_tick;++impact_starts;
     return SND_RET_SET;
 }
 int SND_StopSeq(int port)
@@ -251,5 +251,13 @@ int main(void)
         mf_music_update(1,0,0,frame);
         assert(arcade_starts==1 && music_stops==2 && modes[0]==SND_MD_PLAY);
     }
+    unsigned previous_impacts=impact_starts;
+    unsigned previous_vocals=starts[0]+starts[1];
+    mf_music_update(1,0,MF_COMBAT_CONNECT(0)|MF_COMBAT_HEAVY_HIT(0),404);
+    mf_music_update(1,0,0,405);
+    mf_music_update(1,0,0,420);
+    assert(impact_starts==previous_impacts+1 && starts[0]+starts[1]==previous_vocals);
+    assert(arcade_starts==1 && music_stops==2 && modes[0]==SND_MD_PLAY);
+    puts("PASS one heavy impact for overlapping lethal and heavy-hit flags, with no human vocal");
     puts("PASS resumed Drop Zone keeps its original sequence through stair fade and bank-drain ticks");
 }
