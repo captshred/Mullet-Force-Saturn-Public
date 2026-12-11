@@ -1,0 +1,87 @@
+{
+  "measures": 26,
+  "meter": "8/4",
+  "target_bpm": 280,
+  "encoded_bpm": 279.9996266671644,
+  "ppqn": 96,
+  "loop_start_tick": 1536,
+  "loop_end_tick": 19968,
+  "tracks": [
+    {
+      "notes": 430,
+      "midi_keys_shifted_by_bends": 2
+    },
+    {
+      "notes": 108,
+      "midi_keys_shifted_by_bends": 0
+    },
+    {
+      "notes": 344,
+      "midi_keys_shifted_by_bends": 0
+    },
+    {
+      "notes": 208,
+      "midi_keys_shifted_by_bends": 13
+    },
+    {
+      "notes": 514,
+      "midi_keys_shifted_by_bends": 0
+    }
+  ],
+  "velocity_histogram": {
+    "90": 1604
+  },
+  "program_note_counts": {
+    "0": 638,
+    "2": 344,
+    "7": 19,
+    "4": 118,
+    "3": 191,
+    "1": 108,
+    "6": 174,
+    "11": 6,
+    "12": 6
+  },
+  "drum_routes": {
+    "41": {
+      "program": 3,
+      "root": 36,
+      "hits": 191
+    },
+    "40": {
+      "program": 4,
+      "root": 38,
+      "hits": 118
+    },
+    "46": {
+      "program": 6,
+      "root": 46,
+      "hits": 174
+    },
+    "54": {
+      "program": 7,
+      "root": 49,
+      "hits": 19
+    },
+    "48": {
+      "program": 11,
+      "root": 47,
+      "hits": 6
+    },
+    "45": {
+      "program": 12,
+      "root": 43,
+      "hits": 6
+    }
+  },
+  "max_bend_error_cents": 9.375,
+  "max_held_voices": 7,
+  "peak_with_50ms_release": 12,
+  "sequence_bytes": 10308,
+  "sequence_sha256": "ff9efce978530d2a7ac2cfcd285ae7f172d86993c5ea1643a8a61a06890bb692",
+  "tone_bytes": 141788,
+  "tone_sha256": "7c6c438fa265d1825242c0f54f55d70db5a441861a56bca151e802d358b0375a",
+  "source_lead_expression_events": 36,
+  "incremental_pcm_bytes": 0,
+  "arcade_sequence_bytes": 51376
+}

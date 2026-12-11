@@ -1,0 +1,24 @@
+{
+  "emulator": "Yabause libretro 0.9.15, HLE BIOS",
+  "emulator_commit": "8926b0c6c347f8c5c755911ddb0ac695420ffbf8",
+  "sample_rate": 44100,
+  "channels": 2,
+  "capture_seconds": 84.5,
+  "removed_boot_silence_samples": 65415,
+  "peak_pcm": 17464,
+  "loop_lag_samples": 1785315,
+  "loop_lag_seconds": 40.483333333333334,
+  "target_loop_seconds": 41.142857142857146,
+  "measured_loop_bpm": 284.56154796212434,
+  "main_loop_correlation_by_offset_seconds": {
+    "0": 0.146057,
+    "0.5": 0.211076,
+    "3.65": 1.0,
+    "8": 0.976372,
+    "15": 0.993627,
+    "35": 1.0,
+    "42": 0.872263,
+    "43.9": 1.0
+  },
+  "disc_sha256": "e081c70710bd0c10bf0f2b70166539cb0954693eee35344b96bd7904476ddf49"
+}

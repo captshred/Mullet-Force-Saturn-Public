@@ -1,0 +1,16 @@
+JO_ENGINE_SRC_DIR = jo_engine
+COMPILER_DIR = ../../.deps/joengine/Compiler
+SRCS = listening-main.c music.c
+JO_COMPILE_USING_SGL = 1
+JO_COMPILE_WITH_FS_MODULE = 1
+JO_COMPILE_WITH_AUDIO_MODULE = 1
+JO_COMPILE_WITH_DUAL_CPU_MODULE = 0
+JO_COMPILE_WITH_PRINTF_MODULE = 1
+JO_NTSC = 1
+JO_DEBUG = 0
+
+include $(COMPILER_DIR)/COMMON/jo_engine_makefile
+LIBS += $(COMPILER_DIR)/COMMON/SGL_302j/LIB_ELF/LIBSND.A
+MKISOFS = genisoimage
+MKISOFS_FLAGS = -quiet -sysid "SEGA SATURN" -volid "DANCE_METAL" \
+    -generic-boot $(IPFILE) -full-iso9660-filenames -o $(TARGET2) $(ASSETS_DIR)
