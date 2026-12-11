@@ -5,6 +5,7 @@
 #endif
 #if MF_ARCADE_HYBRID
 #include "arcade_hybrid.h"
+#include "stairwell.h"
 #endif
 #include "bruce.h"
 #include "dev_sections.h"
@@ -172,28 +173,24 @@ enum { ARCADE_MAIN=1, ARCADE_OPEN, ARCADE_EXTENDED, ARCADE_CLEARED,
 static int arcade_right(const mf_game *g)
 {
 #if MF_ARCADE_HYBRID
-    if (g->stairwell) return MF_STAIR_RIGHT;
     if (g->roxie_wave == ARCADE_CLEARED) return MF_HYBRID_END - 26;
 #endif
     return g->roxie_wave==ARCADE_MAIN?ARCADE_GATE:MF_ARCADE_RIGHT;
 }
 
-static __attribute__((noinline,optimize("Os"))) int arcade_player_rear(const mf_game *g,int x)
+static __attribute__((noinline,optimize("Os"))) int arcade_player_rear(int x)
 {
     int rear=mf_arcade_rear(x);
 #if MF_ARCADE_HYBRID
-    if(g->stairwell)return MF_STAIR_REAR;
     if(x>=MF_HYBRID_START)
         rear+=(MF_DANCE_REAR-rear)*clamp(x-MF_HYBRID_START,0,MF_DANCE_REAR_RAMP)/MF_DANCE_REAR_RAMP;
-#else
-    (void)g;
 #endif
     return rear;
 }
 
-static __attribute__((noinline,optimize("Os"))) int arcade_player_lane(const mf_game *g,int x,int y)
+static __attribute__((noinline,optimize("Os"))) int arcade_player_lane(int x,int y)
 {
-    return clamp(y,arcade_player_rear(g,x/256)*256,MF_ARCADE_FRONT*256);
+    return clamp(y,arcade_player_rear(x/256)*256,MF_ARCADE_FRONT*256);
 }
 
 static int arcade_quota(const mf_game *g)
@@ -506,7 +503,7 @@ static void recover_player(mf_game *g,int index,int joining)
 #if MF_MEGA_ARCADE
     if(g->in_arcade) {
 #if MF_EUGENE_COMBAT
-        p->y=arcade_player_lane(g,p->x,y*256);
+        p->y=arcade_player_lane(p->x,y*256);
 #else
         p->y=mf_arcade_clamp_y(p->x,y*256);
 #endif
@@ -718,10 +715,10 @@ static void move_player_world(mf_game *g,int index,int delta)
 #if MF_MEGA_ARCADE
 #if MF_EUGENE_COMBAT
     if(g->in_arcade) {
-        int rear=arcade_player_rear(g,x/256)*256;
+        int rear=arcade_player_rear(x/256)*256;
         if(p->y<rear) {
 #if MF_ARCADE_HYBRID
-            if(!g->stairwell && x>p->x &&
+            if(x>p->x &&
                x>=MF_HYBRID_START*256 && p->x<(MF_HYBRID_START+MF_DANCE_REAR_RAMP)*256)
                 p->y=rear;
             else
@@ -769,7 +766,7 @@ static void heavy_knockback_step(mf_game *g,int i,unsigned held)
         int speed=6*MF_SCALE-(flight-1)*40;
         move_player_world(g,i,heavy->direction*speed);
 #if MF_EUGENE_COMBAT
-        if(g->in_arcade)p->y=arcade_player_lane(g,p->x,p->y);
+        if(g->in_arcade)p->y=arcade_player_lane(p->x,p->y);
         else
 #endif
         p->y=mf_world_clamp_y(p->x,p->y);
@@ -1244,9 +1241,8 @@ __attribute__((noinline,optimize("Os"))) void mf_stairwell_enter(mf_game *g)
     for(int i=0;i<MF_PLAYERS;i++) {
         mf_player *p=&g->players[i];
         if(!p->active)continue;
-        p->x=(126+44*i)*256;
-        p->y=207*256;
-        p->facing=1;
+        g->stair_station[i]=12+36*i;
+        p->facing=-1;
         p->height=p->vz=p->landing=p->moving=p->walk=p->hurt=p->knockback=0;
         p->attack=p->attack_air=p->bat=p->buffered=p->hit_mask=0;
         p->air_bat_used=p->combo_dir=p->tap_window=p->bat_window=0;
@@ -1262,6 +1258,74 @@ __attribute__((noinline,optimize("Os"))) void mf_stairwell_enter(mf_game *g)
 #if MF_PUNCH_COMBO
         mf_combo_reset(g,i);
 #endif
+    }
+}
+
+static const mf_stair_point stair_nodes[MF_STAIR_EDGES+1]={
+    {264,-MF_STAIR_DEPTH,0}, {224,-MF_STAIR_DEPTH,0},
+    {70,-MF_STAIR_DEPTH,MF_STAIR_RISE}, {70,0,MF_STAIR_RISE},
+    {224,0,2*MF_STAIR_RISE}, {224,MF_STAIR_DEPTH,2*MF_STAIR_RISE},
+    {70,MF_STAIR_DEPTH,3*MF_STAIR_RISE}, {42,MF_STAIR_DEPTH,3*MF_STAIR_RISE}
+};
+
+mf_stair_point mf_stairwell_point(int station)
+{
+    if(station==MF_STAIR_END)return stair_nodes[MF_STAIR_EDGES];
+    const mf_stair_point *a=&stair_nodes[station/MF_STAIR_EDGE],*b=a+1;
+    int t=station%MF_STAIR_EDGE;
+    int rise=t/MF_STAIR_TREAD*MF_STAIR_TREAD+
+        clamp(t%MF_STAIR_TREAD-MF_STAIR_FLAT,0,MF_STAIR_TREAD-MF_STAIR_FLAT)*4;
+    return (mf_stair_point){
+        a->x+(b->x-a->x)*t/MF_STAIR_EDGE,
+        a->depth+(b->depth-a->depth)*t/MF_STAIR_EDGE,
+        a->elevation+(b->elevation-a->elevation)*rise/MF_STAIR_EDGE
+    };
+}
+
+static int stair_y(int station)
+{
+    mf_stair_point feet=mf_stairwell_point(station);
+    return mf_stair_screen_y(feet.depth,feet.elevation);
+}
+
+static __attribute__((noinline,optimize("Os"))) void stairwell_step(mf_game *g,const unsigned held[2])
+{
+    int highest=240,lowest=0;
+    ++g->ticks;
+    for(int i=0;i<MF_PLAYERS;i++) {
+        mf_player *p=&g->players[i];
+        if(!p->active)continue;
+        int station=g->stair_station[i],peer=g->stair_station[1-i];
+        if(!p->health && p->defeated && !--p->defeated)recover_player(g,i,0);
+        if(p->invulnerable)--p->invulnerable;
+        int sx=!!(held[i]&MF_RIGHT)-!!(held[i]&MF_LEFT);
+        int sd=!!(held[i]&MF_DOWN)-!!(held[i]&MF_UP);
+        int next=station;
+        for(int dir=1;p->health && dir>=-1;dir-=2) {
+            int edge=(station+(dir<0?-1:0))/MF_STAIR_EDGE;
+            if((dir<0 && !station) || (dir>0 && station==MF_STAIR_END))continue;
+            const mf_stair_point *a=&stair_nodes[edge],*b=a+1;
+            int dx=b->x-a->x,dd=b->depth-a->depth;
+            if(dx*sx*dir<=0 && dd*sd*dir<=0)continue;
+            next=clamp(station+dir*(dx && b->elevation!=a->elevation?1:2),
+                       edge*MF_STAIR_EDGE,(edge+1)*MF_STAIR_EDGE);
+            int separation=abs_i(stair_y(next)-stair_y(peer));
+            if(living(&g->players[1-i]) && separation>MF_STAIR_COOP_SPAN &&
+               separation>abs_i(stair_y(station)-stair_y(peer)))next=station;
+            if(next!=station && dx)p->facing=dx*dir<0?-1:1;
+            break;
+        }
+        p->moving=next!=station;
+        p->walk=p->moving?p->walk+1:0;
+        g->stair_station[i]=next;
+        int y=stair_y(next);
+        if(y<highest)highest=y;
+        if(y>lowest)lowest=y;
+    }
+    if(lowest) {
+        int target=clamp(188-highest,0,MF_STAIR_CAMERA_MAX);
+        if(target>218-lowest)target=218-lowest;
+        g->camera+=clamp(target-g->camera,-2,2);
     }
 }
 
@@ -2210,7 +2274,7 @@ static void player_step(mf_game *g,int index,unsigned held,unsigned pressed)
         --p->hurt;p->x=clamp(p->x+p->knockback,lo*256,hi*256);p->knockback=p->knockback*3/4;
 #if MF_LEVEL1_PROGRESSION
 #if MF_EUGENE_COMBAT
-        if(g->in_arcade)p->y=arcade_player_lane(g,p->x,p->y);
+        if(g->in_arcade)p->y=arcade_player_lane(p->x,p->y);
         else
 #endif
             p->y=mf_world_clamp_y(p->x,p->y);
@@ -2312,7 +2376,7 @@ static void player_step(mf_game *g,int index,unsigned held,unsigned pressed)
 #if MF_MEGA_ARCADE
     if(g->in_arcade)
 #if MF_EUGENE_COMBAT
-        p->y=arcade_player_lane(g,p->x,p->y+dy*speed*3/4);
+        p->y=arcade_player_lane(p->x,p->y+dy*speed*3/4);
 #else
         p->y=mf_arcade_clamp_y(p->x,p->y+dy*speed*3/4);
 #endif
@@ -2824,6 +2888,7 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
     if((connected&2u) && !g->players[1].active && (pressed[1]&MF_START)){
         g->started=1;recover_player(g,1,1);
 #if MF_ARCADE_HYBRID
+        if(g->stairwell)g->stair_station[1]=g->stair_station[0];
         if(g->in_arcade && g->beach.phase!=BEACH_DONE)g->beach.hits[1]=0;
 #endif
     }
@@ -2853,6 +2918,7 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
     }
 #endif
 #if MF_ARCADE_HYBRID
+    if(g->stairwell){stairwell_step(g,held);return;}
     if(g->in_arcade) {
         if(beach_intro_step(g))return;
         if(g->beach.results) {
@@ -3040,11 +3106,6 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
 #endif
 #if MF_MEGA_ARCADE
     }
-#if MF_ARCADE_HYBRID
-    else if(g->stairwell) {
-        for(i=0;i<MF_PLAYERS;i++)if(mf_torch_active(&g->players[i]))emitting|=1u<<i;
-    }
-#endif
     else {
 #if MF_ROXIE_COMBAT
         for(i=0;i<MF_PLAYERS;i++)if(g->roxie_slow[i])--g->roxie_slow[i];
@@ -3129,9 +3190,6 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
     torch_events(g);
 #endif
     if(g->vehicle_tick>0 && g->vehicle_tick<=VEHICLE_END)return;
-#endif
-#if MF_ARCADE_HYBRID
-    if(g->stairwell)return;
 #endif
     update_camera(g);
 }

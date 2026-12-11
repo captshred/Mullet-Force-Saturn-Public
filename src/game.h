@@ -205,6 +205,7 @@ typedef struct {
 #if MF_ARCADE_HYBRID
     unsigned char dance_floor_entered, dance_floor_light_tick;
     unsigned char stairwell, stair_fade;
+    unsigned short stair_station[MF_PLAYERS];
     mf_beach_round beach;
 #endif
     unsigned char eugene_events, arcade_spawn_wait, arcade_spawn_mix, arcade_kos, arcade_coop;

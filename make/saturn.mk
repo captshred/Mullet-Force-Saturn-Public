@@ -58,7 +58,7 @@ ifeq ($(MF_EUGENE_COMBAT),1)
 CCFLAGS += -DMF_ARCADE_HYBRID=1 -DMF_ARCADE_DEATH_VOCALS=1
 main.o arcade_hybrid.o: CCFLAGS += -Os
 # Keep the mixed arcade renderer and HUD below the SGL high-WRAM boundary.
-roxie.o arcade_hud.o music.o: CCFLAGS += -Os
+roxie.o arcade_hud.o music.o wingsuit_runtime.o wingsuit.o player_animation.o: CCFLAGS += -Os
 endif
 
 MF_DEV_MODE ?= 0

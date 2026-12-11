@@ -4,6 +4,7 @@
 #include "game.h"
 #if MF_ARCADE_HYBRID
 #include "arcade_hybrid.h"
+#include "stairwell.h"
 #endif
 #include "music.h"
 #include "art_data.h"
@@ -284,7 +285,7 @@ static void dev_camera_input(unsigned held, unsigned pressed)
 #if MF_MEGA_ARCADE
     if(game.in_arcade)maximum=MF_ARCADE_CAMERA_MAX;
 #if MF_ARCADE_HYBRID
-    if (game.stairwell) maximum=0;
+    if (game.stairwell) dev_camera=maximum=game.camera;
     else if (game.in_arcade) {
         maximum=MF_HYBRID_END-320;
         if (game.camera_floor == MF_DANCE_CAMERA_MIN && dev_camera < game.camera_floor)
@@ -878,15 +879,7 @@ static int actor_screen_y(int x,int lane,int camera)
 }
 
 #if MF_ARCADE_HYBRID
-static __attribute__((noinline)) void stairwell_surface(int top,int bottom,unsigned color)
-{
-    SPRITE quad={
-        .CTRL=FUNC_Polygon,.PMOD=ECdis|SPdis,.COLR=color,
-        .XA=-160,.YA=top-120,.XB=159,.YB=top-120,
-        .XC=159,.YC=bottom-120,.XD=-160,.YD=bottom-120
-    };
-    slSetSprite(&quad,jo_int2fixed(780));
-}
+#include "stairwell_draw.h"
 #endif
 
 static void draw_game(void)
@@ -911,10 +904,8 @@ static void draw_game(void)
     if (dev_camera >= 0) camera = dev_camera;
 #endif
 #if MF_ARCADE_HYBRID
-    if(game.stairwell) {
-        stairwell_surface(0,MF_STAIR_REAR-1,0xa94a);
-        stairwell_surface(MF_STAIR_REAR,239,0xc210);
-    }else
+    if(game.stairwell)stairwell_draw(game.camera);
+    else
 #endif
     mf_street_draw(street,street_palette.id,camera);
 #if MF_ARCADE_HYBRID
@@ -1027,18 +1018,32 @@ static void draw_game(void)
         const short (*anchor)[2]=j?chuck_anchor:buck_anchor;
         if(!p->active)continue;
         x=p->x/256-camera;
+        y=actor_screen_y(p->x/256,p->y/256,camera);
+        int actor_depth=depth_key(y,0);
+#if MF_ARCADE_HYBRID
+        if(game.stairwell) {
+            mf_stair_point at=mf_stairwell_point(game.stair_station[j]);
+            x=mf_stair_screen_x(at.x,at.depth);
+            y=mf_stair_screen_y(at.depth,at.elevation)+game.camera;
+            actor_depth=mf_stair_depth_key(at.depth)-j;
+        }
+#endif
 #if MF_DEV_MODE
         if (!dev_camera_visible(x)) continue;
 #endif
-        y=actor_screen_y(p->x/256,p->y/256,camera);draw_shadow(x,y,p->height/256);
+#if MF_ARCADE_HYBRID
+        if(game.stairwell)jo_sprite_draw3D(shadow,x-160,y-122,actor_depth+2);
+        else
+#endif
+        draw_shadow(x,y,p->height/256);
 #if MF_ARCADE_HYBRID
         if(winners & (1u<<j)) {
-            mf_beach_victory_draw(j,x,y,p->facing,depth_key(y,0),mf_gallery_palette_id());
+            mf_beach_victory_draw(j,x,y,p->facing,actor_depth,mf_gallery_palette_id());
             continue;
         }
 #if MF_PLAYER_DEATH
         if(game.beach.results && (game.beach.losers & game.beach.result_actors & (1u<<j))) {
-            mf_player_results_kneel(p,j,x,y,depth_key(y,0));
+            mf_player_results_kneel(p,j,x,y,actor_depth);
             continue;
         }
 #endif
@@ -1065,65 +1070,65 @@ static void draw_game(void)
 /* PLAYERDEATH BEGIN */
 #if MF_PLAYER_DEATH
 #if MF_LEVEL1_PROGRESSION
-            if(mf_player_heavy_draw(&game,j,x,y,depth_key(y,0))) {
+            if(mf_player_heavy_draw(&game,j,x,y,actor_depth)) {
                 /* The same root drives the air arc and recovery pose. */
             }else
 #endif
-            if(mf_player_death_draw(&game,j,x,y,depth_key(y,0))) {
+            if(mf_player_death_draw(&game,j,x,y,actor_depth)) {
                 /* Reuse the unmodified simulation defeat clock. */
             }else
 #endif
 /* PLAYERDEATH END */
-            if(mf_player_hurt_draw(&game,j,x,y,depth_key(y,0))) {
+            if(mf_player_hurt_draw(&game,j,x,y,actor_depth)) {
                 /* Existing hurt and invulnerability clock; no simulation changes. */
             }else
 #endif
 /* PLAYERHURT END */
 #if MF_HQ_JUMP
-            if(mf_hq_jump_draw(&game,j,x,y,depth_key(y,0))) {
+            if(mf_hq_jump_draw(&game,j,x,y,actor_depth)) {
                 /* Pure phase selection; existing world root and shadow. */
             }else
 #endif
 #if MF_COMBAT_ANIMATION
-            if(mf_combat_prototype_draw(&game,j,x,y,depth_key(y,0))) {
+            if(mf_combat_prototype_draw(&game,j,x,y,actor_depth)) {
                 /* Limited high-detail key-pose study; simulation is untouched. */
             }else
 #endif
-            if(mf_player_animation_draw(&game,j,x,y,depth_key(y,0))) {
+            if(mf_player_animation_draw(&game,j,x,y,actor_depth)) {
                 /* Complete high-detail idle/walk, same simulation root/depth. */
             }else
 #endif
             if(p->torch && p->health && !p->hurt){
                 int pose=p->torch==MF_TORCH_EQUIP?0:(p->torch==MF_TORCH_FIRE?1:2);
 #if MF_HQ_TORCH
-                mf_hq_torch_draw(&game,j,x,y,depth_key(y,0));
+                mf_hq_torch_draw(&game,j,x,y,actor_depth);
                 (void)pose;
                 if(p->facing<0)jo_sprite_enable_horizontal_flip();
 #else
                 int lower=buck_lower_for_frame[p->moving?2+(p->walk/5)%6:0];
                 jo_sprite_set_palette(buck_palette.id);
-                draw_anchored(normal_lower[lower],x,y,normal_lower_anchor[lower],p->facing,depth_key(y,0));
+                draw_anchored(normal_lower[lower],x,y,normal_lower_anchor[lower],p->facing,actor_depth);
                 jo_sprite_set_palette(j?chuck_palette.id:buck_palette.id);
-                draw_anchored(torch_art[j][pose],x,y,j?chuck_torch_anchor[pose]:buck_torch_anchor[pose],p->facing,depth_key(y,-1));
+                draw_anchored(torch_art[j][pose],x,y,j?chuck_torch_anchor[pose]:buck_torch_anchor[pose],p->facing,actor_depth-1);
                 #endif
             }else if(p->bat && p->attack && p->health && !p->hurt) {
                 frame=mf_bat_frame(p);
                 jo_sprite_set_palette(buck_palette.id);
                 if(p->attack_air && p->height){
                     int leg=air_lower_for_frame[frame];
-                    draw_anchored(air_legs[leg],x,y-p->height/256,air_legs_anchor[leg],p->facing,depth_key(y,0));
-                }else draw_anchored(bat_legs,x,y,bat_legs_anchor,p->facing,depth_key(y,0));
+                    draw_anchored(air_legs[leg],x,y-p->height/256,air_legs_anchor[leg],p->facing,actor_depth);
+                }else draw_anchored(bat_legs,x,y,bat_legs_anchor,p->facing,actor_depth);
                 jo_sprite_set_palette(j?chuck_palette.id:buck_palette.id);
-                draw_anchored(bat[j][frame],x,y-p->height/256,j?chuck_bat_anchor[frame]:buck_bat_anchor[frame],p->facing,depth_key(y,-1));
+                draw_anchored(bat[j][frame],x,y-p->height/256,j?chuck_bat_anchor[frame]:buck_bat_anchor[frame],p->facing,actor_depth-1);
 #if MF_RUNNING_BAT_VISUALS
-                if(game.running_bat[j].active)mf_running_bat_metal_draw(j,frame,x,y-p->height/256,p->facing,depth_key(y,-2));
+                if(game.running_bat[j].active)mf_running_bat_metal_draw(j,frame,x,y-p->height/256,p->facing,actor_depth-2);
 #endif
             }else{
                 int lower=j?chuck_lower_for_frame[frame]:buck_lower_for_frame[frame];
                 jo_sprite_set_palette(buck_palette.id);
-                draw_anchored(normal_lower[lower],x,y-p->height/256,normal_lower_anchor[lower],p->facing,depth_key(y,0));
+                draw_anchored(normal_lower[lower],x,y-p->height/256,normal_lower_anchor[lower],p->facing,actor_depth);
                 i=j?chuck[frame]:buck[frame];jo_sprite_set_palette(j?chuck_palette.id:buck_palette.id);
-                draw_anchored(i,x,y-p->height/256,anchor[frame],p->facing,depth_key(y,0));
+                draw_anchored(i,x,y-p->height/256,anchor[frame],p->facing,actor_depth);
             }
             jo_sprite_disable_horizontal_flip();
         }
@@ -1132,7 +1137,7 @@ static void draw_game(void)
         if(mf_torch_active(p)) {
             int f=(game.ticks/3+j)%4;jo_sprite_set_palette(fire_palette.id);
             if(p->facing<0)jo_sprite_enable_horizontal_flip();
-            draw_anchored(flame[f],x,y,flame_anchor[f],p->facing,depth_key(y,-2));
+            draw_anchored(flame[f],x,y,flame_anchor[f],p->facing,actor_depth-2);
             jo_sprite_disable_horizontal_flip();
         }
     }

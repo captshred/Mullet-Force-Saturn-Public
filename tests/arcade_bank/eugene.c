@@ -611,18 +611,115 @@ static void stairwell_transition(int coop)
     mf_stairwell_enter(&g); /* The Saturn loader commits after audio drains. */
     for(int i=0;i<MF_STAIR_FADE_TICKS;i++)
         mf_game_step(&g,MF_RIGHT,0);
-    assert(!g.stair_fade && g.stairwell && g.players[0].x==126*256);
+    assert(!g.stair_fade && g.stairwell && g.stair_station[0]==12);
     assert(g.players[0].health==83 && g.players[1].active==coop && g.score==1234);
-    if(coop)assert(g.players[1].health==60 && g.players[1].x==170*256);
-    for(int i=0;i<180;i++)mf_game_step(&g,MF_RIGHT|MF_UP,0);
-    assert(g.players[0].x==MF_STAIR_RIGHT*256 && g.players[0].y==MF_STAIR_REAR*256);
+    if(coop)assert(g.players[1].health==60 && g.stair_station[1]==48);
     assert(g.camera==0 && !g.stair_fade && !live_enemies(&g));
     assert(mf_section_current(&g,MF_SECTION_DANCE_FLOOR)==MF_SECTION_STAIRWELL);
     mf_section_init(&g,MF_SECTION_STAIRWELL);
-    assert(g.players[0].x==126*256 && g.players[0].health==83 && g.score==1234);
+    assert(g.stair_station[0]==12 && g.players[0].health==83 && g.score==1234);
     if(coop)assert(g.players[1].active && g.players[1].health==60);
     printf("PASS %s stairwell gate, locked fades, persistent state, room bounds and checkpoint restart\n",
            coop?"co-op Chuck-led":"solo Buck-led");
+}
+
+/* Submit the real room through the same SGL mock used for the arcade bank. */
+#define MF_ARCADE_ENEMY_BANK 1
+#include "../enemy_banks/jo/jo.h"
+#undef MF_ARCADE_ENEMY_BANK
+#include "stairwell_draw.h"
+
+static struct {SPRITE quad;int key;} stair_commands[110];
+static unsigned stair_command_count;
+
+bool slSetSprite(SPRITE *quad,FIXED depth)
+{
+    assert(stair_command_count<sizeof stair_commands/sizeof *stair_commands);
+    stair_commands[stair_command_count].quad=*quad;
+    stair_commands[stair_command_count++].key=depth/65536;
+    return true;
+}
+
+static int stair_covers(SPRITE q,int x,int y)
+{
+    const int xs[]={q.XA,q.XB,q.XC,q.XD},ys[]={q.YA,q.YB,q.YC,q.YD};
+    int positive=0,negative=0;
+    for(int i=0;i<4;i++) {
+        int j=(i+1)%4;
+        int cross=(xs[j]-xs[i])*(y-ys[i])-(ys[j]-ys[i])*(x-xs[i]);
+        positive|=cross>0;negative|=cross<0;
+    }
+    return !(positive && negative);
+}
+
+static void stairwell_projection(void)
+{
+    int camera=48;
+    stairwell_draw(camera);
+    assert(stair_command_count==102);
+    for(int edge=1;edge<=5;edge+=2) {
+        for(int offset=3;offset<MF_STAIR_EDGE;offset+=MF_STAIR_TREAD) {
+            mf_stair_point a=mf_stairwell_point(edge*MF_STAIR_EDGE+offset);
+            int x=mf_stair_screen_x(a.x,a.depth)-160;
+            int y=mf_stair_screen_y(a.depth,a.elevation)+camera-120;
+            int key=mf_stair_depth_key(a.depth),support=0;
+            for(unsigned i=0;i<stair_command_count;i++)
+                if(stair_commands[i].key==key+4 && stair_covers(stair_commands[i].quad,x,y))support=1;
+            assert(support);
+        }
+    }
+    mf_stair_point a=mf_stairwell_point(96);
+    int x=mf_stair_screen_x(a.x,a.depth)-160;
+    int feet=mf_stair_screen_y(a.depth,a.elevation)+camera-120;
+    int key=mf_stair_depth_key(a.depth),occluded=0,visible=0;
+    for(int y=feet-75;y<feet;y++) {
+        int covered=0;
+        for(unsigned i=0;i<stair_command_count;i++)
+            if(stair_commands[i].key<key && stair_covers(stair_commands[i].quad,x,y))covered=1;
+        occluded+=covered;visible+=!covered;
+    }
+    assert(occluded>0 && visible>0);
+    puts("PASS stairwell VDP1: 102 textureless commands, shared projected tread roots and partial foreground occlusion");
+}
+
+static void stairwell_traversal(void)
+{
+    static const unsigned up[]={MF_LEFT,MF_LEFT,MF_DOWN,MF_RIGHT,MF_DOWN,MF_LEFT,MF_LEFT};
+    static const unsigned down[]={MF_RIGHT,MF_RIGHT,MF_UP,MF_LEFT,MF_UP,MF_RIGHT,MF_RIGHT};
+    mf_game g;
+    beach_results_setup(&g,0);
+    mf_stairwell_enter(&g);
+    g.stair_station[0]=0;
+    for(int pass=0;pass<2;pass++) {
+        for(int i=0;i<MF_STAIR_EDGES;i++) {
+            int edge=pass?MF_STAIR_EDGES-1-i:i;
+            int target=(edge+!pass)*MF_STAIR_EDGE;
+            int before=stair_y(g.stair_station[0]);
+            for(int tick=0;tick<MF_STAIR_EDGE && g.stair_station[0]!=target;tick++) {
+                int previous=g.camera;
+                mf_game_step(&g,pass?down[edge]:up[edge],0);
+                assert(abs_i(g.camera-previous)<=2 && g.camera>=0 && g.camera<=MF_STAIR_CAMERA_MAX);
+            }
+            assert(g.stair_station[0]==target);
+            int after=stair_y(target);
+            if(edge==1 || edge==3 || edge==5)assert(after-before==(pass?MF_STAIR_RISE:-MF_STAIR_RISE));
+        }
+    }
+    mf_game_step(&g,MF_RIGHT|MF_UP,0);
+    assert(!g.stair_station[0]);
+
+    beach_results_setup(&g,1);
+    mf_stairwell_enter(&g);
+    g.stair_station[0]=MF_STAIR_EDGE;
+    g.stair_station[1]=MF_STAIR_EDGE*3;
+    for(int i=0;i<100;i++)mf_game_step_coop(&g,(unsigned[]){0,MF_RIGHT},(unsigned[]){0,0});
+    assert(g.stair_station[1]>3*MF_STAIR_EDGE && g.stair_station[1]<4*MF_STAIR_EDGE);
+    assert(abs_i(stair_y(g.stair_station[0])-stair_y(g.stair_station[1]))<=MF_STAIR_COOP_SPAN);
+    mf_game_step_coop(&g,(unsigned[]){MF_LEFT,MF_RIGHT},(unsigned[]){0,0});
+    assert(g.stair_station[0]>MF_STAIR_EDGE);
+    for(int i=0;i<MF_PLAYERS;i++)assert(stair_y(g.stair_station[i])+g.camera>=120 &&
+                                         stair_y(g.stair_station[i])+g.camera<=218);
+    puts("PASS vertical stairwell: all seven edges both ways, tread elevation, camera bounds and co-op tether");
 }
 
 static void stairwell_rear_boundary(void)
@@ -640,10 +737,10 @@ static void stairwell_rear_boundary(void)
         mf_game_step_coop(&g,up,none);
         for(int p=0;p<2;p++)assert(g.players[p].y==MF_DANCE_REAR*256);
     }
-    assert(arcade_player_rear(&g,MF_HYBRID_START-1)==172);
+    assert(arcade_player_rear(MF_HYBRID_START-1)==172);
     int previous=172;
     for(int x=MF_HYBRID_START;x<=MF_HYBRID_START+MF_DANCE_REAR_RAMP;x++) {
-        int rear=arcade_player_rear(&g,x);
+        int rear=arcade_player_rear(x);
         assert(rear>=previous && rear<=previous+1);
         previous=rear;
     }
@@ -741,7 +838,7 @@ int main(void)
     zones(0);zones(1);joining();combat();player_contacts();
 #if MF_ARCADE_HYBRID
     beach_results();
-    stairwell_transition(0); stairwell_transition(1); stairwell_rear_boundary();
+    stairwell_transition(0); stairwell_transition(1); stairwell_rear_boundary(); stairwell_traversal(); stairwell_projection();
     dance_floor_camera_lock();
     dance_floor_warp();
     beach_intro(0); beach_intro(1); offscreen_tosses(); beach_round();

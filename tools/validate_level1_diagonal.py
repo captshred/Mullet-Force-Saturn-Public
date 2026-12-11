@@ -302,6 +302,15 @@ def protected_changes(base):
     return {path for path in changed if not path.startswith(DJ_STAGE_REVIEW)}
 
 
+STAIRWELL_DELTA = {
+    "src/stairwell.h", "src/stairwell_draw.h",
+    "docs/stairwell-phase1b/README.md", "docs/stairwell-phase1b/geometry.png",
+} | {f"docs/stairwell-phase1a/{name}" for name in (
+    "README.md", "solo-transition.mp4", "coop-transition.mp4", "rear-before.png",
+    "rear-after.png", "entrance.png", "saturn-playtest.zip",
+)}
+
+
 def validate_hq_scope():
     if subprocess.run(["git", "cat-file", "-e", APPROVED_HILL], cwd=ROOT, capture_output=True).returncode:
         git("fetch", "--no-tags", "--depth=1", "origin", APPROVED_HILL)
@@ -328,7 +337,7 @@ def validate_hq_scope():
     import drop_zone_sequence
     import level1_housekeeping
     scope = (
-        HQ_DELTA | dance_metal | DJ_STAGE_INSTALL | DJ_STAGE_TOOLING | bruce_scope() | drop_zone_sequence.SCOPE
+        HQ_DELTA | dance_metal | STAIRWELL_DELTA | DJ_STAGE_INSTALL | DJ_STAGE_TOOLING | bruce_scope() | drop_zone_sequence.SCOPE
         | level1_housekeeping.SCOPE | ARCADE_ENEMY_BANK_PHASE_B_DELTA | ROXIE_COMBAT_PHASE_C_DELTA | EUGENE_COMBAT_PHASE_B_DELTA | ARCADE_EXPANSION_DELTA | CLOSED_HAT_DELTA
         | ARCADE_HYBRID_PHASE1A_DELTA | ARCADE_DEATH_VOCALS_PHASE1A_DELTA | DANCE_FLOOR_PHASE3A_DELTA | DANCE_FLOOR_PHASE3B_DELTA | BRUCE_VICTORY_CHUG_DELTA
     )
