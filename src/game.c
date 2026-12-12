@@ -582,7 +582,12 @@ static void stage_defeat(mf_game *g,int index,int owner)
 {
     /* Called only at the live-HP -> DYING edge, never from despawn/respawn. */
 #if MF_ARCADE_HYBRID
-    if(g->stairwell){++g->stair_kos;return;}
+    if(g->stairwell){
+        g->stair_owned&=~(1u<<index);
+        g->stair_inbound&=~(1u<<index);
+        ++g->stair_kos;
+        return;
+    }
 #endif
 #if MF_ARCADE_DEATH_VOCALS
     static const unsigned char cues[] = {
@@ -1276,7 +1281,9 @@ __attribute__((noinline,optimize("Os"))) void mf_stairwell_enter(mf_game *g)
     g->spark=g->hitstop=0;
     g->stair_kos=g->stair_arrivals=g->stair_complete=g->stair_highwater=g->stair_next=0;
     g->stair_fraction[0]=g->stair_fraction[1]=g->stair_opening=g->stair_inbound=0;
-    for(int i=0;i<MF_PLAYERS;i++)g->stair_blend[i]=g->stair_stride[i]=0;
+    for(int i=0;i<MF_PLAYERS;i++)g->stair_stride[i]=0;
+    g->stair_owned=g->stair_wait=0;
+    for(int i=0;i<MF_ENEMIES;i++)g->stair_hidden[i]=0;
     g->stair_rng=g->ticks+0x91c53u;
     g->roxie_slow[0]=g->roxie_slow[1]=0;
     g->stair_quota=g->players[1].active?MF_STAIR_COOP_KOS:MF_STAIR_SOLO_KOS;
@@ -2803,10 +2810,6 @@ static void player_step(mf_game *g,int index,unsigned held,unsigned pressed)
     int advance_stride=1;
 #if MF_ARCADE_HYBRID
     if(g->stairwell){
-        int edge=g->stair_actor[index].edge;
-        int incline=mf_stair_nodes[edge].elevation!=mf_stair_nodes[edge+1].elevation;
-        int blend=clamp(g->stair_blend[index]+(incline?1:-1),0,5);
-        g->stair_blend[index]=blend;
         int mx=dx*horizontal_speed*2,my=dy*speed*3/2;
         if(horizontal_speed==(dy&&dx?275:390) && !p->attack && !p->height && !p->torch)
         {
@@ -2818,11 +2821,10 @@ static void player_step(mf_game *g,int index,unsigned held,unsigned pressed)
            && !g->running_bat[index].active
 #endif
         ){
-            int reduction=5;
+            int percent=75;
 #if MF_DASH_ENABLED
-            if(g->dash[index].dir)reduction=8;
+            if(g->dash[index].dir)percent=60;
 #endif
-            int percent=100-blend*reduction;
             mx=mx*percent/100;my=my*percent/100;
             int phase=g->stair_stride[index]+percent;
             advance_stride=phase>=100;
@@ -3327,6 +3329,7 @@ static __attribute__((noinline,optimize("Os"))) int stair_entry(mf_game *g,mf_st
         mf_stair_actor p=goal;
         p.edge=edge;
         p=stair_clamp(p);
+        if(rat)p=stair_rat_lane(p);
         int boundary=side?320+margin:-margin;
         p.x=boundary+g->stair_camera_x-mf_stair_screen_x(0,p.depth);
         p=stair_clamp(p);
@@ -3356,30 +3359,62 @@ static __attribute__((noinline,optimize("Os"))) void stair_progress(mf_game *g)
            (at.edge==1 && g->stair_actor[lead].edge==1 && at.x>g->stair_actor[lead].x))lead=i;
         if(g->stair_kos>=g->stair_quota && at.edge==7 && at.x<=160)g->stair_complete=1;
     }
-    if(lead<0 || g->stair_arrivals>=g->stair_quota)return;
+    if(lead<0)return;
     mf_stair_actor at=g->stair_actor[lead];
     if(at.edge>g->stair_highwater)g->stair_highwater=at.edge;
-    if(!g->stair_arrivals && at.edge<2 && (at.edge!=1 || at.x<224))return;
+    int approach=at.edge>=2 || (at.edge==1 && at.x>=224);
     if(at.edge>=2 || (at.edge==1 && at.x>=367))g->stair_opening=0;
-    else if(g->stair_opening)return;
     if(g->stair_next)--g->stair_next;
-    if(g->stair_next || g->stair_highwater<route[g->stair_arrivals])return;
-    for(int i=0;i<MF_ENEMIES;i++)if(g->enemies[i].state==MF_ENEMY_ABSENT){slot=i;break;}
-    if(slot<0)return;
-    int rat=!(ricky&(1u<<g->stair_arrivals));
+
+    /* An admission owns its slot until stage_defeat. An absent owner
+       owes a replacement of the same class, even after the last admission.
+       Allow a long chase, but never recycle a visible actor or a corpse. */
+    int retry=-1;
+    for(int i=0;i<MF_ENEMIES;i++){
+        mf_enemy *e=&g->enemies[i];
+        if(g->stair_owned&(1u<<i)){
+            if(e->state==MF_ENEMY_DYING)continue;
+            if(e->state!=MF_ENEMY_ABSENT){
+                mf_stair_actor p=g->stair_enemy[i];
+                int z=stair_rat(g,i)?g->stair_flight[i].z/MF_STAIR_RAT_Z_UNIT:stair_height(p);
+                int x=mf_stair_screen_x(p.x,p.depth)-g->stair_camera_x;
+                int y=mf_stair_screen_y(p.depth,z)+g->camera;
+                int margin=stair_rat(g,i)?28:44;
+                if((x>-margin && x<320+margin && y>=-12 && y<=336) ||
+                   (e->state!=MF_ENEMY_WALK && e->state!=MF_ENEMY_IDLE))
+                    g->stair_hidden[i]=0;
+                else if(++g->stair_hidden[i]>=600)e->state=MF_ENEMY_ABSENT;
+            }
+            if(e->state==MF_ENEMY_ABSENT)retry=i;
+        }else if(slot<0 && e->state==MF_ENEMY_ABSENT)slot=i;
+    }
+    if(g->stair_next)return;
+    if(retry>=0)slot=retry;
+    else{
+        if(slot<0 || g->stair_arrivals>=g->stair_quota)return;
+        /* The route sets preferred timing, never a permanent prerequisite. */
+        int ready=g->stair_arrivals?
+            !g->stair_opening && g->stair_highwater>=route[g->stair_arrivals]:approach;
+        if(!ready && ++g->stair_wait<120)return;
+    }
+    int rat=retry>=0?stair_rat(g,slot):!(ricky&(1u<<g->stair_arrivals));
     int altitude=0;
-    if(!g->stair_arrivals){
+    g->stair_opening=0;
+    if(!g->stair_arrivals && mf_stair_screen_x(456,MF_STAIR_REAR_DEPTH)-g->stair_camera_x>=364){
         at=(mf_stair_actor){456,MF_STAIR_REAR_DEPTH,2};
-        if(mf_stair_screen_x(at.x,at.depth)-g->stair_camera_x<364)return;
-        g->stair_opening=g->stair_actor[lead].edge==1 && g->stair_actor[lead].x<367;
+        g->stair_opening=approach && g->stair_actor[lead].edge==1 && g->stair_actor[lead].x<367;
     }else{
         altitude=stair_entry(g,&at,rat);
         if(!altitude)return;
     }
+    int hp=retry>=0 && g->enemies[slot].hp>0?g->enemies[slot].hp:
+        (rat?MF_STAIR_RAT_HP:MF_ENEMY_MAX_HP);
+    g->stair_hidden[slot]=g->stair_wait=0;
+    g->stair_owned|=1u<<slot;
     g->stair_inbound&=~(1u<<slot);
     g->stair_enemy[slot]=at;
     g->enemy_class[slot]=rat?MF_ENEMY_STAIR_RAT:MF_ENEMY_RICKY;
-    g->enemies[slot]=(mf_enemy){.x=at.x*256,.y=at.depth*256,.hp=rat?MF_STAIR_RAT_HP:MF_ENEMY_MAX_HP,
+    g->enemies[slot]=(mf_enemy){.x=at.x*256,.y=at.depth*256,.hp=hp,
         .state=rat?MF_ENEMY_WALK:MF_ENEMY_IDLE,.facing=at.x>g->stair_actor[lead].x?-1:1,
         .target=-1,.grace=rat?16:45};
     g->ricky_jump[slot]=(mf_ricky_jump){0};
@@ -3389,7 +3424,7 @@ static __attribute__((noinline,optimize("Os"))) void stair_progress(mf_game *g)
         g->stair_flight[slot]=(mf_stair_flight){.z=altitude*MF_STAIR_RAT_Z_UNIT};
         g->enemies[slot].timer=stair_rat_delay(g);
     }
-    ++g->stair_arrivals;
+    if(retry<0)++g->stair_arrivals;
     g->stair_next=62+(unsigned char)(stair_roll(g)%29u);
 }
 #endif

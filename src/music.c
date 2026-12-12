@@ -200,7 +200,7 @@ _Static_assert(CHUG_ADDR+MF_CHUG_BYTES<=0x80000 && MF_YOUWIN_BYTES<=MF_STAGE_SEQ
 #if MF_ARCADE_HYBRID
 /* Stairwell only. A single transfer installs the score and its five
    aliases after port 0 drains. Arcade and street reload their own bytes. */
-enum { STAIR_SCORE=2, SNEAKY_VOLUME=126, SNEAKY_TONE_BANK=8,
+enum { STAIR_SCORE=2, SNEAKY_VOLUME=108, SNEAKY_TONE_BANK=8,
        SNEAKY_TONE_ADDR=MF_STAGE_SEQ_ADDR+8592, SNEAKY_TONE_BYTES=252,
        SNEAKY_BYTES=8592+SNEAKY_TONE_BYTES };
 _Static_assert(MF_STAGE_SEQ_ADDR+SNEAKY_BYTES<=WIN_TONE_ADDR && !(SNEAKY_BYTES&3),

@@ -303,6 +303,7 @@ def protected_changes(base):
 
 
 STAIRWELL_DELTA = {
+    "docs/stairwell-phase1f3/README.md",
     "src/stairwell.h", "src/stairwell_draw.h", "assets/stairwell/STARWAL.BIN",
     "tools/import-stairwell-art.py", "docs/stairwell-phase1d1/README.md",
     "docs/stairwell-phase1d1/production-views.png",

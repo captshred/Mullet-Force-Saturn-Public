@@ -216,7 +216,8 @@ typedef struct {
     short stair_spark_elevation, stair_spark_key;
     short stair_camera_x;
     signed char stair_fraction[2];
-    unsigned char stair_blend[MF_PLAYERS], stair_stride[MF_PLAYERS];
+    unsigned char stair_owned, stair_wait, stair_stride[MF_PLAYERS];
+    unsigned short stair_hidden[MF_ENEMIES];
     unsigned char stair_opening, stair_inbound;
     mf_beach_round beach;
 #endif

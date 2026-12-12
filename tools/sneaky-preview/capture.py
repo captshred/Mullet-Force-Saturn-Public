@@ -1,6 +1,7 @@
 """Build a temporary instrumented Yabause SCSP core from the repository pin."""
 from pathlib import Path
 import ctypes
+import re
 import subprocess
 import sys
 
@@ -9,8 +10,8 @@ src = root / '.deps/sneaky-yabause/yabause/src'
 lib = src / 'libretro'
 pin = '8926b0c6c347f8c5c755911ddb0ac695420ffbf8'
 assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=src,text=True).strip()==pin
-if sys.argv[2] not in ('original', 'short', 'runtime', 'stress'):
-    raise ValueError('expected original, short, runtime or stress')
+if sys.argv[2] not in ('original', 'short', 'runtime', 'stress', 'drums', 'dance', 'drop'):
+    raise ValueError('unknown capture mode')
 code = subprocess.check_output(['git','show','HEAD:yabause/src/scsp.c'],cwd=src,text=True)
 original = code
 target = src / 'scsp.c'
@@ -30,11 +31,16 @@ code = code.replace('        scsp_update(bufL, bufR, scspsoundlen);','''   {
 code = code.replace('static void\nscsp_slot_keyon (slot_t *slot)', 'static int video_frame;\nstatic void\nscsp_slot_keyon (slot_t *slot)')
 code = code.replace('      // set buffer, loop start/end address of the slot', r'      fprintf(stderr,"KEY %d %u\n",video_frame,slot->sa);',1)
 code += '\n'+Path(__file__).with_name('fixture.inc').read_text()
-if sys.argv[2] in ('runtime','stress'):
-    code = code.replace('0x0500006c','0x0500007e')
+if sys.argv[2] in ('runtime','stress','drums'):
+    volume = int(re.search(r'SNEAKY_VOLUME=(\d+)', (root/'src/music.c').read_text())[1])
+    code = code.replace('0x0500006c',hex(0x05000000+volume))
     if sys.argv[2]=='stress':
         code = '#define HEAVY_TEST 1\n'+code
     code = code.replace('int group = slot->sa==336988+34060 ? 1 : slot->sa==336988+57944 ? 2 : 0;', 'int group = slot->sa==371048 ? 1 : slot->sa==337544 ? 2 : 0;')
+if sys.argv[2] in ('drums','dance','drop'):
+    code = re.sub(r'int group = slot->sa[^;]+;',
+                  'int group = slot->sa==376060 ? 0 : slot->sa==385004 ? 1 : slot->sa==394932 ? 2 : 3;', code)
+    code = code.replace('stems[3]', 'stems[4]').replace('1,sizeof(stems),stdout','sizeof(stems[0]),3,stdout')
 try:
     target.write_text(code)
     subprocess.run(['make','-j4'],cwd=lib,stdout=sys.stderr,check=True)
@@ -61,7 +67,7 @@ if sys.argv[2]=='short':
     ram[ADDRESS:ADDRESS+len(tone)]=tone
     ram[0xa038:0xa048]=bytes([BANK])+ADDRESS.to_bytes(3,'big')+bytes([128])+len(tone).to_bytes(3,'big')+b'\xff'*8
     print('alias bytes',len(tone),file=sys.stderr)
-if sys.argv[2] in ('runtime','stress'):
+if sys.argv[2] in ('runtime','stress','drums'):
     from runtime import BASE, BANK, OUTPUT, pack
     seq,tone=pack()
     assert OUTPUT.read_bytes()==seq+tone
@@ -74,4 +80,8 @@ if sys.argv[2] in ('runtime','stress'):
         at=0xa030+8*i
         ram[at:at+8]=bytes([bank])+address.to_bytes(3,'big')+bytes([128])+size.to_bytes(3,'big')
     ram[0xa078:0xa080]=b'\xff'*8
+if sys.argv[2]=='dance':
+    put(0x43be0,'assets/music-sustain/DANCELP.SEQ')
+if sys.argv[2]=='drop':
+    put(0x43be0,'assets/mega-arcade/ARCADE.SEQ')
 ctypes.CDLL(str(lib/'yabause_libretro.so')).retro_sneaky(bytes(ram),int(sys.argv[1]))
