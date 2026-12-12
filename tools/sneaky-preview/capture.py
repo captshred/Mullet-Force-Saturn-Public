@@ -1,0 +1,57 @@
+"""Build a temporary instrumented Yabause SCSP core from the repository pin."""
+from pathlib import Path
+import ctypes
+import subprocess
+import sys
+
+root = Path(__file__).resolve().parents[2]
+src = root / '.deps/sneaky-yabause/yabause/src'
+lib = src / 'libretro'
+pin = '8926b0c6c347f8c5c755911ddb0ac695420ffbf8'
+assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=src,text=True).strip()==pin
+if sys.argv[2] not in ('original', 'short'):
+    raise ValueError('expected original or short')
+code = subprocess.check_output(['git','show','HEAD:yabause/src/scsp.c'],cwd=src,text=True)
+original = code
+target = src / 'scsp.c'
+if target.read_text() != original:
+    raise RuntimeError('Use a clean, dedicated Yabause checkout for capture')
+code = code.replace('ScuSendSoundRequest ();','/* no host CPU */').replace('else if (Cs2Area->isaudio)', 'else if (0)')
+code = code.replace('void\nscsp_update (s32', 'static s32 stems[3][2][735];\nvoid\nscsp_update (s32')
+code = code.replace('      scsp_slot_update_p[(slot->lfofms', '''      int group = slot->sa==336988+34060 ? 1 : slot->sa==336988+57944 ? 2 : 0;
+      scsp_bufL = stems[group][0];
+      scsp_bufR = stems[group][1];
+      scsp_slot_update_p[(slot->lfofms''',1)
+code = code.replace('        scsp_update(bufL, bufR, scspsoundlen);','''   {
+        memset(stems,0,sizeof(stems));
+        scsp_update(bufL, bufR, scspsoundlen);
+        fwrite(stems,1,sizeof(stems),stdout);
+     }''')
+code = code.replace('static void\nscsp_slot_keyon (slot_t *slot)', 'static int video_frame;\nstatic void\nscsp_slot_keyon (slot_t *slot)')
+code = code.replace('      // set buffer, loop start/end address of the slot', r'      fprintf(stderr,"KEY %d %u\n",video_frame,slot->sa);',1)
+code += '\n'+Path(__file__).with_name('fixture.inc').read_text()
+try:
+    target.write_text(code)
+    subprocess.run(['make','-j4'],cwd=lib,stdout=sys.stderr,check=True)
+finally:
+    target.write_bytes(subprocess.check_output(['git','show','HEAD:yabause/src/scsp.c'],cwd=src))
+ram=bytearray(524288)
+def put(addr,path):
+    data=(root/path).read_bytes()
+    ram[addr:addr+len(data)]=data
+put(0,'.deps/joengine/Compiler/COMMON/SGL_302j/INC/SDDRVS.TSK')
+put(0xa000,'assets/cd/CUSTOM.MAP')
+ram[0xa030:0xa040]=bytes.fromhex('0701edc480000084 ffffffffffffffff')
+ram[0x4e1]=0
+put(0x1edc4,'assets/dance-metal/DANCELD.TON')
+put(0x5245c,'assets/cd/STAGE.TON')
+put(0x43be0,'tools/sneaky-preview/SNEAKY.SEQ')
+if sys.argv[2]=='short':
+    sys.path.insert(0,str(root/'tools'))
+    from hat import revise, ADDRESS, BANK
+    tone,score=revise((root/'assets/cd/STAGE.TON').read_bytes(),bytes(ram[0x43be0:0x43be0+4204]))
+    ram[0x43be0:0x43be0+len(score)]=score
+    ram[ADDRESS:ADDRESS+len(tone)]=tone
+    ram[0xa038:0xa048]=bytes([BANK])+ADDRESS.to_bytes(3,'big')+bytes([128])+len(tone).to_bytes(3,'big')+b'\xff'*8
+    print('alias bytes',len(tone),file=sys.stderr)
+ctypes.CDLL(str(lib/'yabause_libretro.so')).retro_sneaky(bytes(ram),int(sys.argv[1]))
