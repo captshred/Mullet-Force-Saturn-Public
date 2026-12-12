@@ -124,6 +124,10 @@ def eugene_payloads():
             assert max(names) < count and min(pixels) > 0
             assert cols*8 >= 320+274//2 and rows*8 >= 240+415
         files[f"COMBAT/{name}"] = data
+    casino = (root.parent / "casino/CASINO.BIN").read_bytes()
+    assert len(casino) == 512+90*30*64 and min(casino[512:]) > 0
+    assert sha256(casino).hexdigest() == "33c474d3f0a54bc1f7f0c3349bfae0d6102e6f7d7f26bf461ae4fafc7d1b0137"
+    files["COMBAT/CASINO.BIN"] = casino
     files.update(import_module("validate-dj-stage").payloads())
     victory = root.parent / "bruce-victory"
     report = json.loads((victory / "manifest.json").read_text())

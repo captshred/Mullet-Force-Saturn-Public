@@ -180,6 +180,7 @@ static void dev_draw_menu(void)
 #if MF_ARCADE_HYBRID
         jo_clear_screen_line(21);
         jo_clear_screen_line(22);
+        jo_clear_screen_line(23);
 #endif
         return;
     }
@@ -191,12 +192,12 @@ static void dev_draw_menu(void)
         jo_printf(1, 1, "FREE CAMERA  X %04d", dev_camera);
         jo_print(1, 29, "LEFT/RIGHT  A FAST  B/START EXIT");
 #if MF_ARCADE_HYBRID
-        if (game.in_arcade && !game.stairwell) jo_print(1, 21, "C HYBRID MODE");
+        if (game.in_arcade && !game.stairwell && !game.casino) jo_print(1, 21, "C HYBRID MODE");
 #endif
         return;
     }
 #if MF_ARCADE_HYBRID && MF_EUGENE_COMBAT
-    if (dev_selecting) jo_clear_screen_line(21);
+    for(row=21;row<=23;row++)jo_clear_screen_line(row);
 #endif
     jo_print(5, 11, dev_selecting ? "SECTION SELECT" : "DEVELOPER MENU");
     count = dev_selecting ? MF_SECTION_COUNT : DEV_MENU_COUNT;
@@ -207,7 +208,7 @@ static void dev_draw_menu(void)
 #if MF_MEGA_ARCADE
     jo_print(5, 10, "UP/DOWN  A SELECT  B BACK");
 #if MF_ARCADE_HYBRID
-    if (game.in_arcade && !game.stairwell && !dev_selecting) jo_print(1, 21, "C STRIPS  RIGHT+C CO-OP STRESS");
+    if (game.in_arcade && !game.stairwell && !game.casino && !dev_selecting) jo_print(1, 21, "C STRIPS  RIGHT+C CO-OP STRESS");
 #endif
 #else
     jo_print(5, 20, "UP/DOWN  A SELECT  B BACK");
@@ -224,7 +225,7 @@ static void dev_discard_menu_buttons(const unsigned held[2])
 static void dev_pause_input(unsigned buttons, unsigned held)
 {
 #if MF_ARCADE_HYBRID
-    if (game.in_arcade && !game.stairwell && (buttons & MF_C)) {
+    if (game.in_arcade && !game.stairwell && !game.casino && (buttons & MF_C)) {
         if (held & MF_RIGHT) {
             if (mf_hybrid_stress(&game)) game.paused=0;
             else jo_print(1, 22, "CLEAR ARCADE WITH BOTH HEROES");
@@ -289,6 +290,7 @@ static void dev_camera_input(unsigned held, unsigned pressed)
     if(game.in_arcade)maximum=MF_ARCADE_CAMERA_MAX;
 #if MF_ARCADE_HYBRID
     if (game.stairwell) dev_camera=maximum=game.camera;
+    else if(game.casino)maximum=MF_CASINO_CAMERA;
     else if (game.in_arcade) {
         maximum=MF_HYBRID_END-320;
         if (game.camera_floor == MF_DANCE_CAMERA_MIN && dev_camera < game.camera_floor)
@@ -915,7 +917,7 @@ static void draw_game(void)
 #endif
     mf_street_draw(street,street_palette.id,camera);
 #if MF_ARCADE_HYBRID
-    if (game.in_arcade && !game.stairwell && mf_enemy_bank_current() == &mf_arcade_bank_spec) {
+    if (game.in_arcade && !game.stairwell && !game.casino && mf_enemy_bank_current() == &mf_arcade_bank_spec) {
         mf_hybrid_draw(camera,game.dance_floor_light_tick);
         if(game.beach.phase==BEACH_INTRO)mf_beach_title(game.beach.intro);
         if(game.beach.phase==BEACH_PLAY)mf_beach_draw(camera,&game.beach);
@@ -955,6 +957,10 @@ static void draw_game(void)
 #endif
 #endif
     mf_draw_drums(&game,camera,drum,spark,explosion,draw_shadow);
+#if MF_ARCADE_HYBRID
+    }
+    if(!game.in_arcade || (game.casino && mf_enemy_bank_current()==&mf_casino_bank_spec)){
+#endif
     for(j=0;j<MF_ENEMIES;j++) {
         mf_enemy *e=&game.enemies[j];int frame=mf_enemy_frame(&game,j);
         x=e->x/256-camera;y=actor_screen_y(e->x/256,e->y/256,camera);
@@ -1000,7 +1006,7 @@ static void draw_game(void)
 #if MF_ARCADE_ENEMY_BANK
 #if MF_EUGENE_COMBAT
 #if MF_ARCADE_HYBRID
-    if(!game.stairwell)
+    if(!game.stairwell && !game.casino)
 #endif
     draw_arcade_props(&game,camera,drum,juice_sprite_id,spark,explosion,draw_shadow);
 #endif
@@ -1338,7 +1344,7 @@ static void draw_game(void)
             dance_hud=0;
         }
         if(game.stairwell) {
-            jo_print(10,27,game.stair_complete?"STAIRWELL CLEAR     ":
+            jo_print(10,27,game.stair_complete?"UP TO ENTER CASINO  ":
                 game.stair_kos>=game.stair_quota?"CASINO DOOR OPEN    ":"CASINO DOOR LOCKED  ");
             dance_hud=1;
         } else if(!mode && mf_dance_floor_hint(&game)) {
@@ -1384,13 +1390,16 @@ static void draw_game(void)
 #if MF_ARCADE_HYBRID
 /* Finish the large wall read before starting the first bar. The parallax
    loader returns immediately on retries and same-room restarts. */
-static int stairwell_load(unsigned now)
+static int interior_load(unsigned now,int casino)
 {
     arcade_background=2;
-    if(!mf_parallax_set_stair(street_palette.data)){
-        asset_failure(861,"STAIRWELL WALL",0);
+    if(!(casino?mf_parallax_set_casino(street_palette.data):mf_parallax_set_stair(street_palette.data))){
+        asset_failure(861,casino?"CASINO WALL":"STAIRWELL WALL",0);
         return -1;
     }
+    /* Natural entry keeps the live Sneaky transport. Direct selection
+       uses the same guarded startup as a stairwell checkpoint. */
+    if(casino && game.casino_loading)return 1;
     int status=mf_music_stairwell(now);
     if(status<0)asset_failure(861,"STAIRWELL MUSIC",0);
     return status;
@@ -1453,6 +1462,7 @@ static void update(void)
         if(!mf_section_is_arcade((mf_section)dev_target)) {
             const mf_enemy_bank_spec *target=dev_target>=MF_SECTION_BRUCE?&mf_bruce_bank_spec:&mf_ricky_bank_spec;
 #if MF_ARCADE_HYBRID
+            if(dev_target==MF_SECTION_CASINO)target=&mf_casino_bank_spec;
             if(dev_target==MF_SECTION_STAIRWELL)target=&mf_stair_bank_spec;
 #endif
             if(mf_enemy_bank_diagnostics()->state==MF_BANK_DRAIN)mf_enemy_bank_service(now);
@@ -1472,22 +1482,22 @@ static void update(void)
         }
 #endif
 #if MF_ARCADE_HYBRID
-        if(dev_target==MF_SECTION_STAIRWELL) {
-            int status=stairwell_load(now);
+        if(dev_target==MF_SECTION_STAIRWELL || dev_target==MF_SECTION_CASINO) {
+            int status=interior_load(now,dev_target==MF_SECTION_CASINO);
             if(status<0){
                 dev_target=-1;
                 return;
             }
             if(!status)return;
         }
-        if(dev_target==MF_SECTION_STAIRWELL || mf_music_section_reset(now, dev_target == MF_SECTION_APRON)){
+        if(dev_target==MF_SECTION_STAIRWELL || dev_target==MF_SECTION_CASINO || mf_music_section_reset(now, dev_target == MF_SECTION_APRON)){
 #else
         if (mf_music_section_reset(now, dev_target == MF_SECTION_APRON)) {
 #endif
             current_section = (mf_section)dev_target;
 #if MF_MEGA_ARCADE
 #if MF_ARCADE_HYBRID
-            if(current_section!=MF_SECTION_STAIRWELL)
+            if(current_section!=MF_SECTION_STAIRWELL && current_section!=MF_SECTION_CASINO)
 #endif
             if(!mf_section_is_arcade(current_section) && arcade_background) {
                 if(!mf_parallax_set_arcade(0,street_palette.data) || !mf_music_set_arcade(0)) {
@@ -1697,21 +1707,23 @@ static void update(void)
         pending[0]=pending[1]=0;
         if(now!=last_vblank) {
             last_vblank=now;
-            if(!game.stairwell && game.stair_fade==MF_STAIR_FADE_TICKS) {
-                if(mf_enemy_bank_current()==&mf_stair_bank_spec) {
-                    int status=stairwell_load(now);
+            int casino=game.casino_loading;
+            if((casino || (!game.stairwell && !game.casino)) && game.stair_fade==MF_STAIR_FADE_TICKS) {
+                const mf_enemy_bank_spec *target=casino?&mf_casino_bank_spec:&mf_stair_bank_spec;
+                if(mf_enemy_bank_current()==target) {
+                    int status=interior_load(now,casino);
                     if(status<0){
                         jo_disable_all_screen_color_filter();
                         draw_asset_diagnostics();
                         return;
                     }
                     if(!status){draw_game();return;}
-                    mf_stairwell_enter(&game);
+                    if(casino)mf_casino_enter(&game);else mf_stairwell_enter(&game);
 #if MF_DEV_MODE
-                    current_section=MF_SECTION_STAIRWELL;
+                    current_section=casino?MF_SECTION_CASINO:MF_SECTION_STAIRWELL;
 #endif
                 }else if(mf_enemy_bank_ready()) {
-                    if(!mf_enemy_bank_checkpoint(&mf_stair_bank_spec,now)) {
+                    if(!mf_enemy_bank_checkpoint(target,now)) {
                         asset_failure(864,"STAIRWELL VDP1",mf_enemy_bank_diagnostics()->error);
                         jo_disable_all_screen_color_filter();
                         draw_asset_diagnostics();

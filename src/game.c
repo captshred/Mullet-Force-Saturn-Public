@@ -197,6 +197,7 @@ enum { ARCADE_MAIN=1, ARCADE_OPEN, ARCADE_EXTENDED, ARCADE_CLEARED,
 static int arcade_right(const mf_game *g)
 {
 #if MF_ARCADE_HYBRID
+    if(g->casino)return MF_CASINO_WIDTH-26;
     if (g->roxie_wave == ARCADE_CLEARED) return MF_HYBRID_END - 26;
 #endif
     return g->roxie_wave==ARCADE_MAIN?ARCADE_GATE:MF_ARCADE_RIGHT;
@@ -212,8 +213,13 @@ static __attribute__((noinline,optimize("Os"))) int arcade_player_rear(int x)
     return rear;
 }
 
-static __attribute__((noinline,optimize("Os"))) int arcade_player_lane(int x,int y)
+static __attribute__((noinline,optimize("Os"))) int arcade_player_lane(const mf_game *g,int x,int y)
 {
+#if MF_ARCADE_HYBRID
+    if(g->casino)return clamp(y,MF_CASINO_REAR*256,MF_ARCADE_FRONT*256);
+#else
+    (void)g;
+#endif
     return clamp(y,arcade_player_rear(x/256)*256,MF_ARCADE_FRONT*256);
 }
 
@@ -527,7 +533,7 @@ static void recover_player(mf_game *g,int index,int joining)
 #if MF_MEGA_ARCADE
     if(g->in_arcade) {
 #if MF_EUGENE_COMBAT
-        p->y=arcade_player_lane(p->x,y*256);
+        p->y=arcade_player_lane(g,p->x,y*256);
 #else
         p->y=mf_arcade_clamp_y(p->x,y*256);
 #endif
@@ -756,7 +762,11 @@ static void move_player_world(mf_game *g,int index,int delta)
 #if MF_MEGA_ARCADE
 #if MF_EUGENE_COMBAT
     if(g->in_arcade) {
+#if MF_ARCADE_HYBRID
+        int rear=(g->casino?MF_CASINO_REAR:arcade_player_rear(x/256))*256;
+#else
         int rear=arcade_player_rear(x/256)*256;
+#endif
         if(p->y<rear) {
 #if MF_ARCADE_HYBRID
             if(x>p->x &&
@@ -807,7 +817,7 @@ static void heavy_knockback_step(mf_game *g,int i,unsigned held)
         int speed=6*MF_SCALE-(flight-1)*40;
         move_player_world(g,i,heavy->direction*speed);
 #if MF_EUGENE_COMBAT
-        if(g->in_arcade)p->y=arcade_player_lane(p->x,p->y);
+        if(g->in_arcade)p->y=arcade_player_lane(g,p->x,p->y);
         else
 #endif
         p->y=mf_world_clamp_y(p->x,p->y);
@@ -1274,6 +1284,7 @@ static __attribute__((noinline,optimize("Os"))) void stairwell_trigger(mf_game *
 
 __attribute__((noinline,optimize("Os"))) void mf_stairwell_enter(mf_game *g)
 {
+    g->casino=g->casino_loading=0;
     g->stairwell=1;
     g->in_arcade=1;
     g->beach.phase=BEACH_DONE;
@@ -1311,6 +1322,37 @@ __attribute__((noinline,optimize("Os"))) void mf_stairwell_enter(mf_game *g)
         mf_combo_reset(g,i);
 #endif
     }
+}
+
+/* The same transient combat reset applies on either side of the door.
+   Health, score, fuel and join state belong to the continuing run. */
+__attribute__((noinline,optimize("Os"))) void mf_casino_enter(mf_game *g)
+{
+    mf_stairwell_enter(g);
+    g->stairwell=0;
+    g->casino=1;
+    g->camera=MF_CASINO_CAMERA;
+    g->roxie_wave=0;
+    g->vehicle_tick=VEHICLE_END+1;
+    g->vehicle_dir=g->street_spawns_suspended=0;
+    g->bruce=(mf_bruce){0};
+    g->flock=(mf_rat_flock){0};
+    retire_juice_cans(g);
+    for(int i=0;i<MF_ROXIE_GUM_SLOTS;i++)g->roxie_gum[i]=(mf_roxie_gum){0};
+    for(int i=0;i<MF_EUGENE_SHOTS;i++)g->eugene_shots[i]=(mf_eugene_shot){0};
+    for(int i=0;i<MF_PLAYERS;i++){
+        g->hud_target[i]=0;
+        mf_player *p=&g->players[i];
+        if(!p->active)continue;
+        p->x=(680-36*i)*256;p->y=(194+22*i)*256;p->facing=-1;
+    }
+    for(int i=0;i<MF_ENEMIES;i++){
+        g->enemy_class[i]=MF_ENEMY_CORPORATE_PUNK;
+        g->ricky_jump[i]=(mf_ricky_jump){0};
+        g->punk[i]=(mf_punk_ai){.rng=0x50554e4bu^(unsigned)(7919*i),.lane=-1};
+    }
+    g->enemies[0]=(mf_enemy){.x=452*256,.y=204*256,.hp=MF_ENEMY_MAX_HP,
+        .target=-1,.facing=1,.state=MF_ENEMY_IDLE,.grace=MF_ENEMY_SPAWN_GRACE};
 }
 
 const mf_stair_point mf_stair_nodes[MF_STAIR_EDGES+1]={
@@ -1710,6 +1752,7 @@ int mf_hybrid_stress(mf_game *g)
 static int arcade_enemy_hp(const mf_game *g,int slot)
 {
 #if MF_ARCADE_HYBRID
+    if(g->casino)return MF_ENEMY_MAX_HP;
     if(g->stairwell)return g->enemy_class[slot]==MF_ENEMY_STAIR_RAT?MF_STAIR_RAT_HP:MF_ENEMY_MAX_HP;
 #endif
     (void)slot;
@@ -2215,7 +2258,7 @@ static __attribute__((noinline)) void enemy_step(mf_game *g,int index)
 #if MF_LEVEL1_WORLD_FLOW
     if(
 #if MF_ARCADE_HYBRID
-       !g->stairwell &&
+       !g->stairwell && !g->casino &&
 #endif
        e->x<(g->camera-128)*256 && (e->x<g->camera_floor*256 || g->street_spawns_suspended)) {
         /* Offscreen retirement is not a defeat and never changes KO/score. */
@@ -2270,7 +2313,7 @@ static __attribute__((noinline)) void enemy_step(mf_game *g,int index)
        actor to the unchanged combat controller. No clamp warp or hidden windup. */
     if(
 #if MF_ARCADE_HYBRID
-       !g->stairwell &&
+       !g->stairwell && !g->casino &&
 #endif
        e->target<0 && (e->state==MF_ENEMY_IDLE || e->state==MF_ENEMY_WALK) &&
        (e->x<(g->camera+26)*256 || e->x>(g->camera+300)*256)) {
@@ -2464,6 +2507,7 @@ static const mf_section_definition sections[MF_SECTION_COUNT] = {
 #if MF_ARCADE_HYBRID && MF_EUGENE_COMBAT
     {"DANCE FLOOR", 0, 0, 0},
     {"STAIRWELL", 0, 0, 0},
+    {"SECRET CASINO", 0, 680, MF_CASINO_CAMERA},
 #endif
 #endif
 };
@@ -2485,6 +2529,7 @@ mf_section mf_section_current(const mf_game *g, mf_section previous)
 #if MF_MEGA_ARCADE
     if (g->in_arcade) {
 #if MF_EUGENE_COMBAT && MF_ARCADE_HYBRID
+        if (g->casino) return MF_SECTION_CASINO;
         if (g->stairwell) return MF_SECTION_STAIRWELL;
         if (g->camera_floor == MF_DANCE_CAMERA_MIN) return MF_SECTION_DANCE_FLOOR;
 #endif
@@ -2515,6 +2560,11 @@ void mf_dev_refill_health(mf_game *g)
 __attribute__((optimize("Os"))) void mf_section_init(mf_game *g, mf_section section)
 {
 #if MF_ARCADE_HYBRID && MF_EUGENE_COMBAT
+    if(section==MF_SECTION_CASINO && g->casino){
+        g->paused=0;
+        mf_casino_enter(g);
+        return;
+    }
     if(section==MF_SECTION_STAIRWELL && g->stairwell) {
         g->paused=0;
         mf_stairwell_enter(g);
@@ -2529,6 +2579,11 @@ __attribute__((optimize("Os"))) void mf_section_init(mf_game *g, mf_section sect
     g->debug = debug;
 #if MF_MEGA_ARCADE
 #if MF_ARCADE_HYBRID && MF_EUGENE_COMBAT
+    if(section==MF_SECTION_CASINO){
+        if(coop)recover_player(g,1,1);
+        mf_casino_enter(g);
+        return;
+    }
     if(section==MF_SECTION_STAIRWELL) {
         if(coop)recover_player(g,1,1);
         mf_stairwell_enter(g);
@@ -2679,7 +2734,7 @@ static void torch_hits(mf_game *g,mf_player *p)
         fire_damage(g,&g->enemies[i],1,(int)(p-g->players));
     }
 #if MF_ARCADE_HYBRID
-    if(g->stairwell)return;
+    if(g->stairwell || g->casino)return;
 #endif
     for(i=0;i<MF_DRUMS;i++){
         mf_drum *d=&g->drums[i];
@@ -2765,7 +2820,7 @@ static void player_step(mf_game *g,int index,unsigned held,unsigned pressed)
         --p->hurt;p->x=clamp(p->x+p->knockback,lo*256,hi*256);p->knockback=p->knockback*3/4;
 #if MF_LEVEL1_PROGRESSION
 #if MF_EUGENE_COMBAT
-        if(g->in_arcade)p->y=arcade_player_lane(p->x,p->y);
+        if(g->in_arcade)p->y=arcade_player_lane(g,p->x,p->y);
         else
 #endif
             p->y=mf_world_clamp_y(p->x,p->y);
@@ -2903,7 +2958,7 @@ static void player_step(mf_game *g,int index,unsigned held,unsigned pressed)
 #if MF_MEGA_ARCADE
     if(g->in_arcade)
 #if MF_EUGENE_COMBAT
-        p->y=arcade_player_lane(p->x,p->y+dy*speed*3/4);
+        p->y=arcade_player_lane(g,p->x,p->y+dy*speed*3/4);
 #else
         p->y=mf_arcade_clamp_y(p->x,p->y+dy*speed*3/4);
 #endif
@@ -3068,7 +3123,7 @@ static void player_hits(mf_game *g,mf_player *p)
         }
     }
 #if MF_ARCADE_HYBRID
-    if(g->stairwell)return;
+    if(g->stairwell || g->casino)return;
 #endif
 #if MF_RAT_BIRDS
     for(i=0;i<MF_RAT_CAPACITY;i++) {
@@ -3160,6 +3215,7 @@ static void update_camera(mf_game *g)
 #if MF_ARCADE_HYBRID
             if (g->in_arcade && g->roxie_wave == ARCADE_CLEARED)
                 camera_max=MF_HYBRID_END-320;
+            if(g->casino)camera_max=MF_CASINO_CAMERA;
 #endif
 #endif
 #endif
@@ -3529,7 +3585,7 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
 #endif
 #if MF_ARCADE_HYBRID
     if(g->stair_fade) {
-        if(g->stairwell)--g->stair_fade;
+        if((g->stairwell && !g->casino_loading) || g->casino)--g->stair_fade;
         else if(g->stair_fade<MF_STAIR_FADE_TICKS)++g->stair_fade;
         return;
     }
@@ -3588,7 +3644,7 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
     }
 #endif
 #if MF_ARCADE_HYBRID
-    if(g->in_arcade && !g->stairwell) {
+    if(g->in_arcade && !g->stairwell && !g->casino) {
         if(beach_intro_step(g))return;
         if(g->beach.results) {
             dance_lights_step(g);
@@ -3777,14 +3833,28 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
     }
     else {
 #if MF_ARCADE_HYBRID
-        if(g->stairwell) {
-            stair_progress(g);
+        if(g->stairwell || g->casino) {
+            if(g->stairwell){
+                stair_progress(g);
+                for(int j=0;j<MF_PLAYERS;j++)if(g->stair_complete && living(&g->players[j]) &&
+                   g->stair_actor[j].edge==7 && g->stair_actor[j].x<=160 && (held[j]&MF_UP)){
+                    g->casino_loading=g->stair_fade=1;
+                    return;
+                }
+            }
             for(i=0;i<MF_PLAYERS;i++){
                 player_hits(g,&g->players[i]);
                 if(mf_torch_active(&g->players[i]))emitting|=1u<<i;
                 torch_hits(g,&g->players[i]);
             }
-            for(i=0;i<MF_ENEMIES;i++)if(g->enemies[i].state!=MF_ENEMY_ABSENT)enemy_step(g,i);
+            for(i=0;i<MF_ENEMIES;i++)if(g->enemies[i].state!=MF_ENEMY_ABSENT){
+                enemy_step(g,i);
+                if(g->casino){
+                    mf_enemy *e=&g->enemies[i];
+                    e->x=clamp(e->x,16*256,(MF_CASINO_WIDTH-16)*256);
+                    e->y=arcade_player_lane(g,e->x,e->y);
+                }
+            }
         }else
 #endif
         {

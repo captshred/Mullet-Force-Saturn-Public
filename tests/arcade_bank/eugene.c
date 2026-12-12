@@ -575,6 +575,104 @@ static void beach_results(void)
     puts("PASS Dance Party TIME UP outcomes, penalties, late joins, recovery and restart");
 }
 
+static void casino_play(int coop)
+{
+    mf_game g;
+    boot(&g,coop);
+    mf_stairwell_enter(&g);
+    g.score=1234;
+    for(int i=0;i<=coop;i++){
+        g.stair_actor[i]=(mf_stair_actor){165,-148,7};
+        g.players[i].health=83-i;
+    }
+    unsigned both[2]={MF_LEFT,MF_LEFT},none[2]={0};
+    for(int t=0;t<8;t++)mf_game_step_coop(&g,both,none);
+    assert(!g.stair_complete && !g.stair_fade);
+    g.stair_kos=g.stair_arrivals=g.stair_quota;
+    for(int t=0;t<8;t++)mf_game_step_coop(&g,both,none);
+    assert(g.stair_complete && !g.stair_fade);
+    unsigned enter[2]={coop?0:MF_UP,coop?MF_UP:0};
+    mf_game_step_coop(&g,enter,enter);
+    assert(g.casino_loading && g.stair_fade==1);
+    for(int t=1;t<MF_STAIR_FADE_TICKS;t++)mf_game_step_coop(&g,both,none);
+    assert(g.stair_fade==MF_STAIR_FADE_TICKS && !g.casino);
+    mf_flame_fuel fuel=g.fuel[0];
+    mf_casino_enter(&g);
+    for(int t=0;t<MF_STAIR_FADE_TICKS;t++)mf_game_step_coop(&g,both,none);
+    assert(g.casino && !g.stairwell && !g.stair_fade && !g.casino_loading);
+    assert(!memcmp(&fuel,&g.fuel[0],sizeof fuel) && g.score==1234 && g.camera==400);
+    assert(mf_section_current(&g,MF_SECTION_STAIRWELL)==MF_SECTION_CASINO);
+    for(int i=0;i<=coop;i++){
+        assert(g.players[i].health==83-i && g.players[i].x==(680-i*36)*256);
+        assert(g.players[i].facing==-1);
+    }
+    assert(live_enemies(&g)==1 && g.enemy_class[0]==MF_ENEMY_CORPORATE_PUNK);
+    int hp=g.players[0].health+g.players[1].health;
+    for(int t=0;t<700 && hp==g.players[0].health+g.players[1].health;t++)
+        mf_game_step_coop(&g,none,none);
+    assert(hp>g.players[0].health+g.players[1].health);
+    /* Restart, then beat Trevor with player inputs at contact range. */
+    mf_section_init(&g,MF_SECTION_CASINO);
+    assert(g.camera==400 && g.enemies[0].hp==6 && g.players[0].x==680*256);
+    g.god_mode=1;
+    for(int t=0;t<1400 && live_enemies(&g);t++){
+        unsigned keys[2]={0};
+        for(int i=0;i<=coop;i++){
+            int x=g.enemies[0].x-g.players[i].x,y=g.enemies[0].y-g.players[i].y;
+            if(abs_i(y)>4*256)keys[i]|=y>0?MF_DOWN:MF_UP;
+            if(abs_i(x)>34*256 || g.players[i].facing!=sign(x))keys[i]|=x>0?MF_RIGHT:MF_LEFT;
+            else if(!(t%6))keys[i]|=MF_A;
+        }
+        mf_game_step_coop(&g,keys,keys);
+    }
+    assert(!live_enemies(&g) && g.score>1234);
+    for(int t=0;t<80;t++)mf_game_step_coop(&g,none,none);
+    for(int pass=0;pass<2;pass++){
+        unsigned key=pass?MF_RIGHT:MF_LEFT;
+        for(int t=0;t<620;t++){
+            int camera=g.camera;
+            mf_game_step_coop(&g,(unsigned[]){key,key},none);
+            assert(g.camera>=0 && g.camera<=400 && abs_i(camera-g.camera)<=MF_WORLD_CAMERA_STEP);
+            for(int j=0;j<=coop;j++)assert(g.players[j].y>=186*256 && g.players[j].y<=229*256);
+        }
+        assert(g.camera==(pass?400:0) && g.casino && !live_enemies(&g));
+    }
+    for(int i=0;i<6;i++){
+        mf_section_init(&g,MF_SECTION_OPENING);
+        assert(!g.casino && !g.in_arcade);
+        mf_section_init(&g,MF_SECTION_STAIRWELL);
+        assert(!g.casino && g.stairwell);
+        mf_section_init(&g,MF_SECTION_CASINO);
+        assert(g.casino && !g.stairwell && g.camera==400 && g.players[1].active==coop);
+    }
+    printf("PASS casino %dP door, fade, carry, Trevor combat, free scroll, warps and restart\n",coop+1);
+}
+
+static void casino_parity(void)
+{
+    mf_game a,b;
+    boot(&a,0);mf_casino_enter(&a);
+    a.players[0].x=510*256;a.players[0].y=212*256;
+    a.camera=320;
+    b=a;b.casino=0;
+    for(int t=0;t<110;t++){
+        unsigned held=t<6?0:t<11?MF_UP|MF_LEFT:t==11 || t==13?0:t<55?MF_LEFT:MF_RIGHT;
+        unsigned press=t==12 || t==14?MF_LEFT:t==19?MF_B:t==23 || t==75?MF_A:0;
+        for(int j=0;j<2;j++){
+            mf_game *g=j?&b:&a;
+            mf_player *p=&g->players[0];
+            gesture_step(p,held,press);
+            dash_input(g,0,held,press,1,1);
+            player_step(g,0,held,press);
+            if(t==14)assert(g->dash[0].dir);
+            if(t==19)assert(g->running_jump[0]);
+            update_camera(g);
+        }
+        assert(!memcmp(a.players,b.players,sizeof a.players) && a.camera==b.camera);
+    }
+    puts("PASS casino and arcade player motion parity");
+}
+
 static void stairwell_transition(int coop)
 {
     mf_game g;
@@ -1555,6 +1653,7 @@ int main(void)
     zones(0);zones(1);joining();combat();player_contacts();
 #if MF_ARCADE_HYBRID
     beach_results();
+    casino_play(0);casino_play(1);casino_parity();
     stairwell_transition(0); stairwell_transition(1); stairwell_rear_boundary(); stairwell_traversal(); stairwell_entrances(); stairwell_projection();
     stairwell_moves(); stairwell_vertical_contacts(); stairwell_enemy_progress();
     stairwell_retries(); stairwell_pace(); stairwell_rail_limits(); stairwell_stress();

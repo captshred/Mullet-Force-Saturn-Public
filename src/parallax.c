@@ -50,6 +50,7 @@ static unsigned short exterior_palette[255];
 static int world_arcade;
 #if MF_ARCADE_HYBRID
 static int world_stair;
+static const world_background casino={.tiles=90*30,.width=720,.rows=30};
 #endif
 #endif
 static const world_background *background=&exterior;
@@ -57,6 +58,9 @@ static const world_background *background=&exterior;
 static int world_camera_y(int camera)
 {
 #if MF_MEGA_ARCADE
+#if MF_ARCADE_HYBRID
+    if(background==&casino)return 0;
+#endif
     if(world_arcade)return 0;
 #endif
     return mf_world_camera_y(camera);
@@ -239,6 +243,9 @@ static unsigned world_pattern(int column,int y)
 
 static unsigned world_render_pattern(int column,int y)
 {
+#if MF_ARCADE_HYBRID
+    if(background==&casino)return y*90+(column<0?0:column>=90?89:column);
+#endif
 #if MF_MEGA_ARCADE
     if(world_arcade) {
 #if MF_ARCADE_HYBRID
@@ -370,7 +377,7 @@ static void world_prefetch(int camera)
     if(follow<0)follow=0;
     int camera_max=background->width-320;
 #if MF_ARCADE_HYBRID
-    if (world_arcade) camera_max=MF_HYBRID_END-320;
+    if (background==&arcade) camera_max=MF_HYBRID_END-320;
 #endif
     if(follow>camera_max)follow=camera_max;
     next=world_window(follow);
@@ -474,7 +481,7 @@ static int world_install(void)
 int mf_parallax_set_stair(unsigned short *palette)
 {
     enum {COLS=58, ROWS=82, HEADER=258, NAMES=COLS*ROWS};
-    if(world_stair)return 1;
+    if(world_stair==1)return 1;
     int size;
     unsigned short *data=(unsigned short *)jo_fs_read_file_in_dir("STARWAL.BIN","COMBAT",&size);
     if(!data)return 0;
@@ -484,7 +491,7 @@ int mf_parallax_set_stair(unsigned short *palette)
     for(int i=0;ok && i<NAMES;i++)ok=data[HEADER+i]<count;
     if(ok){
         slTVOff();
-        if(!world_arcade)
+        if(!world_arcade && !world_stair)
             for(int i=0;i<255;i++)exterior_palette[i]=palette[i];
         jo_palette_to_cram(data+2,palette,255);
         slDMACopy(data+HEADER+NAMES,(void *)VDP2_VRAM_A0,count*64);
@@ -503,6 +510,38 @@ int mf_parallax_set_stair(unsigned short *palette)
         slTVOn();
     }
     jo_free(data);
+    return ok;
+}
+
+/* Reuse the panorama arena, pin tables and 43-column streaming window.
+   Row-major storage makes a separate source name table unnecessary. */
+int mf_parallax_set_casino(unsigned short *palette)
+{
+    enum { SIZE=512+90*30*64 };
+    _Static_assert(SIZE<=MF_WORLD_RAW_BYTES && 90*30<=MF_INTERSECTION_TILES,"Casino arena");
+    if(world_stair==2)return 1;
+    unsigned char *data=(unsigned char *)(MF_WORLD_PACK_LIMIT-SIZE);
+    jo_fs_cd("COMBAT");
+    int ok=world_asset_read("CASINO.BIN",data,SIZE);
+    jo_fs_cd(JO_PARENT_DIR);
+    if(!ok || !world_heap)return 0;
+    slTVOff();
+    if(!world_arcade && !world_stair)
+        for(int i=0;i<255;i++)exterior_palette[i]=palette[i];
+    jo_palette_to_cram((unsigned short *)data+1,palette,255);
+    background=&casino;
+    world_packed=data+512;
+    world_refs=(unsigned short *)world_heap;
+    world_stair=2;
+    slPlaneNbg1(PL_SIZE_2x1);
+    void *map=(void *)VDP2_VRAM_B0;
+    slMapNbg1(map,map,map,map);
+    for(unsigned i=0;i<MF_INTERSECTION_CACHE_TILES;i++)world_upload(i,i);
+    world_cache_reset();
+    world_map_update(400);
+    slScrPosNbg1(400*65536,0);
+    ok=slScrAutoDisp(NBG0ON|NBG1ON)>=0;
+    slTVOn();
     return ok;
 }
 
@@ -589,6 +628,13 @@ void mf_parallax_game_draw(int camera)
     MF_PERF_BEGIN(stream_start);
     world_map_update(camera);
     MF_PERF_END(MF_PERF_STREAM,stream_start);
+#if MF_ARCADE_HYBRID
+    if(background==&casino){
+        slScrPosNbg1(camera*65536,0);
+        slScrWindow0(0,0,319,239);
+        return;
+    }
+#endif
 #endif
     /* Same +1 raster registration and border culling as the approved street.
        Fractional quarter-speed fixed point avoids integer-camera stepping. */

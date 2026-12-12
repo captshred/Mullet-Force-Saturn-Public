@@ -10,6 +10,7 @@
 #if MF_ARCADE_HYBRID
 #include "arcade_hybrid.h"
 #include "stairwell_materials.h"
+#include "corporate_animation.h"
 #endif
 
 jo_texture_definition __jo_sprite_def[255];
@@ -499,7 +500,7 @@ void jo_sprite_draw3D2(int id,int x,int y,int z)
     }
 #endif
     (void)x;(void)y;(void)z;
-    assert(palette_id==2 || palette_id==3);
+    assert(palette_id==2 || palette_id==3 || palette_id==4);
     assert(id>=MF_SHARED_DEFS && id<=last);
     draws++;
 }
@@ -585,6 +586,18 @@ static int boss_load(jo_palette *shared)
 static void invalidate(void){}
 static int validate(int id){return id==MF_ENEMY_PREFIX_DEFS;}
 #if MF_ARCADE_HYBRID
+void jo_set_tga_default_palette(jo_palette *p){assert(!p);}
+int jo_sprite_add_tga(void *root,const char *name,int transparent)
+{
+    unsigned char hdr[18];
+    char path[100];
+    assert(!root && transparent==1 && !bank_mock_ptmr);
+    snprintf(path,sizeof(path),"assets/corporate-punk-%s/%s",name[1]=='P'?"lighting":"hq-combat",name);
+    FILE *f=fopen(path,"rb");
+    assert(f && fread(hdr,1,sizeof(hdr),f)==sizeof(hdr) && hdr[16]==8);
+    fclose(f);
+    return push(hdr[12]+256*hdr[13],hdr[14]+256*hdr[15],COL_256);
+}
 void mf_ricky_invalidate_poses(void){}
 int mf_ricky_load_poses(int first)
 {
@@ -759,6 +772,24 @@ int main(void)
     assert(last+1==MF_ENEMY_PREFIX_DEFS+MF_RICKY_RESIDENT_DEFS+MF_STAIR_MATERIALS && mf_stair_texture[MF_STAIR_DOOR]);
     swap(&street);
     assert(!mf_stair_texture[MF_STAIR_DOOR] && last+1==189);
+    for(int n=0;n<8;n++){
+        swap(&mf_stair_bank_spec);
+        if(!n)printf("Stair %u B %d defs. Shared %u B %d defs.\n",end-65536,last+1,MF_SHARED_BYTES,MF_SHARED_DEFS);
+        swap(&mf_casino_bank_spec);
+        assert(!mf_stair_texture[MF_STAIR_DOOR] && mf_enemy_bank_bytes()==33024);
+        assert(last+1==MF_SHARED_DEFS+14 && end==65536+MF_SHARED_BYTES+33024);
+        mf_game room={0};
+        room.enemies[0].state=MF_ENEMY_IDLE;
+        jo_sprite_set_palette(4);
+        int start=draws;
+        assert(mf_corporate_draw(&room,0,52,204,300) && draws==start+4);
+        swap(&mf_arcade_bank_spec);
+        assert(last+1==226);
+        swap(&mf_casino_bank_spec);
+        swap(&street);
+        assert(last+1==189);
+    }
+    puts("PASS 40 casino cycle swaps, Trevor poses and prefix restoration");
     puts("PASS fenced stairwell material bank, shared prefix, and arcade/exterior checkpoint reloads");
 #endif
     assert(!memcmp(preserved,__jo_sprite_def,sizeof(preserved)) && colors[2][0]==0x4444);
