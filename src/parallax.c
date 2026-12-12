@@ -50,7 +50,7 @@ static unsigned short exterior_palette[255];
 static int world_arcade;
 #if MF_ARCADE_HYBRID
 static int world_stair;
-static const world_background casino={.tiles=90*30,.width=720,.rows=30};
+static const world_background casino={.tiles=180*30,.width=1440,.rows=30};
 #endif
 #endif
 static const world_background *background=&exterior;
@@ -244,7 +244,7 @@ static unsigned world_pattern(int column,int y)
 static unsigned world_render_pattern(int column,int y)
 {
 #if MF_ARCADE_HYBRID
-    if(background==&casino)return y*90+(column<0?0:column>=90?89:column);
+    if(background==&casino)return y*180+(column<0?0:column>=180?179:column);
 #endif
 #if MF_MEGA_ARCADE
     if(world_arcade) {
@@ -517,8 +517,8 @@ int mf_parallax_set_stair(unsigned short *palette)
    Row-major storage makes a separate source name table unnecessary. */
 int mf_parallax_set_casino(unsigned short *palette)
 {
-    enum { SIZE=512+90*30*64 };
-    _Static_assert(SIZE<=MF_WORLD_RAW_BYTES && 90*30<=MF_INTERSECTION_TILES,"Casino arena");
+    enum { SIZE=512+180*30*64 };
+    _Static_assert(SIZE<=MF_WORLD_RAW_BYTES && 180*30<=MF_INTERSECTION_TILES,"Casino arena");
     if(world_stair==2)return 1;
     unsigned char *data=(unsigned char *)(MF_WORLD_PACK_LIMIT-SIZE);
     jo_fs_cd("COMBAT");
@@ -538,8 +538,8 @@ int mf_parallax_set_casino(unsigned short *palette)
     slMapNbg1(map,map,map,map);
     for(unsigned i=0;i<MF_INTERSECTION_CACHE_TILES;i++)world_upload(i,i);
     world_cache_reset();
-    world_map_update(400);
-    slScrPosNbg1(400*65536,0);
+    world_map_update(1120);
+    slScrPosNbg1(1120*65536,0);
     ok=slScrAutoDisp(NBG0ON|NBG1ON)>=0;
     slTVOn();
     return ok;

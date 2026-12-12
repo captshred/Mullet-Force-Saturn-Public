@@ -475,10 +475,10 @@ static int load_rat_textures(void)
 static const char *const drum_names[]={"DR0.TGA","DR1.TGA","DR2.TGA"};
 
 #if MF_ARCADE_ENEMY_BANK
-int mf_load_arcade_cans(int first)
+static int load_cans(int first,int count)
 {
     jo_set_tga_default_palette(JO_NULL);
-    for(int i=0;i<3;i++) {
+    for(int i=0;i<count;i++) {
         drum[i]=load(drum_names[i]);
         if(drum[i]!=first+i || jo_sprite_get_width(drum[i])!=32 ||
            jo_sprite_get_height(drum[i])!=48 || __jo_sprite_pic[drum[i]].color_mode!=COL_32K)return 0;
@@ -486,6 +486,10 @@ int mf_load_arcade_cans(int first)
     return 1;
 }
 
+int mf_load_arcade_cans(int first){return load_cans(first,3);}
+#if MF_ARCADE_HYBRID
+int mf_load_casino_can(int first){return load_cans(first,1);}
+#endif
 static int juice_sprite_id;
 int mf_load_area_juice(int expected)
 {
@@ -1006,6 +1010,11 @@ static void draw_game(void)
 #if MF_ARCADE_ENEMY_BANK
 #if MF_EUGENE_COMBAT
 #if MF_ARCADE_HYBRID
+    if(game.casino && mf_enemy_bank_current()==&mf_casino_bank_spec){
+        jo_sprite_restore_sprite_scale();
+        jo_sprite_disable_horizontal_flip();
+        draw_mullet_juice(&game,camera,drum[0],juice_sprite_id,spark);
+    }
     if(!game.stairwell && !game.casino)
 #endif
     draw_arcade_props(&game,camera,drum,juice_sprite_id,spark,explosion,draw_shadow);

@@ -600,10 +600,10 @@ static void casino_play(int coop)
     mf_casino_enter(&g);
     for(int t=0;t<MF_STAIR_FADE_TICKS;t++)mf_game_step_coop(&g,both,none);
     assert(g.casino && !g.stairwell && !g.stair_fade && !g.casino_loading);
-    assert(!memcmp(&fuel,&g.fuel[0],sizeof fuel) && g.score==1234 && g.camera==400);
+    assert(!memcmp(&fuel,&g.fuel[0],sizeof fuel) && g.score==1234 && g.camera==1120);
     assert(mf_section_current(&g,MF_SECTION_STAIRWELL)==MF_SECTION_CASINO);
     for(int i=0;i<=coop;i++){
-        assert(g.players[i].health==83-i && g.players[i].x==(680-i*36)*256);
+        assert(g.players[i].health==83-i && g.players[i].x==(1400-i*36)*256);
         assert(g.players[i].facing==-1);
     }
     assert(live_enemies(&g)==1 && g.enemy_class[0]==MF_ENEMY_CORPORATE_PUNK);
@@ -613,9 +613,9 @@ static void casino_play(int coop)
     assert(hp>g.players[0].health+g.players[1].health);
     /* Restart, then beat Trevor with player inputs at contact range. */
     mf_section_init(&g,MF_SECTION_CASINO);
-    assert(g.camera==400 && g.enemies[0].hp==6 && g.players[0].x==680*256);
+    assert(g.camera==1120 && g.enemies[0].hp==6 && g.players[0].x==1400*256);
     g.god_mode=1;
-    for(int t=0;t<1400 && live_enemies(&g);t++){
+    for(int t=0;t<1400 && g.enemies[0].hp>0;t++){
         unsigned keys[2]={0};
         for(int i=0;i<=coop;i++){
             int x=g.enemies[0].x-g.players[i].x,y=g.enemies[0].y-g.players[i].y;
@@ -625,17 +625,39 @@ static void casino_play(int coop)
         }
         mf_game_step_coop(&g,keys,keys);
     }
-    assert(!live_enemies(&g) && g.score>1234);
+    assert(!g.enemies[0].hp && g.score>1234);
+    mf_section_init(&g,MF_SECTION_CASINO);
+    assert(g.casino_spawned==1 && g.casino_due==1);
     for(int t=0;t<80;t++)mf_game_step_coop(&g,none,none);
     for(int pass=0;pass<2;pass++){
         unsigned key=pass?MF_RIGHT:MF_LEFT;
-        for(int t=0;t<620;t++){
+        for(int t=0;t<1050;t++){
             int camera=g.camera;
             mf_game_step_coop(&g,(unsigned[]){key,key},none);
-            assert(g.camera>=0 && g.camera<=400 && abs_i(camera-g.camera)<=MF_WORLD_CAMERA_STEP);
+            assert(g.camera>=0 && g.camera<=1120 && abs_i(camera-g.camera)<=MF_WORLD_CAMERA_STEP);
             for(int j=0;j<=coop;j++)assert(g.players[j].y>=186*256 && g.players[j].y<=229*256);
         }
-        assert(g.camera==(pass?400:0) && g.casino && !live_enemies(&g));
+        assert(g.camera==(pass?1120:0) && g.casino && g.casino_due==8);
+        assert(g.casino_spawned==3 && live_enemies(&g)==3);
+    }
+    int score=g.score;
+    for(int ko=0;ko<8;ko++){
+        int slot=0;
+        while(slot<3 && !g.enemies[slot].hp)slot++;
+        assert(slot<3);
+        mf_enemy *e=&g.enemies[slot];
+        while(e->hp)fire_damage(&g,e,1,0);
+        assert(e->state==MF_ENEMY_DYING);
+        for(int t=0;t<45;t++)mf_game_step_coop(&g,none,none);
+        assert(g.casino_spawned==(ko<5?4+ko:8));
+    }
+    assert(!live_enemies(&g) && g.score==score+8*MF_ENEMY_DEFEAT_SCORE);
+    for(int pass=0;pass<2;pass++){
+        for(int t=0;t<1000;t++){
+            unsigned k=pass?MF_RIGHT:MF_LEFT;
+            mf_game_step_coop(&g,(unsigned[]){k,k},none);
+            assert(!live_enemies(&g) && g.casino_spawned==8);
+        }
     }
     for(int i=0;i<6;i++){
         mf_section_init(&g,MF_SECTION_OPENING);
@@ -643,9 +665,57 @@ static void casino_play(int coop)
         mf_section_init(&g,MF_SECTION_STAIRWELL);
         assert(!g.casino && g.stairwell);
         mf_section_init(&g,MF_SECTION_CASINO);
-        assert(g.casino && !g.stairwell && g.camera==400 && g.players[1].active==coop);
+        assert(g.casino && !g.stairwell && g.camera==1120 && g.players[1].active==coop);
     }
     printf("PASS casino %dP door, fade, carry, Trevor combat, free scroll, warps and restart\n",coop+1);
+}
+
+static void casino_supplies(int coop)
+{
+    mf_game g;
+    boot(&g,coop);
+    mf_casino_enter(&g);
+    g.god_mode=1;
+    unsigned none[2]={0};
+    g.camera=300;
+    g.players[0].x=406*256;
+    g.players[0].y=186*256;
+    g.players[0].facing=1;
+    if(coop)g.players[1].x=550*256;
+    assert(supply_closed(&g,0) && supply_closed(&g,1)==coop);
+    for(int i=0;i<2;i++){
+        if(i && !coop){
+            mf_game_step_coop(&g,none,(unsigned[]){0,MF_START});
+            assert(supply_closed(&g,1));
+            mf_game_step_inputs(&g,none,none,1);
+            assert(!supply_closed(&g,1));
+            mf_game_step_coop(&g,none,(unsigned[]){0,MF_START});
+        }
+        int x=supply_x(&g,i);
+        g.players[0].x=(x-36)*256;
+        g.players[0].y=186*256;
+        g.players[1].x=550*256;
+        for(int t=0;t<90 && supply_closed(&g,i);t++){
+            unsigned keys[2]={t%8?0:MF_A,0};
+            mf_game_step_coop(&g,keys,keys);
+        }
+        assert(g.juice_cans[i].state==MF_JUICE_REVEALED);
+        g.players[i].x=x*256;
+        g.players[i].y=203*256;
+        g.players[i].health=30;
+        int glugs=0;
+        for(int t=0;t<50;t++){
+            mf_game_step_coop(&g,none,none);
+            glugs+=g.juice_pickups;
+        }
+        assert(g.players[i].health==80 && glugs==1 && g.juice_cans[i].state==MF_JUICE_COLLECTED);
+    }
+    mf_game_step_inputs(&g,none,none,1);
+    mf_game_step_coop(&g,none,(unsigned[]){0,MF_START});
+    assert(!supply_closed(&g,0) && !supply_closed(&g,1));
+    mf_section_init(&g,MF_SECTION_CASINO);
+    assert(supply_closed(&g,0) && supply_closed(&g,1));
+    puts("PASS casino cans, melee, healing, single GLUG requests, late join and restart");
 }
 
 static void casino_parity(void)
@@ -1653,7 +1723,7 @@ int main(void)
     zones(0);zones(1);joining();combat();player_contacts();
 #if MF_ARCADE_HYBRID
     beach_results();
-    casino_play(0);casino_play(1);casino_parity();
+    casino_play(0);casino_play(1);casino_supplies(0);casino_supplies(1);casino_parity();
     stairwell_transition(0); stairwell_transition(1); stairwell_rear_boundary(); stairwell_traversal(); stairwell_entrances(); stairwell_projection();
     stairwell_moves(); stairwell_vertical_contacts(); stairwell_enemy_progress();
     stairwell_retries(); stairwell_pace(); stairwell_rail_limits(); stairwell_stress();

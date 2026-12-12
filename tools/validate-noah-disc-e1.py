@@ -125,10 +125,10 @@ def eugene_payloads():
             assert cols*8 >= 320+274//2 and rows*8 >= 240+415
         files[f"COMBAT/{name}"] = data
     casino = (root.parent / "casino/CASINO.BIN").read_bytes()
-    assert len(casino) == 512+90*30*64 and min(casino[512:]) > 0
+    assert len(casino) == 512+180*30*64 and min(casino[512:]) > 0
     colors = struct.unpack_from(">256H", casino)
     assert colors[0] == 0 and min(colors[1:]) >= 0x8000 and len(set(colors)) == 256
-    assert sha256(casino).hexdigest() == "b7b86f367b7f40f6ce3dff0bf4888bf81e8702747e2bdb7fdc3a57956d110d5c"
+    assert sha256(casino).hexdigest() == "e8b43fea5e4265d99c75e36dbb66541f179791d1171cd769bdeee97a7f005982"
     files["COMBAT/CASINO.BIN"] = casino
     files.update(import_module("validate-dj-stage").payloads())
     victory = root.parent / "bruce-victory"

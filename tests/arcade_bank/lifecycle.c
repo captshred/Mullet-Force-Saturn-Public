@@ -518,6 +518,7 @@ int mf_load_area_juice(int expected)
 {
     return push(24,32,COL_32K)==expected;
 }
+int mf_load_casino_can(int first){return push(32,48,COL_32K)==first;}
 int mf_load_arcade_cans(int first)
 {
     assert(last+1==first);
@@ -776,8 +777,8 @@ int main(void)
         swap(&mf_stair_bank_spec);
         if(!n)printf("Stair %u B %d defs. Shared %u B %d defs.\n",end-65536,last+1,MF_SHARED_BYTES,MF_SHARED_DEFS);
         swap(&mf_casino_bank_spec);
-        assert(!mf_stair_texture[MF_STAIR_DOOR] && mf_enemy_bank_bytes()==33024);
-        assert(last+1==MF_SHARED_DEFS+14 && end==65536+MF_SHARED_BYTES+33024);
+        assert(!mf_stair_texture[MF_STAIR_DOOR] && mf_enemy_bank_bytes()==37632);
+        assert(last+1==MF_SHARED_DEFS+16 && end==65536+MF_SHARED_BYTES+37632);
         mf_game room={0};
         room.enemies[0].state=MF_ENEMY_IDLE;
         jo_sprite_set_palette(4);

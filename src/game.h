@@ -207,7 +207,7 @@ typedef struct {
 #if MF_EUGENE_COMBAT
 #if MF_ARCADE_HYBRID
     unsigned char dance_floor_entered, dance_floor_light_tick;
-    unsigned char stairwell, stair_fade, casino, casino_loading;
+    unsigned char stairwell, stair_fade, casino, casino_loading, casino_due, casino_spawned;
     mf_stair_actor stair_actor[MF_PLAYERS], stair_enemy[MF_ENEMIES];
     mf_stair_flight stair_flight[MF_ENEMIES];
     unsigned stair_rng;
@@ -262,7 +262,7 @@ int mf_enemy_limit(const mf_game *g);
 void mf_game_enter_arcade(mf_game *game);
 #if MF_ARCADE_HYBRID
 int mf_dance_floor_hint(const mf_game *g);
-enum { MF_CASINO_WIDTH=720, MF_CASINO_CAMERA=400, MF_CASINO_REAR=186 };
+enum { MF_CASINO_WIDTH=1440, MF_CASINO_CAMERA=MF_CASINO_WIDTH-320, MF_CASINO_REAR=186, MF_CASINO_CAN_X=446, MF_CASINO_CAN_GAP=40 };
 void mf_casino_enter(mf_game *g);
 void mf_stairwell_enter(mf_game *g);
 #endif

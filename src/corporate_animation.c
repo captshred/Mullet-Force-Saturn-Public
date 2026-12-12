@@ -69,8 +69,15 @@ static int validate(int first)
     return cp_resident && end==base+MF_ENEMY_CP_BYTES;
 }
 #if MF_ARCADE_HYBRID
+int mf_load_casino_can(int first);
+int mf_load_area_juice(int expected);
+static int casino_load(jo_palette *palette)
+{
+    int first=MF_SHARED_DEFS+MF_ENEMY_CP_DEFS;
+    return mf_corporate_load(palette) && mf_load_casino_can(first) && mf_load_area_juice(first+1);
+}
 const mf_enemy_bank_spec mf_casino_bank_spec={
-    MF_ENEMY_BANK_CASINO,MF_ENEMY_CP_DEFS,MF_ENEMY_CP_BYTES,mf_corporate_load,invalidate,validate
+    MF_ENEMY_BANK_CASINO,MF_ENEMY_CP_DEFS+2,MF_ENEMY_CP_BYTES+32*48*2+MF_PICKUP_BYTES,casino_load,invalidate,validate
 };
 #endif
 const mf_enemy_bank_spec mf_corporate_bank_spec={MF_ENEMY_BANK_CORPORATE,MF_ENEMY_CP_DEFS,MF_ENEMY_CP_BYTES,mf_corporate_load,invalidate,validate};

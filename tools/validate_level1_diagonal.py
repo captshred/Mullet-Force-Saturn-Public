@@ -306,6 +306,7 @@ STAIRWELL_DELTA = {
     "tools/pack-casino.py", "assets/casino/CASINO.BIN", "docs/secret-casino/native.png",
     "docs/secret-casino/README.md", "docs/secret-casino/views.png",
     "docs/secret-casino/openings.flac",
+    "docs/secret-casino/seam.png", "docs/secret-casino/scroll.gif", "src/mullet_juice_draw.h",
     "src/corporate_animation.c", "tests/intersection/cache.c",
     "docs/stairwell-review/README.md",
     *(f"docs/stairwell-review/{view}{suffix}.png"

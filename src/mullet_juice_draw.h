@@ -10,6 +10,12 @@ static void draw_mullet_juice(const mf_game *g,int camera,int can_sprite,
         const mf_juice_can *can=&g->juice_cans[i];
         int world_x=mf_juice_can_x(i),can_lane=MF_JUICE_CAN_LANE,drop_lane=MF_JUICE_DROP_LANE;
 #if MF_EUGENE_COMBAT
+#if MF_ARCADE_HYBRID
+        if(g->casino){
+            if(can->state==MF_JUICE_CAN_EMPTY)continue;
+            world_x=MF_CASINO_CAN_X+i*MF_CASINO_CAN_GAP;
+        }else
+#endif
         if(g->in_arcade) {
             if(can->state!=MF_JUICE_REVEALED)continue;
             world_x=g->drums[i+1].x/MF_SCALE;
@@ -20,6 +26,9 @@ static void draw_mullet_juice(const mf_game *g,int camera,int can_sprite,
         if(x<=-16 || x>=336)continue;
         if(mf_juice_can_closed(can)) {
             int y=mf_world_screen_y(world_x,MF_JUICE_CAN_LANE,camera);
+#if MF_ARCADE_HYBRID
+            if(g->casino)y=can_lane;
+#endif
             jo_sprite_draw3D2(can_sprite,x-16,y-46,depth_key(y,0));
         }else if(can->state==MF_JUICE_REVEALED) {
             int lane=drop_lane;

@@ -222,7 +222,7 @@ int main(void) {
  printf("PASS diagonal tile codec, all cameras both ways, current and prior ring guards pinned, VRAM bounds, cold resets and invalid streams. Peak %u tile uploads (%u bytes).\n",sequential_peak,sequential_peak*64);
 #if MF_ARCADE_HYBRID
  check_dj_streaming();
- static unsigned char casino_data[512+90*30*64];
+ static unsigned char casino_data[512+180*30*64];
  file("assets/casino/CASINO.BIN",casino_data,sizeof casino_data);
  background=&casino;
  world_stair=2;
@@ -232,14 +232,14 @@ int main(void) {
   world_arcade=pass;
   for(unsigned i=0;i<1664;i++)world_upload(i,i);
   world_cache_reset();
-  for(int step=0;step<=800;step++){
-   int camera=step<400?400-step:step-400;
+  for(int step=0;step<=2240;step++){
+   int camera=step<1120?1120-step:step-1120;
    update(camera);
    for(int col=camera/8;col<=(camera+319)/8;col++)for(int y=0;y<30;y++){
-    unsigned entry=((unsigned short *)street_b0)[col/64*4096+y*64+col%64];
+    unsigned entry=((unsigned short *)street_b0)[(col&127)/64*4096+y*64+col%64];
     unsigned slot=(entry&4095)/2;
     assert((entry&0xf001)==0x1000 && slot<1664);
-    const unsigned char *tile=world_packed+64*(90*y+col);
+    const unsigned char *tile=world_packed+64*(180*y+col);
     for(int k=0;k<32;k++)
      assert(((unsigned short *)street_a0)[slot*32+k]==(tile[k*2]<<8|tile[k*2+1]));
    }

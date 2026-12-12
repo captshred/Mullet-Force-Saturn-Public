@@ -352,7 +352,12 @@ static int occupied_enemy_slots(const mf_game *g)
     return count;
 }
 int mf_enemy_limit(const mf_game *g)
-{return g->players[0].active && g->players[1].active?3:2;}
+{
+#if MF_ARCADE_HYBRID
+    if(g->casino)return MF_ENEMIES;
+#endif
+    return g->players[0].active && g->players[1].active?3:2;
+}
 static int enemy_engaged(const mf_game *g,int index,int target)
 {
     int i;for(i=0;i<MF_ENEMIES;i++)if(i!=index && g->enemies[i].target==target &&
@@ -556,7 +561,9 @@ static void recover_player(mf_game *g,int index,int joining)
 #endif
 #if MF_LEVEL1_PROGRESSION
     if(index==1 && joining && g->juice_cans[1].state==MF_JUICE_CAN_EMPTY
-#if MF_EUGENE_COMBAT
+#if MF_ARCADE_HYBRID
+       && (!g->in_arcade || g->casino)
+#elif MF_EUGENE_COMBAT
        && !g->in_arcade
 #endif
        )
@@ -1088,9 +1095,27 @@ static void retire_juice_cans(mf_game *g)
     for(int i=0;i<MF_JUICE_CANS;i++)g->juice_cans[i].state=MF_JUICE_COLLECTED;
 }
 
-static mf_hitbox juice_can_hurtbox(int i)
+static int supply_x(const mf_game *g,int i)
 {
-    return hurtbox(mf_juice_can_x(i),MF_JUICE_CAN_LANE,0,12,5,46);
+#if MF_ARCADE_HYBRID
+    if(g->casino)return MF_CASINO_CAN_X+i*MF_CASINO_CAN_GAP;
+#else
+    (void)g;
+#endif
+    return mf_juice_can_x(i);
+}
+
+static int supply_closed(const mf_game *g,int i)
+{
+#if MF_ARCADE_HYBRID
+    if(g->casino)return g->juice_cans[i].state==MF_JUICE_CAN_STOCKED;
+#endif
+    return mf_juice_can_closed(&g->juice_cans[i]);
+}
+
+static mf_hitbox juice_can_hurtbox(const mf_game *g,int i)
+{
+    return hurtbox(supply_x(g,i),MF_JUICE_CAN_LANE,0,12,5,46);
 }
 
 static void break_juice_can(mf_game *g,int i)
@@ -1099,7 +1124,7 @@ static void break_juice_can(mf_game *g,int i)
     can->pop_ticks=can->state==MF_JUICE_CAN_STOCKED?MF_JUICE_POP_TICKS:0;
     can->state=can->pop_ticks?MF_JUICE_REVEALED:MF_JUICE_CAN_BROKEN;
     can->flame_ticks=0;
-    impact(g,mf_juice_can_x(i),MF_JUICE_CAN_LANE,30);
+    impact(g,supply_x(g,i),MF_JUICE_CAN_LANE,30);
     g->events|=MF_WORLD_IMPACT;
 }
 
@@ -1107,8 +1132,8 @@ static void flame_juice_cans(mf_game *g)
 {
     for(int i=0;i<MF_JUICE_CANS;i++) {
         mf_juice_can *can=&g->juice_cans[i];
-        if(!mf_juice_can_closed(can))continue;
-        mf_hitbox box=juice_can_hurtbox(i);
+        if(!supply_closed(g,i))continue;
+        mf_hitbox box=juice_can_hurtbox(g,i);
         if(!mf_torch_hits(&g->players[0],box) && !mf_torch_hits(&g->players[1],box)) {
             can->flame_ticks=0;
             continue;
@@ -1159,9 +1184,13 @@ static void update_juice_drops(mf_game *g)
             --can->pop_ticks;
             continue;
         }
-        int x=mf_juice_can_x(i),lane=MF_JUICE_DROP_LANE;
+        int x=supply_x(g,i),lane=MF_JUICE_DROP_LANE;
 #if MF_EUGENE_COMBAT
-        if(g->in_arcade) {
+        if(g->in_arcade
+#if MF_ARCADE_HYBRID
+           && !g->casino
+#endif
+        ) {
             x=g->drums[i+1].x/MF_SCALE;
             lane=g->drums[i+1].y/MF_SCALE;
         }
@@ -1324,6 +1353,23 @@ __attribute__((noinline,optimize("Os"))) void mf_stairwell_enter(mf_game *g)
     }
 }
 
+/* A leftward crossing permanently queues the encounter. A dying actor
+   still owns its slot until the last frame of the normal KO animation. */
+static __attribute__((noinline,optimize("Os"))) void casino_progress(mf_game *g)
+{
+    static const short trigger[]={MF_CASINO_CAMERA,1060,990,820,640,455,220,82};
+    while(g->casino_due<8 && g->camera<=trigger[g->casino_due])++g->casino_due;
+    for(int i=0;i<MF_ENEMIES && g->casino_spawned<g->casino_due;i++){
+        if(g->enemies[i].state!=MF_ENEMY_ABSENT)continue;
+        int n=g->casino_spawned++;
+        int left=g->camera>=56;
+        int x=n==0?1172:g->camera+(left?-32:352);
+        g->punk[i]=(mf_punk_ai){.rng=0x50554e4bu^(unsigned)(7919*n),.lane=n&1?1:-1};
+        g->enemies[i]=(mf_enemy){.x=x*256,.y=(n?190+16*i:204)*256,.hp=MF_ENEMY_MAX_HP,
+            .target=-1,.facing=left?1:-1,.state=MF_ENEMY_IDLE,.grace=MF_ENEMY_SPAWN_GRACE};
+    }
+}
+
 /* The same transient combat reset applies on either side of the door.
    Health, score, fuel and join state belong to the continuing run. */
 __attribute__((noinline,optimize("Os"))) void mf_casino_enter(mf_game *g)
@@ -1337,22 +1383,22 @@ __attribute__((noinline,optimize("Os"))) void mf_casino_enter(mf_game *g)
     g->vehicle_dir=g->street_spawns_suspended=0;
     g->bruce=(mf_bruce){0};
     g->flock=(mf_rat_flock){0};
-    retire_juice_cans(g);
+    g->casino_due=g->casino_spawned=0;
+    g->juice_cans[0]=(mf_juice_can){.state=MF_JUICE_CAN_STOCKED};
+    g->juice_cans[1]=(mf_juice_can){.state=g->players[1].active?MF_JUICE_CAN_STOCKED:MF_JUICE_CAN_EMPTY};
     for(int i=0;i<MF_ROXIE_GUM_SLOTS;i++)g->roxie_gum[i]=(mf_roxie_gum){0};
     for(int i=0;i<MF_EUGENE_SHOTS;i++)g->eugene_shots[i]=(mf_eugene_shot){0};
     for(int i=0;i<MF_PLAYERS;i++){
         g->hud_target[i]=0;
         mf_player *p=&g->players[i];
         if(!p->active)continue;
-        p->x=(680-36*i)*256;p->y=(194+22*i)*256;p->facing=-1;
+        p->x=(1400-36*i)*256;p->y=(194+22*i)*256;p->facing=-1;
     }
     for(int i=0;i<MF_ENEMIES;i++){
         g->enemy_class[i]=MF_ENEMY_CORPORATE_PUNK;
         g->ricky_jump[i]=(mf_ricky_jump){0};
-        g->punk[i]=(mf_punk_ai){.rng=0x50554e4bu^(unsigned)(7919*i),.lane=-1};
     }
-    g->enemies[0]=(mf_enemy){.x=452*256,.y=204*256,.hp=MF_ENEMY_MAX_HP,
-        .target=-1,.facing=1,.state=MF_ENEMY_IDLE,.grace=MF_ENEMY_SPAWN_GRACE};
+    casino_progress(g);
 }
 
 const mf_stair_point mf_stair_nodes[MF_STAIR_EDGES+1]={
@@ -2507,7 +2553,7 @@ static const mf_section_definition sections[MF_SECTION_COUNT] = {
 #if MF_ARCADE_HYBRID && MF_EUGENE_COMBAT
     {"DANCE FLOOR", 0, 0, 0},
     {"STAIRWELL", 0, 0, 0},
-    {"SECRET CASINO", 0, 680, MF_CASINO_CAMERA},
+    {"SECRET CASINO", 0, 1400, MF_CASINO_CAMERA},
 #endif
 #endif
 };
@@ -3123,7 +3169,7 @@ static void player_hits(mf_game *g,mf_player *p)
         }
     }
 #if MF_ARCADE_HYBRID
-    if(g->stairwell || g->casino)return;
+    if(g->stairwell)return;
 #endif
 #if MF_RAT_BIRDS
     for(i=0;i<MF_RAT_CAPACITY;i++) {
@@ -3141,9 +3187,9 @@ static void player_hits(mf_game *g,mf_player *p)
     if(p->bat || !p->attack_air) {
         for(i=0;i<MF_JUICE_CANS;i++) {
             int bit=1<<(MF_DRUMS+MF_ENEMIES+1+i); /* After Bruce's bit. */
-            if(mf_juice_can_closed(&g->juice_cans[i]) && !(p->hit_mask&bit) &&
-               (mf_juice_can_x(i)*MF_SCALE-p->x)*p->facing>0 &&
-               mf_boxes_overlap(mf_player_attackbox(p),juice_can_hurtbox(i))) {
+            if(supply_closed(g,i) && !(p->hit_mask&bit) &&
+               (supply_x(g,i)*MF_SCALE-p->x)*p->facing>0 &&
+               mf_boxes_overlap(mf_player_attackbox(p),juice_can_hurtbox(g,i))) {
                 p->hit_mask|=bit;
                 break_juice_can(g,i);
             }
@@ -3841,6 +3887,9 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
                     g->casino_loading=g->stair_fade=1;
                     return;
                 }
+            }else{
+                casino_progress(g);
+                flame_juice_cans(g);
             }
             for(i=0;i<MF_PLAYERS;i++){
                 player_hits(g,&g->players[i]);
