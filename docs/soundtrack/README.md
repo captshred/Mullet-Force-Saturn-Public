@@ -1,6 +1,6 @@
 # Mullet Force Saturn soundtrack
 
-[Download the six-track FLAC ZIP](https://github.com/captshred/Mullet-Force-Saturn-Public/releases/download/soundtrack-flac-4ca8f4b/Mullet-Force-Saturn-Soundtrack.zip)
+[Download the six-track FLAC ZIP](https://github.com/captshred/Mullet-Force-Saturn-Public/archive/refs/heads/soundtrack/flac-4ca8f4b.zip)
 
 The export uses the staged music from THE ONE revision
 `4ca8f4b0741a27a01cc6463c571184d76e0fca6a`. The music was captured in
