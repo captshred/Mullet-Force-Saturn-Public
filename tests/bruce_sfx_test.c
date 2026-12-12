@@ -21,6 +21,9 @@ static int modes[8],starts,stops,last_song,last_priority,uploads,fail_start,fail
 static int laugh_stops, overlap_starts, combat_starts;
 #if MF_ARCADE_DEATH_VOCALS
 static int win_starts, win_uploads, win_tone_uploads, chug_starts, chug_offs, reject_chug;
+#if MF_ARCADE_HYBRID
+static int stair_uploads, stair_starts;
+#endif
 static int fail_vocal_read, arcade_seq_uploads, arcade_tone_uploads;
 #endif
 
@@ -32,6 +35,9 @@ void SND_GetSeqStat(SndSeqStat *status,int port)
 int SND_SetSeqVl(int port,int volume,int fade)
 {
     assert(port>=0 && port<8 && volume>=0 && !fade);
+#if MF_ARCADE_HYBRID
+    if(!port && arcade_sequence==STAIR_SCORE)assert(volume==SNEAKY_VOLUME);
+#endif
     return SND_RET_SET;
 }
 
@@ -45,6 +51,12 @@ int SND_StartSeq(int port,int bank,int song,int priority)
     if(port==BRUCE_OVERLAP_PORT && bank==2)++overlap_starts;
     if(port==5 && bank==0)++combat_starts;
 #if MF_ARCADE_DEATH_VOCALS
+#if MF_ARCADE_HYBRID
+    if(!port && arcade_sequence==STAIR_SCORE) {
+        assert(bank==1 && !song && priority==MF_MUSIC_PRIORITY);
+        ++stair_starts;
+    }
+#endif
     if(!port && bank==1 && song==0 && win_loaded)++win_starts;
 #endif
     ++starts;
@@ -94,6 +106,9 @@ char *jo_fs_read_file_in_dir(const char *name,const char *dir,int *length)
     if(dir[0]=='C') {
         if(name[0]=='D' && fail_vocal_read)return NULL;
         *length=name[0]=='D'?MF_DEATH_VOCAL_BYTES:MF_ARCADE_SEQ_BYTES;
+#if MF_ARCADE_HYBRID
+        if(name[0]=='S')*length=SNEAKY_BYTES;
+#endif
         return malloc(*length);
     }
 #endif
@@ -113,6 +128,13 @@ void slDMACopy(void *src,void *dst,unsigned bytes)
         return;
     }
     if((unsigned long)dst==0x25a00000u+MF_STAGE_SEQ_ADDR) {
+#if MF_ARCADE_HYBRID
+        if(bytes==SNEAKY_BYTES){
+            assert(src && modes[0]==SND_MD_STOP && modes[FINALE_PORT]==SND_MD_STOP);
+            ++stair_uploads;
+            return;
+        }
+#endif
         assert(src && (bytes==MF_YOUWIN_BYTES || bytes==MF_STAGE_SEQ_BYTES || bytes==MF_ARCADE_SEQ_BYTES));
         if(bytes==MF_ARCADE_SEQ_BYTES)++arcade_seq_uploads;
         if(bytes==MF_YOUWIN_BYTES)++win_uploads;
@@ -122,7 +144,7 @@ void slDMACopy(void *src,void *dst,unsigned bytes)
     assert(src && (unsigned long)dst==0x25a00000u+CAR_TON_ADDR);
 #if MF_ARCADE_DEATH_VOCALS
     if(bytes==MF_DEATH_VOCAL_BYTES) {
-        assert(bruce_voice<0 && bruce_final_done && !modes[0]);
+        assert(bruce_voice<0 && (bruce_final_done || arcade_tone_uploads) && !modes[0]);
         ++arcade_tone_uploads;
         return;
     }
@@ -187,22 +209,58 @@ static void victory_and_chug(void)
     assert(mf_music_bruce_bank(0,689)==MF_BRUCE_BANK_READY && mf_music_start_arcade());
     assert(!mf_music_set_arcade(0));
 
+#if MF_ARCADE_HYBRID
+    unsigned t=504+MF_YOUWIN_TICKS;
+    fail_stop=1;
+    assert(!mf_music_stairwell(t) && !stair_uploads);
+    fail_stop=0;
+    assert(!mf_music_stairwell(++t));
+    modes[0]=SND_MD_PLAY;
+    t+=3;
+    assert(!mf_music_stairwell(t) && !stair_uploads);
+    modes[0]=SND_MD_STOP;
+    fail_start=1;
+    assert(!mf_music_stairwell(++t) && stair_uploads==1 && !stair_starts);
+    fail_start=0;
+    assert(mf_music_stairwell(++t)==1 && stair_starts==1 && stair_uploads==1);
+    mf_music_update(1,1,0,++t);
+    mf_music_update(1,0,0,++t);
+    assert(stair_starts==1 && modes[0]==SND_MD_PLAY);
+    assert(!mf_music_stairwell(++t));
+    t+=3;
+    assert(mf_music_stairwell(t)==1 && stair_starts==2 && stair_uploads==1);
+    assert(arcade_tone_uploads==1 && win_tone_uploads==2);
+    assert(!mf_music_section_reset(++t,0));
+    t+=3;
+    assert(mf_music_section_reset(t,0));
+    assert(mf_music_set_arcade(1) && mf_music_start_arcade() && arcade_seq_uploads==2);
+    puts("PASS guarded Sneaky transfer, rejected commands, pause, restart, retained tones and arcade restoration");
+#endif
+    unsigned base=audio_tick;
     reject_chug=1;
     mf_music_juice_pickups(2);
-    mf_music_update(1,0,0,506+MF_YOUWIN_TICKS);
+    mf_music_update(1,0,0,base+2);
     assert(!chug_starts);
     reject_chug=0;
-    mf_music_update(1,0,MF_WORLD_IMPACT,507+MF_YOUWIN_TICKS);
+    mf_music_update(1,0,MF_WORLD_IMPACT,base+3);
     assert(chug_starts==2);
-    mf_music_update(1,0,0,508+MF_YOUWIN_TICKS);
+    mf_music_update(1,0,0,base+4);
     assert(chug_starts==2 && !chug_offs);
-    assert(!mf_music_section_reset(509+MF_YOUWIN_TICKS,0));
+    assert(!mf_music_section_reset(base+5,0));
     assert(!mf_music_set_arcade(0));
-    assert(mf_music_section_reset(512+MF_YOUWIN_TICKS,0) && chug_offs==2);
+    assert(mf_music_section_reset(base+8,0) && chug_offs==2);
     assert(mf_music_set_arcade(0) && bruce_tone_owner==0);
     mf_music_juice_pickups(1);
-    mf_music_update(1,0,0,513+MF_YOUWIN_TICKS);
+    mf_music_update(1,0,0,base+9);
     assert(chug_starts==3);
+#if MF_ARCADE_HYBRID
+    /* Direct section select from exterior, without first loading Drop Zone. */
+    assert(!mf_music_stairwell(base+10));
+    assert(mf_music_stairwell(base+13)==1);
+    assert(stair_uploads==2 && stair_starts==3 && arcade_tone_uploads==2);
+    assert(arcade_seq_uploads==2 && bruce_tone_owner==TONE_ARCADE);
+    puts("PASS direct stairwell selection from street");
+#endif
     puts("PASS arcade entry two-file rollback, tone-bank lease, and guarded vehicle restoration");
     puts("PASS native victory stop, vocal retirement, 30-VBlank gap, retry, pause, completion, and full-velocity chug overlap");
 }

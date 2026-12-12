@@ -1381,6 +1381,22 @@ static void draw_game(void)
     dev_draw_menu();
 #endif
 }
+#if MF_ARCADE_HYBRID
+/* Finish the large wall read before starting the first bar. The parallax
+   loader returns immediately on retries and same-room restarts. */
+static int stairwell_load(unsigned now)
+{
+    arcade_background=2;
+    if(!mf_parallax_set_stair(street_palette.data)){
+        asset_failure(861,"STAIRWELL WALL",0);
+        return -1;
+    }
+    int status=mf_music_stairwell(now);
+    if(status<0)asset_failure(861,"STAIRWELL MUSIC",0);
+    return status;
+}
+#endif
+
 static void update(void)
 {
     unsigned now,steps,i,j,held[2],pressed[2];
@@ -1456,10 +1472,13 @@ static void update(void)
         }
 #endif
 #if MF_ARCADE_HYBRID
-        static int stair_checkpoint_audio;
-        if(dev_target==MF_SECTION_STAIRWELL && !stair_checkpoint_audio) {
-            if(!mf_music_section_reset(now,0))return;
-            stair_checkpoint_audio=1;
+        if(dev_target==MF_SECTION_STAIRWELL) {
+            int status=stairwell_load(now);
+            if(status<0){
+                dev_target=-1;
+                return;
+            }
+            if(!status)return;
         }
         if(dev_target==MF_SECTION_STAIRWELL || mf_music_section_reset(now, dev_target == MF_SECTION_APRON)){
 #else
@@ -1468,24 +1487,7 @@ static void update(void)
             current_section = (mf_section)dev_target;
 #if MF_MEGA_ARCADE
 #if MF_ARCADE_HYBRID
-            if(current_section==MF_SECTION_STAIRWELL) {
-                mf_music_update(0,0,0,now);
-                if(!mf_music_arcade_stopped(now))return;
-                if(!mf_music_set_arcade(1)) {
-                    asset_failure(861,"STAIRWELL MUSIC",0);
-                    stair_checkpoint_audio=0;
-                    dev_target=-1;
-                    return;
-                }
-                if(!mf_music_start_arcade())return;
-                stair_checkpoint_audio=0;
-                arcade_background=2; /* Fence the exterior VBlank palette writer before upload. */
-                if(!mf_parallax_set_stair(street_palette.data)) {
-                    asset_failure(861,"STAIRWELL WALL",0);
-                    dev_target=-1;
-                    return;
-                }
-            }else
+            if(current_section!=MF_SECTION_STAIRWELL)
 #endif
             if(!mf_section_is_arcade(current_section) && arcade_background) {
                 if(!mf_parallax_set_arcade(0,street_palette.data) || !mf_music_set_arcade(0)) {
@@ -1697,13 +1699,13 @@ static void update(void)
             last_vblank=now;
             if(!game.stairwell && game.stair_fade==MF_STAIR_FADE_TICKS) {
                 if(mf_enemy_bank_current()==&mf_stair_bank_spec) {
-                    if(!mf_parallax_set_stair(street_palette.data)) {
-                        asset_failure(861,"STAIRWELL WALL",0);
+                    int status=stairwell_load(now);
+                    if(status<0){
                         jo_disable_all_screen_color_filter();
                         draw_asset_diagnostics();
                         return;
                     }
-                    arcade_background=2;
+                    if(!status){draw_game();return;}
                     mf_stairwell_enter(&game);
 #if MF_DEV_MODE
                     current_section=MF_SECTION_STAIRWELL;

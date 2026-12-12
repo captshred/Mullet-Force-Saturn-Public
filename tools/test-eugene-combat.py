@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory(prefix='mf-eugene-combat-') as tmp:
         subprocess.run(['cc', '-std=c99', '-Wall', '-Wextra', '-Werror',
                         '-fsanitize=undefined', '-ffunction-sections', '-fdata-sections', '-Wl,--gc-sections',
                         '-DMF_LEVEL1_STAGE_CLEAR=1', '-DMF_RICKY_ENEMY=1', '-DMF_LEVEL1_WORLD_FLOW=1',
-                        '-DMF_ARCADE_DEATH_VOCALS=1', '-Itests/sound_mock', '-Isrc',
+                        '-DMF_ARCADE_DEATH_VOCALS=1', '-DMF_ARCADE_HYBRID=1', '-Itests/sound_mock', '-Isrc',
                         'tests/bruce_sfx_test.c', '-o', str(executable)], cwd=root, check=True)
         subprocess.run([str(executable)], cwd=root, check=True)
         gameplay = ['cc', '-std=c99', '-Wall', '-Wextra', '-Werror',

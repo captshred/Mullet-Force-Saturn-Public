@@ -325,6 +325,23 @@ def validate_hq_scope():
         git("fetch", "--no-tags", "--depth=1", "origin", APPROVED_HILL)
     changed = protected_changes(APPROVED_HILL)
     dance_metal = {
+        "docs/sneaky-phase1f1/README.md",
+        "downloads/sneaky-phase1f1/sneaky-bass-plus30-offline-simulation.mp3",
+        "downloads/sneaky-phase1f1/sneaky-hall25-lead85-offline-simulation.mp3",
+        "downloads/sneaky-phase1f1/sneaky-loudness-matched-offline-simulation.mp3",
+        "downloads/sneaky-phase1f1/sneaky-original.mp3",
+        "downloads/sneaky-phase1f1/sneaky-room-reverb-short-hats-offline-simulation.mp3",
+        "downloads/sneaky-phase1f1/sneaky-slapback-right-offline-simulation.mp3",
+        "downloads/stairwell-phase1f/Sneaky.mp3",
+        "downloads/stairwell-phase1f/Sneaky.wav",
+        "tools/sneaky-preview/SNEAKY.SEQ",
+        "tools/sneaky-preview/capture.py",
+        "tools/sneaky-preview/fixture.inc",
+        "tools/sneaky-preview/hat.py",
+        "tools/sneaky-preview/mix.py",
+        "tools/sneaky-preview/runtime.py",
+        "assets/stairwell/SNEAKY.SEQ", "tools/dance-metal/sneaky.py",
+        "docs/stairwell-phase1f/README.md",
         "assets/dance-metal/DANCE.SEQ", "assets/dance-metal/validation.json",
         "assets/dance-metal/DANCELP.SEQ", "assets/dance-metal/DANCELD.TON",
         "docs/dance-metal/README.md", "docs/dance-metal/emulator-validation.json",

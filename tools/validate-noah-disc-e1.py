@@ -109,6 +109,7 @@ def eugene_payloads():
     files["COMBAT/DJSHINE.BIN"] = shine
     files["COMBAT/ARHYBRID.BIN"] = hybrid
     for name, size, digest in (
+        ('SNEAKY.SEQ', 8844, '89ed12cf62278c7344015e6d06869a535649188d01e49ca432d7c08bf1390354'),
         ('STARMAT.BIN', 12032, 'a6f556f6453dbbfc458bac516c6ed2ff69806d704632ed037ea9ab4cb4c79911'),
         ('STARWAL.BIN', 113516, 'c3a08e74d30eea975117fc334e25824402b151cd7d32792e1690473c39a228c9'),
     ):

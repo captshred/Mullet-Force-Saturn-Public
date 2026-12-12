@@ -198,6 +198,13 @@ _Static_assert(CHUG_ADDR+MF_CHUG_BYTES<=0x80000 && MF_YOUWIN_BYTES<=MF_STAGE_SEQ
                "Victory or chug exceeds its SCSP region");
 #endif
 #if MF_ARCADE_HYBRID
+/* Stairwell only. A single transfer installs the score and its five
+   aliases after port 0 drains. Arcade and street reload their own bytes. */
+enum { STAIR_SCORE=2, SNEAKY_VOLUME=126, SNEAKY_TONE_BANK=8,
+       SNEAKY_TONE_ADDR=MF_STAGE_SEQ_ADDR+8592, SNEAKY_TONE_BYTES=252,
+       SNEAKY_BYTES=8592+SNEAKY_TONE_BYTES };
+_Static_assert(MF_STAGE_SEQ_ADDR+SNEAKY_BYTES<=WIN_TONE_ADDR && !(SNEAKY_BYTES&3),
+               "Stair score must fit below the victory descriptors");
 enum { BALL_HIT_ADDR=CHUG_ADDR+MF_CHUG_BYTES,
        FINALE_ADDR=BALL_HIT_ADDR+MF_BALL_HIT_TONE_BYTES };
 _Static_assert(MF_DANCE_SEQ_ADDR>=0x1c580u &&
@@ -440,7 +447,7 @@ int mf_music_init(void)
     /* Preserve all six stock map entries. One more describes the standalone
        vehicle bank. Padding covers the SDK's word-sized initialization copy. */
 #if MF_ARCADE_HYBRID
-    unsigned int extended_map[60]={0};
+    unsigned int extended_map[64]={0};
 #elif MF_ARCADE_DEATH_VOCALS
     unsigned int extended_map[44]={0};
 #else
@@ -470,6 +477,8 @@ int mf_music_init(void)
         0x80,0,MF_DANCE_SEQ_BYTES>>8,MF_DANCE_SEQ_BYTES&255,
         MF_DANCE_LEAD_BANK,MF_DANCE_LEAD_ADDR>>16,(MF_DANCE_LEAD_ADDR>>8)&255,MF_DANCE_LEAD_ADDR&255,
         0x80,0,MF_DANCE_LEAD_BYTES>>8,MF_DANCE_LEAD_BYTES&255,
+        SNEAKY_TONE_BANK,SNEAKY_TONE_ADDR>>16,(SNEAKY_TONE_ADDR>>8)&255,SNEAKY_TONE_ADDR&255,
+        0x80,0,SNEAKY_TONE_BYTES>>8,SNEAKY_TONE_BYTES&255,
 #endif
 #endif
         0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff
@@ -654,8 +663,23 @@ int mf_music_set_arcade(int interior)
     int seq_bytes=0,tone_bytes=0;
     unsigned seq_size=interior?MF_ARCADE_SEQ_BYTES:MF_STAGE_SEQ_BYTES;
     unsigned tone_size=interior?MF_DEATH_VOCAL_BYTES:CAR_TON_BYTES;
-    char *score=interior?jo_fs_read_file_in_dir("ARCADE.SEQ","COMBAT",&seq_bytes):
+    const char *name="ARCADE.SEQ";
+#if MF_ARCADE_HYBRID
+    if(interior==STAIR_SCORE){
+        name="SNEAKY.SEQ";
+        seq_size=SNEAKY_BYTES;
+    }
+#endif
+    char *score=interior?jo_fs_read_file_in_dir(name,"COMBAT",&seq_bytes):
                         jo_fs_read_file("STAGE.SEQ",&seq_bytes);
+#if MF_ARCADE_HYBRID
+    /* Both interiors share the vocal lease and victory descriptors. */
+    if(interior && arcade_sequence && !win_loaded) {
+        if(!upload_data(score,seq_bytes,seq_size,MF_STAGE_SEQ_ADDR))return 0;
+        arcade_sequence=interior;
+        return 1;
+    }
+#endif
     char *tone=interior?jo_fs_read_file_in_dir("DEATHVOX.TON","COMBAT",&tone_bytes):
                        jo_fs_read_file("CARPASS.TON",&tone_bytes);
     if(!score || !tone || seq_bytes!=(int)seq_size || tone_bytes!=(int)tone_size) {
@@ -710,7 +734,14 @@ int mf_music_arcade_stopped(unsigned now)
 int mf_music_start_arcade(void)
 {
     if(music_state==MUSIC_ARCADE)return 1;
-    if(!arcade_sequence || music_state!=MUSIC_IDLE || !start_music(0))return 0;
+    if(!arcade_sequence || music_state!=MUSIC_IDLE)return 0;
+#if MF_ARCADE_HYBRID
+    if(arcade_sequence==STAIR_SCORE){
+        if(SND_SetSeqVl(0,SNEAKY_VOLUME,0)!=SND_RET_SET ||
+           SND_StartSeq(0,1,0,MF_MUSIC_PRIORITY)!=SND_RET_SET)return 0;
+    }else
+#endif
+    if(!start_music(0))return 0;
 #if MF_ARCADE_DEATH_VOCALS
     arcade_exit_prepared=0;
 #endif
@@ -1040,6 +1071,29 @@ int mf_music_section_reset(unsigned now, int post_bruce)
     bruce_seen = bruce_stop_guard = bruce_laugh_pending = bruce_laugh_played = 0;
     bruce_overlap = BRUCE_OVERLAP_IDLE;
     stopped = 0;
+    return 1;
+}
+#endif
+
+#if MF_ARCADE_HYBRID
+/* Both entry paths poll at black. Never reissue an accepted reset while
+   waiting for the tone lease or retrying a rejected StartSeq. */
+int mf_music_stairwell(unsigned now)
+{
+    static int drained;
+    if(!ready)return -1;
+    if(!drained){
+        if(!mf_music_section_reset(now,0))return 0;
+        drained=1;
+    }
+    mf_music_update(0,0,0,now);
+    if(!mf_music_arcade_stopped(now))return 0;
+    if(!mf_music_set_arcade(STAIR_SCORE)){
+        drained=0;
+        return -1;
+    }
+    if(!mf_music_start_arcade())return 0;
+    drained=0;
     return 1;
 }
 #endif
