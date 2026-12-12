@@ -1,44 +1,49 @@
-# Secret Casino · Phase 1A
+# Purple Spade · Secret Casino Phase 1B
 
-[Native conversion](native.png) · [Right, center and left camera views](views.png)
+[720×240 native preview](native.png) · [Right, center and left views](views.png) · [Lossless opening comparison](openings.flac)
 
-The first image decodes the staged RGB555 palette and tiles. The second is a host composition at 320×240 per frame using the approved idle sprites, with both players and Trevor at entry. The other views illustrate solo exploration after combat. These omit the HUD and do not measure Saturn frame timing.
+The native image decodes CASINO.BIN. The three 320×240 host compositions use the game sprites at camera X 400, 200 and 0. They show both players and Trevor at entry, then solo exploration. They omit the HUD.
 
-## Playtest
+## Artwork and playtest
 
-After clearing the stairwell, press Up at the open upper door. The fade holds at black during the bank exchange. Buck and Chuck start facing left at (680,194) and (644,216), camera X 400. Health, score, torch fuel and participation carry across. Attacks, knockback and stair movement reset. Sneaky continues through the door. Direct selection uses the same music startup as the stairwell. No sound data changed.
+The entire supplied 2172×724 image fits the 3:1 frame. Lanczos resampling preserves both ends, with no crop, redraw or extension. Hardware rounding initially collapsed 59 palette entries. The packer assigns those slots to the largest population-weighted RGB555 errors and rematches pixels against the decoded palette. All 255 opaque indices are used. Zero remains reserved. The mean absolute channel error against the resized artwork is 3.40 on a 0–255 scale.
 
-Pause → Section Select → SECRET CASINO also starts at the red door. Restart Section restores Trevor and the entry camera. Walk left to camera X 0, then reverse course. The curtain remains accessible with no exit trigger. Trevor uses the existing Corporate Punk combat path. There is one spawn, no quota and no increase to the three-enemy cap.
+Clear the stairwell and press Up at the unlocked door, or use Pause → Section Select → SECRET CASINO. Restart Section returns to the right-hand entrance and restarts the song. The movement, player carry-over, carpet bounds, left passage, Trevor bank and camera code remain unchanged.
 
-The ground plane runs from Y 186 below the stools to Y 229. The casino shares the arcade walking, diagonal input, dash, jump, attacks, recovery, pair tether and camera routines. Only the room bounds change. Stair stride and projection remain local to the stairs.
+## Music
 
-## Residency audit
+At black the loader drains all eight ports, waits three VBlanks and checks for stopped status before replacing Sneaky. The casino reads the existing root STAGE.SEQ and uses Level 1's start_music(0) on port 0, bank 1, volume 108 and priority 8. Song zero retains its original 4,902 notes, 480 PPQN, 365,854 µs per quarter and loop markers at ticks 0 and 277,920. No sequence, instrument data or sample file changed. The arcade keeps its own entrance.
 
-The reference is the stairwell on the-one at 1ec79148479be3043c95eb502320136861d704e8. VDP1 figures use the conservative 457,208-byte texture budget below the reserved Gouraud tables. High WRAM compares the two executable links. All other rows compare active rooms.
+The 59,516-byte score fills 0x43be0 through 0x5245b, overwriting the inactive Sneaky patch and the 176-byte victory patch. The loader restores the latter when returning to the arcade or stairs. The 141,788-byte STAGE.TON and separate interior vocal lease stay resident. A same-room restart reuses the loaded score. A rejected start retries without reloading or sending another accepted stop.
 
-| Resource | Stairwell | Secret Casino |
+### Emulator comparison
+
+The FLAC plays ten seconds of Level 1, a half-second gap, then ten seconds of the casino at the same listening gain. The first 551,250 stereo frames of mixed PCM matched exactly before gain adjustment, including the fixture's startup delay. This used the pinned Yabause 8926b0c6 SCSP and Sega driver 2.10 fixture with the street and casino sound RAM layouts. It tests isolated audio, not a live game recording.
+
+Both layouts gave the same 4,902 key-ons and then STOP in isolation. A casino-only fallback arms after PLAY and requests song zero once if STOP follows. It never reloads samples. In the isolated command simulation STOP at frame 12,534 was followed by the opening notes at 12,536. A host test also confirmed 14,000 continuous PLAY updates with no extra start. Check the seam and fade timing on hardware. Level 1 playback remains unchanged.
+
+## Memory comparison
+
+Baseline fb1dc31755c5bdba188262f5f98c6c615295b581. Byte counts compare the same developer profile.
+
+| Resource | Phase 1A | Phase 1B |
 | --- | ---: | ---: |
-| VDP1 textures used / free | 412,544 / 44,664 B | 298,944 / 158,264 B |
-| Sprite definitions used / free | 182 / 73 | 155 / 100 |
-| Area suffix | 146,624 B, 41 definitions | 33,024 B, 14 definitions |
-| VDP2 A0 character allocation | 106,496 B, 1,664 slots | 106,496 B, 1,664 slots |
-| VDP2 B0 map allocation | 16,384 B, 1×2 pages | 16,384 B, 2×1 pages |
+| VDP1 textures used / available | 298,944 / 158,264 B | 298,944 / 158,264 B |
+| Sprite definitions used / available | 155 / 100 | 155 / 100 |
+| Trevor bank | 33,024 B, 14 definitions | 33,024 B, 14 definitions |
+| VDP2 A0 cache / B0 names | 106,496 / 16,384 B | 106,496 / 16,384 B |
 | CRAM banks assigned / free | 8 / 0 | 8 / 0 |
-| High WRAM static end / gap to 0x060c0000 | 0x060bcc70 / 13,200 B | 0x060bd350 / 11,440 B |
+| High WRAM static end | 0x060bd350 | 0x060bd420 |
+| High WRAM gap to 0x060c0000 | 11,440 B | 11,232 B |
 | Low WRAM gap above run cache | 25,294 B | 25,294 B |
+| World overlay file | 173,312 B | 173,312 B |
+| SCSP physical / additional allocation | 524,288 / 0 B | 524,288 / 0 B |
+| Active score and embedded patch in existing sequence region | 8,844 B | 59,516 B |
 
-The loader fences VDP1 before retiring the suffix. The shared 265,920 B and 141 definitions retain players, weapons, HUD and common effects. The stair bank releases Ricky (106,112 B), stair materials (12,032 B) and 28,480 B of other area textures including Rat-birds and vehicle assets. Trevor consumes 33,024 B, freeing **113,600 B and 27 definitions net**. The prior arcade bank (450,464 B total, 226 definitions) with Eugene, Roxie, projectiles and dance assets was already retired on stair entry. Bruce has separate residency. Neither counts as additional reclaimed space. Earlier banks reload on demand.
+The link consumes 208 more bytes of high WRAM. No new persistent buffers or sound RAM regions are allocated. Temporary score reads use the existing allocator. A transition from Sneaky reads 59,516 B after the background staging buffer is released. Direct street selection may also hold the 15,516 B vocal file until both reads validate. Static clearance is separate from heap availability.
 
-The stair wall uses 1,617 patterns and a 58×82 name grid. The casino keeps 2,700 source cells in row order, replacing the source name grid with arithmetic. The 43-column guard covers up to 1,290 cells (82,560 B), or 1,320 across adjacent windows before prefetch. Both rooms reuse panorama bank 1 with 255 color positions and index zero reserved. No additional bank is available among the 2,048 CRAM entries.
+## Validation
 
-Low WRAM retains the 83,200 B run cache at 0x240000 and the world slot table at 0x25a7ce. The casino file occupies 173,312 B of the existing 657,408 B world arena. The remaining 484,096 B inside that overlay must remain available to other rooms. The CD reader releases its temporary 65,540 B buffer. Static linker clearance is separate from runtime heap availability.
+The cache harness verified visible VRAM words at all 401 camera positions in both directions after two resets. Host cases cover solo and co-op transitions, movement parity, combat, camera traversal, checkpoint warps, 40 bank swaps, eight music restart cycles, direct selection, rejected commands and overlay restoration. The SH-2 link and staged payload checks verify the executable, source digest and packed assets. No full disc or hardware playtest was performed.
 
-## Decorative animation feasibility
-
-Keep decorations on VDP2. For each changed 8×8 cell, store 64 B per additional frame and refresh the resident pattern during VBlank. Select the current phase on cache misses too. Five aligned 24×16 reel windows cost 1,920 B per additional frame, or 5,760 B for three alternates. A 32×32 dealer gesture costs 1,024 B per alternate. Stagger smaller patron and distant crowd patches and skip offscreen cells. Chandelier sparkles can swap individual cells. Traveling marquee lights can cycle dedicated palette entries after remapping shared colors to protect the carpet and faces. Measure VBlank bandwidth alongside scrolling before enabling these. Phase 1A uses no decorative VDP1 textures or extra animation buffers.
-
-## Checks and limits
-
-Host checks cover solo and co-op entry, carry-over, Trevor damage and defeat, traversal, restart and warps. A tick comparison covers arcade movement including a double tap, running jump and attacks. The bank harness performs 40 casino cycle swaps and checks prefix restoration. The cache harness checks every visible word at all 401 positions in both directions after two resets. The SH-2 link and staged file checks cover the executable, source digest and exact casino payload. Physical CD reads, fades, long-run heap behavior and display timing still need a console or emulator playtest.
-
-For a playable disc, run **Manual Saturn playtest build** from **the-one** with profile **eugene-combat-phase-b** and source_ref set to the feature commit SHA.
+For a playable disc, use Manual Saturn playtest build from the-one with profile eugene-combat-phase-b and the Phase 1B SHA as source_ref.
