@@ -1397,11 +1397,8 @@ static int interior_load(unsigned now,int casino)
         asset_failure(861,casino?"CASINO WALL":"STAIRWELL WALL",0);
         return -1;
     }
-    /* Natural entry keeps the live Sneaky transport. Direct selection
-       uses the same guarded startup as a stairwell checkpoint. */
-    if(casino && game.casino_loading)return 1;
-    int status=mf_music_stairwell(now);
-    if(status<0)asset_failure(861,"STAIRWELL MUSIC",0);
+    int status=mf_music_interior(now,casino);
+    if(status<0)asset_failure(861,casino?"CASINO MUSIC":"STAIRWELL MUSIC",0);
     return status;
 }
 #endif
@@ -1717,7 +1714,7 @@ static void update(void)
                         draw_asset_diagnostics();
                         return;
                     }
-                    if(!status){draw_game();return;}
+                    if(!status){if(!casino)draw_game();return;}
                     if(casino)mf_casino_enter(&game);else mf_stairwell_enter(&game);
 #if MF_DEV_MODE
                     current_section=casino?MF_SECTION_CASINO:MF_SECTION_STAIRWELL;

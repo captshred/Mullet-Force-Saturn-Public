@@ -200,7 +200,7 @@ _Static_assert(CHUG_ADDR+MF_CHUG_BYTES<=0x80000 && MF_YOUWIN_BYTES<=MF_STAGE_SEQ
 #if MF_ARCADE_HYBRID
 /* Stairwell only. A single transfer installs the score and its five
    aliases after port 0 drains. Arcade and street reload their own bytes. */
-enum { STAIR_SCORE=2, SNEAKY_VOLUME=108, SNEAKY_TONE_BANK=8,
+enum { STAIR_SCORE=2, CASINO_SCORE=3, SNEAKY_VOLUME=108, SNEAKY_TONE_BANK=8,
        SNEAKY_TONE_ADDR=MF_STAGE_SEQ_ADDR+8592, SNEAKY_TONE_BYTES=252,
        SNEAKY_BYTES=8592+SNEAKY_TONE_BYTES };
 _Static_assert(MF_STAGE_SEQ_ADDR+SNEAKY_BYTES<=WIN_TONE_ADDR && !(SNEAKY_BYTES&3),
@@ -670,12 +670,22 @@ int mf_music_set_arcade(int interior)
         seq_size=SNEAKY_BYTES;
     }
 #endif
-    char *score=interior?jo_fs_read_file_in_dir(name,"COMBAT",&seq_bytes):
+    int combat_file=interior;
+#if MF_ARCADE_HYBRID
+    /* Level 1 song zero occupies the entire sequence region, including
+       the victory patch overlay. Keep the separate interior vocal bank. */
+    if(interior==CASINO_SCORE){
+        combat_file=0;
+        seq_size=MF_STAGE_SEQ_BYTES;
+    }
+#endif
+    char *score=combat_file?jo_fs_read_file_in_dir(name,"COMBAT",&seq_bytes):
                         jo_fs_read_file("STAGE.SEQ",&seq_bytes);
 #if MF_ARCADE_HYBRID
     /* Both interiors share the vocal lease and victory descriptors. */
     if(interior && arcade_sequence && !win_loaded) {
         if(!upload_data(score,seq_bytes,seq_size,MF_STAGE_SEQ_ADDR))return 0;
+        if(arcade_sequence==CASINO_SCORE)upload_win_tone();
         arcade_sequence=interior;
         return 1;
     }
@@ -690,7 +700,7 @@ int mf_music_set_arcade(int interior)
     ok=upload_data(score,seq_bytes,seq_size,MF_STAGE_SEQ_ADDR);
     ok=upload_data(tone,tone_bytes,tone_size,CAR_TON_ADDR)&&ok;
     if(ok) {
-        if(interior)upload_win_tone();
+        if(combat_file)upload_win_tone();
         bruce_tone_owner=interior?TONE_ARCADE:0;
         bruce_encounter=0;
         arcade_exit_prepared=0;
@@ -1078,7 +1088,7 @@ int mf_music_section_reset(unsigned now, int post_bruce)
 #if MF_ARCADE_HYBRID
 /* Both entry paths poll at black. Never reissue an accepted reset while
    waiting for the tone lease or retrying a rejected StartSeq. */
-int mf_music_stairwell(unsigned now)
+int mf_music_interior(unsigned now,int casino)
 {
     static int drained;
     if(!ready)return -1;
@@ -1088,7 +1098,7 @@ int mf_music_stairwell(unsigned now)
     }
     mf_music_update(0,0,0,now);
     if(!mf_music_arcade_stopped(now))return 0;
-    if(!mf_music_set_arcade(STAIR_SCORE)){
+    if(!mf_music_set_arcade(casino?CASINO_SCORE:STAIR_SCORE)){
         drained=0;
         return -1;
     }

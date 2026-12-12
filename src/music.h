@@ -2,7 +2,7 @@
 #define MF_MUSIC_H
 #if MF_ARCADE_HYBRID
 /* Loader poll: -1 read failure, 0 waiting for driver, 1 playing. */
-int mf_music_stairwell(unsigned now);
+int mf_music_interior(unsigned now,int casino);
 void mf_music_beach_intro(void);
 void mf_music_beach_hits(unsigned count);
 void mf_music_beach_finale(void);
