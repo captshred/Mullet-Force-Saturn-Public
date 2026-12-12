@@ -66,16 +66,14 @@ static __attribute__((noinline)) void stair_rail(mf_stair_point a,mf_stair_point
     stair_quad(a,b,low_b,low_a,MF_STAIR_RAIL,key-1,camera);
 }
 
-/* A continuous stringer below the stepped lip. The lower edge uses
-   the nominal pitch instead of duplicating every tread and riser. */
-enum { STAIR_FACE_HEIGHT=24 };
+/* The same drop is used for flights, flats and their exposed ends. The cap
+   projects straight down from the existing tread edge in world space. */
 static __attribute__((noinline)) void stair_fascia(mf_stair_point a,mf_stair_point b,
-                                                   int lift_a,int lift_b,int key,stair_view camera)
+                                                   int material,int key,stair_view camera)
 {
     mf_stair_point c=b,d=a;
-    c.elevation+=lift_b-STAIR_FACE_HEIGHT;
-    d.elevation+=lift_a-STAIR_FACE_HEIGHT;
-    stair_quad(a,b,c,d,MF_STAIR_FASCIA,key,camera);
+    c.elevation-=MF_STAIR_SLAB_HEIGHT;d.elevation-=MF_STAIR_SLAB_HEIGHT;
+    stair_quad(a,b,c,d,material,key,camera);
 }
 
 static __attribute__((noinline)) void stairwell_draw(int camera_x,int camera_y)
@@ -89,12 +87,6 @@ static __attribute__((noinline)) void stairwell_draw(int camera_x,int camera_y)
             int far=first.depth<last.depth?first.depth:last.depth;
             near+=MF_STAIR_WIDTH;far-=MF_STAIR_WIDTH;
             int out=first.x+mf_stair_landing_out(first.x);
-            /* Only the left side is exposed by the positive X shear.
-               On right turns the adjacent flights cover both ends. */
-            int inset=out>first.x?2*MF_STAIR_WIDTH:0;
-            mf_stair_point side={out<first.x?out:first.x,far+inset,first.elevation};
-            mf_stair_point finish=side;finish.depth=near-inset;
-            stair_fascia(side,finish,0,0,mf_stair_depth_key(far,first.elevation)+16,camera);
             for(int depth=far;depth<near;) {
                 int band=mf_stair_landing_band(depth),end=band+8;
                 if(end>near)end=near;
@@ -102,7 +94,8 @@ static __attribute__((noinline)) void stairwell_draw(int camera_x,int camera_y)
                 mf_stair_point c=b,d=a;c.depth=d.depth=end;
                 int key=mf_stair_depth_key(band,a.elevation);
                 stair_quad(a,b,c,d,MF_STAIR_LANDING_MAT,key+12,camera);
-                if(end==near)stair_fascia(d,c,0,0,key+7,camera);
+                stair_fascia(b,c,MF_STAIR_FASCIA,key+8,camera);
+                if(end==near)stair_fascia(d,c,MF_STAIR_FASCIA,key+7,camera);
                 stair_rail(b,c,depth==far || !(depth&31),end==near,key-6,camera);
                 depth=end;
             }
@@ -116,13 +109,10 @@ static __attribute__((noinline)) void stairwell_draw(int camera_x,int camera_y)
                 c.depth+=MF_STAIR_WIDTH;d.depth+=MF_STAIR_WIDTH;
                 int material=flight?(ramp?MF_STAIR_RISER:MF_STAIR_TREAD_MAT):MF_STAIR_LANDING_MAT;
                 stair_quad(a,b,c,d,material,key+12,camera);
-                int rise=last.elevation-first.elevation;
-                int lift_a=first.elevation+rise*station/MF_STAIR_EDGE-d.elevation;
-                int lift_b=first.elevation+rise*(station+step)/MF_STAIR_EDGE-c.elevation;
-                stair_fascia(d,c,lift_a,lift_b,key+8,camera);
+                stair_fascia(d,c,MF_STAIR_FASCIA,key+8,camera);
                 if(!flight) {
-                    if(!edge)stair_fascia(a,d,0,0,key+7,camera);
-                    else stair_fascia(b,c,0,0,key+7,camera);
+                    if(!edge)stair_fascia(a,d,MF_STAIR_FASCIA,key+7,camera);
+                    else stair_fascia(b,c,MF_STAIR_FASCIA,key+7,camera);
                 }else if(ramp) {
                     /* Keep the collision ramp cap. A vertical panel under
                        its high lip defines the riser without moving feet. */

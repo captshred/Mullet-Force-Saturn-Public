@@ -641,6 +641,10 @@ bool slSetSprite(SPRITE *quad,FIXED depth)
         unsigned material=quad->SRCA-9000u;
         assert(material<MF_STAIR_MATERIALS && quad->SIZE==mf_stair_texture_cmd_size(material));
         assert(quad->PMOD==(ECdis|(material==MF_STAIR_POST?0:SPdis)|(5<<3)) && !quad->GRDA);
+        if(material==MF_STAIR_FASCIA) {
+            assert(quad->SIZE==((32/8<<8)|14));
+            assert(quad->YD-quad->YA==34 && quad->YC-quad->YB==34);
+        }
         if(material==MF_STAIR_POST) {
             assert(quad->XA==quad->XD && quad->XB==quad->XC);
             assert(quad->YD-quad->YA==46 && quad->YC-quad->YB==46);
@@ -684,7 +688,7 @@ static void stairwell_slab_faces(void)
         if(a.elevation!=b.elevation)continue;
         int x=(a.x+b.x)/2,depth=(a.depth+b.depth)/2;
         int across=a.depth!=b.depth;
-        int face_x=across && x==MF_STAIR_LEFT?x-MF_STAIR_LANDING:x;
+        int face_x=across?x+mf_stair_landing_out(x):x;
         int face_depth=across?depth:depth+MF_STAIR_WIDTH;
         int screen_x=mf_stair_screen_x(x,depth),screen_y=mf_stair_screen_y(depth,a.elevation);
         int cx=clamp(screen_x-160,0,MF_STAIR_CAMERA_X);
@@ -698,8 +702,8 @@ static void stairwell_slab_faces(void)
             SPRITE q=stair_commands[i].quad;
             int material=q.SRCA? q.SRCA-9000:-1;
             if(material==MF_STAIR_FASCIA && q.XA==q.XD && q.XB==q.XC &&
-               q.YD-q.YA==STAIR_FACE_HEIGHT && q.YC-q.YB==STAIR_FACE_HEIGHT &&
-               stair_covers(q,fx,fy+STAIR_FACE_HEIGHT/2))face=1;
+               q.YD-q.YA==MF_STAIR_SLAB_HEIGHT && q.YC-q.YB==MF_STAIR_SLAB_HEIGHT &&
+               stair_covers(q,fx,fy+MF_STAIR_SLAB_HEIGHT/2))face=1;
             if(material==MF_STAIR_LANDING_MAT &&
                stair_covers(q,screen_x-cx-160,screen_y+cy-120)){
                 assert(stair_commands[i].key>mf_stair_actor_key((mf_stair_actor){x,depth,edge}));

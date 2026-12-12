@@ -14,7 +14,10 @@ extern unsigned short mf_stair_texture[MF_STAIR_MATERIALS];
 /* SGL command source units are eight bytes. Zero means the bank is absent. */
 static inline unsigned mf_stair_texture_cmd_size(unsigned material)
 {
-    return (mf_stair_texture_size[material][0]/8<<8)|mf_stair_texture_size[material][1];
+    /* The 32x24 stringer contains a second, dark band below the trim.
+       Map only the upper panel to the full face. Keep the bank layout intact. */
+    unsigned rows=material==MF_STAIR_FASCIA?14:mf_stair_texture_size[material][1];
+    return (mf_stair_texture_size[material][0]/8<<8)|rows;
 }
 
 #endif
