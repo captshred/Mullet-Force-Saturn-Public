@@ -305,6 +305,7 @@ def protected_changes(base):
 STAIRWELL_DELTA = {
     "tools/pack-casino.py", "assets/casino/CASINO.BIN", "docs/secret-casino/native.png",
     "docs/secret-casino/README.md", "docs/secret-casino/views.png",
+    "docs/secret-casino/openings.flac",
     "src/corporate_animation.c", "tests/intersection/cache.c",
     "docs/stairwell-review/README.md",
     *(f"docs/stairwell-review/{view}{suffix}.png"

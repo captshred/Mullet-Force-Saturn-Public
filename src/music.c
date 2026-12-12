@@ -26,7 +26,7 @@ enum {
 #if MF_LEVEL1_PROGRESSION
     , MUSIC_STOPPING_VICTORY, MUSIC_STARTING_VICTORY, MUSIC_VICTORY
 #if MF_MEGA_ARCADE
-    , MUSIC_ARCADE
+    , MUSIC_ARCADE, MUSIC_CASINO_PLAYING
 #endif
 #endif
 };
@@ -1155,6 +1155,18 @@ void mf_music_update(int started,int paused,int events,unsigned int now)
 #endif
     update_music(1,music_events);
 #if MF_ARCADE_HYBRID
+    /* Song zero loops to tick zero. Some drivers stop at its end marker.
+       Arm only after PLAY so delayed command acceptance cannot double-start.
+       Loader-owned stops return above or run outside gameplay updates. */
+    if(arcade_sequence==CASINO_SCORE){
+        SndSeqStat status;
+        SND_GetSeqStat(&status,0);
+        int mode=SND_SEQ_STAT_MODE(status);
+        if(mode==SND_MD_PLAY && music_state==MUSIC_ARCADE)
+            music_state=MUSIC_CASINO_PLAYING;
+        else if(mode==SND_MD_STOP && music_state==MUSIC_CASINO_PLAYING && start_music(0))
+            music_state=MUSIC_ARCADE;
+    }
     if(mf_music_beach_finale_hold())finale_service(now,elapsed,paused);
     else if(dance!=DANCE_IDLE)dance_service(paused);
 #endif

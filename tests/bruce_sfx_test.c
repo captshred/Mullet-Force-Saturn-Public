@@ -298,6 +298,22 @@ static void victory_and_chug(void)
     t+=3;
     assert(mf_music_interior(t,1)==1 && casino_starts==17);
     assert(arcade_tone_uploads==3 && win_tone_uploads==patches);
+    modes[0]=SND_MD_STOP;
+    mf_music_update(1,0,0,++t);
+    assert(casino_starts==17);
+    modes[0]=SND_MD_PLAY;
+    for(int j=0;j<14000;j++)mf_music_update(1,0,0,++t);
+    assert(casino_starts==17);
+    modes[0]=SND_MD_STOP;
+    fail_start=1;
+    mf_music_update(1,0,0,++t);
+    fail_start=0;
+    mf_music_update(1,0,0,++t);
+    assert(casino_starts==18);
+    modes[0]=SND_MD_STOP;
+    mf_music_update(1,0,0,++t);
+    assert(casino_starts==18);
+    puts("PASS casino native loop left running, stopped driver replays once after rejection");
     puts("PASS casino Level 1 song zero, stop/start retries, 8 restarts, overlay restoration and street select");
 #endif
     puts("PASS arcade entry two-file rollback, tone-bank lease, and guarded vehicle restoration");
