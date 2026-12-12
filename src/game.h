@@ -215,6 +215,9 @@ typedef struct {
     unsigned char stair_next, stair_highwater;
     short stair_spark_elevation, stair_spark_key;
     short stair_camera_x;
+    signed char stair_fraction[2];
+    unsigned char stair_blend[MF_PLAYERS], stair_stride[MF_PLAYERS];
+    unsigned char stair_opening, stair_inbound;
     mf_beach_round beach;
 #endif
     unsigned char eugene_events, arcade_spawn_wait, arcade_spawn_mix, arcade_kos, arcade_coop;

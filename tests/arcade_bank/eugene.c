@@ -777,7 +777,7 @@ static void stair_input(mf_game *g,unsigned button,int ticks)
         mf_game_step(g,button,0);
         mf_stair_point next=mf_stairwell_feet(g->stair_actor[0]);
         assert(abs_i(next.elevation-feet.elevation)<=8);
-        assert(abs_i(g->stair_camera_x-x)<=3 && abs_i(g->camera-y)<=3);
+        assert(abs_i(g->stair_camera_x-x)<=4 && abs_i(g->camera-y)<=2);
         assert(g->stair_camera_x>=0 && g->stair_camera_x<=MF_STAIR_CAMERA_X);
         assert(g->camera>=0 && g->camera<=MF_STAIR_CAMERA_Y);
     }
@@ -792,25 +792,25 @@ static void stairwell_traversal(void)
     stair_input(&g,MF_DOWN,25);
     assert(g.stair_actor[0].depth==MF_STAIR_REAR_DEPTH+MF_STAIR_WIDTH);
     stair_input(&g,MF_UP,15);
-    stair_input(&g,MF_RIGHT,145);
+    stair_input(&g,MF_RIGHT,170);
     assert(g.stair_actor[0].edge==2 && g.stair_camera_x>0);
     stair_input(&g,MF_DOWN,64);
-    stair_input(&g,MF_LEFT,125);
+    stair_input(&g,MF_LEFT,155);
     assert(g.stair_actor[0].edge==4 && g.stair_actor[0].depth==MF_STAIR_FRONT_DEPTH);
     stair_input(&g,MF_UP,64);
-    stair_input(&g,MF_RIGHT,125);
+    stair_input(&g,MF_RIGHT,155);
     assert(g.stair_actor[0].edge==6 && mf_stairwell_feet(g.stair_actor[0]).elevation==360);
     stair_input(&g,MF_UP,42);
-    stair_input(&g,MF_LEFT,125);
+    stair_input(&g,MF_LEFT,155);
     assert(g.stair_actor[0].edge==7 && g.stair_actor[0].x==MF_STAIR_LEFT);
-    stair_input(&g,MF_RIGHT,125);
+    stair_input(&g,MF_RIGHT,155);
     stair_input(&g,MF_DOWN,42);
-    stair_input(&g,MF_LEFT,125);
+    stair_input(&g,MF_LEFT,155);
     assert(g.stair_actor[0].edge==4 && g.stair_actor[0].depth==MF_STAIR_REAR_DEPTH);
     stair_input(&g,MF_DOWN,64);
-    stair_input(&g,MF_RIGHT,125);
+    stair_input(&g,MF_RIGHT,155);
     stair_input(&g,MF_UP,64);
-    stair_input(&g,MF_LEFT,160);
+    stair_input(&g,MF_LEFT,210);
     assert(g.stair_actor[0].edge==0 && g.stair_actor[0].x==24 && !g.camera && !g.stair_camera_x);
 
     beach_results_setup(&g,1);
@@ -913,6 +913,88 @@ static void stairwell_vertical_contacts(void)
     puts("PASS stacked flights reject melee, adjoining landing accepts one confirmed hit");
 }
 
+static void stairwell_entrances(void)
+{
+    mf_game g;
+    beach_results_setup(&g,0);
+    mf_stairwell_enter(&g);
+    int seen=0;
+    for(int tick=0;tick<180 && g.stair_actor[0].edge<2;tick++){
+        mf_game_step(&g,MF_RIGHT,0);
+        if(!g.stair_arrivals)continue;
+        mf_stair_actor r=g.stair_enemy[0];
+        int sx=mf_stair_screen_x(r.x,r.depth)-g.stair_camera_x;
+        if(!seen)assert(sx>=356);
+        seen=1;
+        if(g.stair_actor[0].x<367)assert(r.edge==2 && r.x>=419);
+        if(g.stair_actor[0].x>=367)assert(sx<320 && r.x>=380);
+    }
+    assert(seen && g.stair_actor[0].edge==2);
+    for(int run=0;run<=1;run++)for(int direction=-1;direction<=1;direction+=2){
+        mf_stairwell_enter(&g);
+        g.stair_arrivals=g.stair_quota;
+        g.stair_actor[0]=(mf_stair_actor){250,-64,1};
+        unsigned key=direction>0?MF_RIGHT:MF_LEFT;
+        stair_input(&g,0,6);
+        mf_game_step(&g,key,key);
+        mf_game_step(&g,0,0);
+        mf_game_step(&g,key,run?key:0);
+        int before=g.players[0].x;
+        stair_input(&g,key,10);
+        assert((g.players[0].x-before)*direction==10*(run?795:576));
+        g.stair_actor[0]=(mf_stair_actor){65,-64,0};
+        stair_input(&g,key,5);
+        before=g.players[0].x;
+        stair_input(&g,key,1);
+        assert((g.players[0].x-before)*direction==(run?1326:768));
+    }
+
+    for(int edge=0;edge<=7;edge++)for(int t=8;t<128;t+=16){
+        mf_stairwell_enter(&g);
+        mf_stair_point p=mf_stairwell_point(edge,t);
+        g.stair_actor[0]=(mf_stair_actor){p.x,p.depth,edge};
+        g.players[0].x=p.x*256;g.players[0].y=p.depth*256;
+        for(int n=0;n<240;n++)stair_camera(&g);
+        g.stair_highwater=7;g.stair_arrivals=3;
+        stair_progress(&g);
+        assert(g.stair_arrivals==4);
+        mf_stair_actor r=g.stair_enemy[0];
+        int sx=mf_stair_screen_x(r.x,r.depth)-g.stair_camera_x;
+        assert(sx<=-44 || sx>=364);
+        for(int n=0;n<1200 && g.enemies[0].state!=MF_ENEMY_WINDUP;n++)enemy_step(&g,0);
+        assert(g.enemies[0].state==MF_ENEMY_WINDUP);
+    }
+    int directions=0;
+    for(int edge=1;edge<=7;edge++)for(int seed=1;seed<=12;seed++){
+        mf_stairwell_enter(&g);
+        mf_stair_point p=mf_stairwell_point(edge,64);
+        g.stair_actor[0]=(mf_stair_actor){p.x,p.depth,edge};
+        g.players[0].x=p.x*256;g.players[0].y=p.depth*256;
+        for(int t=0;t<240;t++)stair_camera(&g);
+        g.stair_rng=seed;g.stair_arrivals=1;
+        stair_progress(&g);
+        assert(g.stair_arrivals==2);
+        mf_stair_actor at=g.stair_enemy[0];
+        int x=mf_stair_screen_x(at.x,at.depth)-g.stair_camera_x;
+        int y=mf_stair_screen_y(at.depth,g.stair_flight[0].z/16)+g.camera;
+        assert(x<=-28 || x>=348 || y<=-12);
+        directions|=x<=-28?1:x>=348?2:4;
+        int visible=0;
+        for(int t=0;t<900 && g.enemies[0].state!=MF_ENEMY_WINDUP;t++){
+            enemy_step(&g,0);
+            at=g.stair_enemy[0];
+            int z=g.stair_flight[0].z/16;
+            assert(!stair_solid(at.x,at.depth,z,z+24,5));
+            x=mf_stair_screen_x(at.x,at.depth)-g.stair_camera_x;
+            y=mf_stair_screen_y(at.depth,z)+g.camera;
+            if(x>=20 && x<=300 && y>=24 && y<=224)visible++;
+        }
+        assert(visible>=16 && g.enemies[0].state==MF_ENEMY_WINDUP);
+    }
+    assert(directions==7);
+    puts("PASS moving-camera Ricky entry, bidirectional walk/run ratios, three airborne approaches and readable first dives");
+}
+
 static void stairwell_enemy_progress(void)
 {
     const unsigned ricky=(1u<<0)|(1u<<3)|(1u<<6)|(1u<<9)|(1u<<12);
@@ -921,13 +1003,14 @@ static void stairwell_enemy_progress(void)
         beach_results_setup(&g,0);
         mf_stairwell_enter(&g);
         assert(g.stair_quota==10);
-        g.stair_actor[0]=(mf_stair_actor){365,-64,1};
+        g.stair_actor[0]=(mf_stair_actor){223,-64,1};
         stair_progress(&g);
         assert(!live_enemies(&g));
-        g.stair_actor[0].x=367;
+        g.stair_actor[0].x=224;
         stair_progress(&g);
         assert(g.stair_arrivals==1 && live_enemies(&g)==1 && g.enemy_class[0]==MF_ENEMY_RICKY);
-        assert(g.stair_enemy[0].edge==2 && g.stair_enemy[0].x==428);
+        assert(g.stair_enemy[0].edge==2 && g.stair_enemy[0].x==456);
+        g.stair_actor[0].x=367;
         int delay=g.stair_next;
         for(int t=1;t<delay;t++)stair_progress(&g);
         assert(g.stair_arrivals==1);
@@ -1225,7 +1308,7 @@ int main(void)
     zones(0);zones(1);joining();combat();player_contacts();
 #if MF_ARCADE_HYBRID
     beach_results();
-    stairwell_transition(0); stairwell_transition(1); stairwell_rear_boundary(); stairwell_traversal(); stairwell_projection();
+    stairwell_transition(0); stairwell_transition(1); stairwell_rear_boundary(); stairwell_traversal(); stairwell_entrances(); stairwell_projection();
     stairwell_moves(); stairwell_vertical_contacts(); stairwell_enemy_progress(); stairwell_enemy_navigation(); stairwell_bird_space(); stairwell_bird_weapons();
     dance_floor_camera_lock();
     dance_floor_warp();
