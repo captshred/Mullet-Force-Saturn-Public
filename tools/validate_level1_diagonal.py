@@ -303,6 +303,10 @@ def protected_changes(base):
 
 
 STAIRWELL_DELTA = {
+    "docs/stairwell-review/README.md",
+    *(f"docs/stairwell-review/{view}{suffix}.png"
+      for view in ("entrance", "gallery", "switchback", "upper")
+      for suffix in ("", "-comparison")),
     "docs/stairwell-phase1f3/README.md",
     "src/stairwell.h", "src/stairwell_draw.h", "assets/stairwell/STARWAL.BIN",
     "tools/import-stairwell-art.py", "docs/stairwell-phase1d1/README.md",
