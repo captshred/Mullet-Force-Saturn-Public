@@ -1430,8 +1430,9 @@ static int stair_ground_motion(mf_stair_actor *at,int *x,int *depth,int dx,int d
            by a whole footprint when approaching the end of a rail. */
         *at=old;
         *depth=old.depth*256;
-        *x=old_x+sign(safe.x-old.x)*abs_i(dd);
-        at->x=*x>>8;
+        *x=old_x;
+        /* A diagonal slide can itself cross a gate. Resolve its new edge. */
+        stair_motion(at,x,depth,sign(safe.x-old.x)*abs_i(dd),0);
         return moved;
     }
     if(safe.x!=at->x)*x=safe.x*256;

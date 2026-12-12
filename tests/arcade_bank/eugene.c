@@ -1073,6 +1073,23 @@ static void stairwell_retries(void)
 
 static void stairwell_rail_limits(void)
 {
+    int n=0;
+    for(int edge=0;edge<8;edge++)for(int t=0;t<=128;t+=2)for(int lateral=-48;lateral<=48;lateral+=3){
+        mf_stair_point p=mf_stairwell_point(edge,t);
+        int across=edge==2||edge==4||edge==6;
+        mf_stair_actor a=stair_footprint(stair_clamp((mf_stair_actor){p.x+(across?lateral:0),p.depth+(across?0:lateral),edge}));
+        for(int dir=-1;dir<=1;dir++)for(int up=-1;up<=1;up++)for(int k=0;k<2;k++){
+            mf_stair_actor b=a;
+            int x=b.x*256+127,d=b.depth*256+127;
+            stair_ground_motion(&b,&x,&d,dir*(k?795:576),up*384);
+            mf_stair_actor bound=stair_footprint(stair_clamp(b));
+            assert(bound.x==b.x && bound.depth==b.depth && (x>>8)==b.x && (d>>8)==b.depth);
+            n++;
+        }
+    }
+    printf("PASS %d stairwell footprint steps\n",n);
+
+
     for(int edge=1;edge<8;edge++){
         mf_game g;
         beach_results_setup(&g,1);mf_stairwell_enter(&g);
