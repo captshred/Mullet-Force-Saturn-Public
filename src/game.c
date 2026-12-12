@@ -1392,12 +1392,60 @@ static int stair_motion(mf_stair_actor *actor,int *x,int *depth,int dx,int dd)
     return actor->x!=old.x || actor->depth!=old.depth || dx || dd;
 }
 
+/* Keep the physical deck intact for solid tests and airborne birds.
+   Ground footprints extend 8 in depth and up to 13 laterally. Allow
+   another 4 depth units (2 projected pixels) and 3 for the post cap. */
+enum { STAIR_FRONT=MF_STAIR_WIDTH-12, STAIR_OUTER=MF_STAIR_LANDING-16 };
+static mf_stair_actor stair_footprint(mf_stair_actor p)
+{
+    mf_stair_point a=mf_stair_nodes[p.edge],b=mf_stair_nodes[p.edge+1];
+    if(!p.edge && p.x<=MF_STAIR_LEFT-16)return p; /* open floor before first post */
+    int near=a.depth>b.depth?a.depth:b.depth;
+    if(p.depth>near+STAIR_FRONT)p.depth=near+STAIR_FRONT;
+    if(a.depth!=b.depth){
+        int dir=sign(mf_stair_landing_out(a.x));
+        int far=a.depth<b.depth?a.depth:b.depth;
+        int inner=p.depth>far+STAIR_FRONT && p.depth<near-MF_STAIR_WIDTH?16:0;
+        p.x=a.x+dir*clamp(dir*(p.x-a.x),inner,STAIR_OUTER);
+    }
+    return p;
+}
+
+static int stair_ground_motion(mf_stair_actor *at,int *x,int *depth,int dx,int dd)
+{
+    mf_stair_actor old=*at;
+    int old_x=*x;
+    int moved=stair_motion(at,x,depth,dx,dd);
+    mf_stair_actor safe=stair_footprint(*at);
+    if(safe.depth!=at->depth && (at->edge!=old.edge || old.depth>safe.depth)){
+        /* At an open floor, line up with the narrower gate before crossing. */
+        *at=stair_footprint(stair_clamp((mf_stair_actor){old.x,at->depth,old.edge}));
+        *x=at->x==old.x?old_x:at->x*256;
+        *depth=at->depth*256;
+        return moved;
+    }
+    if(safe.x!=at->x && abs_i(safe.x-old.x)>abs_i(at->x-old.x) && dd &&
+       stair_footprint(old).x==old.x){
+        /* Slide around the inside post at input speed. Never snap sideways
+           by a whole footprint when approaching the end of a rail. */
+        *at=old;
+        *depth=old.depth*256;
+        *x=old_x+sign(safe.x-old.x)*abs_i(dd);
+        at->x=*x>>8;
+        return moved;
+    }
+    if(safe.x!=at->x)*x=safe.x*256;
+    if(safe.depth!=at->depth)*depth=safe.depth*256;
+    *at=safe;
+    return moved;
+}
+
 static int stair_player_motion(mf_game *g,int i,int dx,int dd)
 {
     mf_player *p=&g->players[i];
     mf_stair_actor at=g->stair_actor[i],next=at;
     int x=p->x,d=p->y;
-    int moving=stair_motion(&next,&x,&d,dx,dd);
+    int moving=stair_ground_motion(&next,&x,&d,dx,dd);
     if(next.edge==7 && next.x<164 && dx<0 && g->stair_kos<g->stair_quota)return 0;
     if(living(&g->players[1-i])) {
         mf_stair_point a=mf_stairwell_feet(at),b=mf_stairwell_feet(next);
@@ -1840,7 +1888,7 @@ static void stair_chase(mf_game *g,int i,int speed)
         mf_stair_point a=mf_stair_nodes[at->edge],b=mf_stair_nodes[at->edge+1];
         depth=seam.depth;stop=0;
         /* Reach the next gate at its shared depth before crossing its X seam. */
-        x=seam.x;
+        x=seam.x+(a.depth!=b.depth?mf_stair_landing_out(seam.x)/2:0);
         if(abs_i(at->depth-depth)<MF_STAIR_WIDTH-2) {
             if(a.depth!=b.depth)x-=mf_stair_landing_out(seam.x);
             else if(at->edge==0)x+=8;
@@ -1852,7 +1900,11 @@ static void stair_chase(mf_game *g,int i,int speed)
     int mx=abs_i(dx)>stop?clamp(x*256-e->x,-speed,speed):0;
     int lane_speed=speed*3/4;
     int md=abs_i(dd)>2?clamp(depth*256-e->y,-lane_speed,lane_speed):0;
-    stair_motion(at,&e->x,&e->y,mx,md);
+    int before=abs_i(at->edge-target.edge);
+    stair_ground_motion(at,&e->x,&e->y,mx,md);
+    /* A completed gate toward the player proves a concealed approach is
+       advancing. A long route must not be recycled at its original entrance. */
+    if(abs_i(at->edge-target.edge)<before)g->stair_hidden[i]=0;
     e->state=MF_ENEMY_WALK;++e->walk;
 }
 
@@ -2152,7 +2204,7 @@ static __attribute__((noinline)) void enemy_step(mf_game *g,int index)
             int floor=stair_height(g->stair_enemy[index])*MF_STAIR_RAT_Z_UNIT;
             mf_stair_flight *bird=&g->stair_flight[index];
             bird->z=clamp(bird->z-96,floor,bird->z);
-        }else if(g->stairwell)stair_motion(&g->stair_enemy[index],&e->x,&e->y,e->vx,0);
+        }else if(g->stairwell)stair_ground_motion(&g->stair_enemy[index],&e->x,&e->y,e->vx,0);
         else
 #endif
         e->x=clamp(e->x+e->vx,MF_ENEMY_WORLD_LEFT*256,MF_ENEMY_WORLD_RIGHT*256);
@@ -2203,7 +2255,7 @@ static __attribute__((noinline)) void enemy_step(mf_game *g,int index)
             if(--e->timer<=0)stair_rat_retreat(e);
             return;
         }
-        if(g->stairwell)stair_motion(&g->stair_enemy[index],&e->x,&e->y,e->vx,0);
+        if(g->stairwell)stair_ground_motion(&g->stair_enemy[index],&e->x,&e->y,e->vx,0);
         else
 #endif
         e->x=clamp(e->x+e->vx,MF_ENEMY_WORLD_LEFT*256,MF_ENEMY_WORLD_RIGHT*256);
@@ -2811,27 +2863,31 @@ static void player_step(mf_game *g,int index,unsigned held,unsigned pressed)
 #if MF_ARCADE_HYBRID
     if(g->stairwell){
         int mx=dx*horizontal_speed*2,my=dy*speed*3/2;
-        if(horizontal_speed==(dy&&dx?275:390) && !p->attack && !p->height && !p->torch)
+        int airborne=p->height || p->vz;
+        int locomotion=(!p->attack || p->attack_air) && !p->torch;
+        if(horizontal_speed==(dy&&dx?275:390) && locomotion)
         {
             mx=dx*(dy?512:768);
             my=dy*512;
         }
-        if((dx || dy) && !p->attack && !p->height && !p->vz && !p->torch
+        if((dx || dy) && locomotion
 #if MF_RUN_BAT
            && !g->running_bat[index].active
 #endif
         ){
             int percent=75;
 #if MF_DASH_ENABLED
-            if(g->dash[index].dir)percent=60;
+            if(g->dash[index].dir || g->running_jump[index])percent=60;
 #endif
             mx=mx*percent/100;my=my*percent/100;
-            int phase=g->stair_stride[index]+percent;
-            advance_stride=phase>=100;
+            if(!airborne){
+                int phase=g->stair_stride[index]+percent;
+                advance_stride=phase>=100;
 #if MF_DASH_ENABLED
-            if(g->dash[index].anim<0)advance_stride=1;
+                if(g->dash[index].anim<0)advance_stride=1;
 #endif
-            g->stair_stride[index]=phase%100;
+                g->stair_stride[index]=phase%100;
+            }
         }else g->stair_stride[index]=0;
         stair_player_motion(g,index,mx,my);
     }
