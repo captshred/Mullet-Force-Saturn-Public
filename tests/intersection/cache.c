@@ -8,6 +8,9 @@
 #define JO_PARENT_DIR ".."
 void jo_fs_cd(const char *path);
 void *jo_malloc_with_behaviour(unsigned,int);
+void *jo_fs_read_file_in_dir(const char *,const char *,int *);
+void slDMACopy(const void *,void *,unsigned);
+void slDMAWait(void);
 #include "parallax.c"
 unsigned char street_a0[131072],street_b0[131072];
 static unsigned char panorama[MF_INTERSECTION_WIDTH*MF_WORLD_HEIGHT];
@@ -219,5 +222,29 @@ int main(void) {
  printf("PASS diagonal tile codec, all cameras both ways, current and prior ring guards pinned, VRAM bounds, cold resets and invalid streams. Peak %u tile uploads (%u bytes).\n",sequential_peak,sequential_peak*64);
 #if MF_ARCADE_HYBRID
  check_dj_streaming();
+ static unsigned char casino_data[512+90*30*64];
+ file("assets/casino/CASINO.BIN",casino_data,sizeof casino_data);
+ background=&casino;
+ world_stair=2;
+ world_refs=refs;
+ world_packed=casino_data+512;
+ for(int pass=0;pass<2;pass++){
+  world_arcade=pass;
+  for(unsigned i=0;i<1664;i++)world_upload(i,i);
+  world_cache_reset();
+  for(int step=0;step<=800;step++){
+   int camera=step<400?400-step:step-400;
+   update(camera);
+   for(int col=camera/8;col<=(camera+319)/8;col++)for(int y=0;y<30;y++){
+    unsigned entry=((unsigned short *)street_b0)[col/64*4096+y*64+col%64];
+    unsigned slot=(entry&4095)/2;
+    assert((entry&0xf001)==0x1000 && slot<1664);
+    const unsigned char *tile=world_packed+64*(90*y+col);
+    for(int k=0;k<32;k++)
+     assert(((unsigned short *)street_a0)[slot*32+k]==(tile[k*2]<<8|tile[k*2+1]));
+   }
+  }
+ }
+ puts("PASS casino visible VRAM words at every camera both ways after two resets");
 #endif
 }
