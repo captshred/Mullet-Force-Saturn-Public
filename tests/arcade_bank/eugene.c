@@ -923,15 +923,48 @@ static void stairwell_terminals(void)
     }
 }
 
+enum { RESET_CHORD=MF_START|MF_A|MF_B|MF_C };
+#include "stairwell_input.h"
+static void stair_input_test(void)
+{
+    stair_history history={0};
+    unsigned start=~0u-4,last=start,lost=0,pads[2];
+    assert(stair_pack(RESET_CHORD|MF_X,RESET_CHORD|MF_X,1)==65536);
+    for(unsigned i=1;i<=10;i++){
+        unsigned a=(i==2 || i==4)?MF_A:0;
+        unsigned b=i==2?MF_B:0;
+        stair_publish(&history,start+i,stair_pack(MF_LEFT|a,a,1),
+                      stair_pack(MF_RIGHT|b,b,i!=7));
+    }
+    for(unsigned batch=0;batch<3;batch++){
+        unsigned n=stair_batch(start+10,&last,&lost);
+        assert(n==(batch==0?6u:batch==1?4u:0u));
+        for(unsigned j=1;j<=n;j++){
+            unsigned seq=last-n+j,i=seq-start;
+            assert(stair_read(&history,seq,pads));
+            assert(pads[0]==65536u+MF_LEFT+((i==2 || i==4)?257u*MF_A:0u));
+            assert(pads[1]==(i==7?0u:65536u+MF_RIGHT+(i==2?257u*MF_B:0u)));
+        }
+    }
+    assert(!lost && last==start+10);
+    for(unsigned i=1;i<=18;i++)stair_publish(&history,last+i,i,0);
+    assert(!stair_read(&history,last+1,pads));
+    assert(stair_batch(start+28,&last,&lost)==6 && lost==6 && last==start+22);
+    assert(stair_batch(start+28,&last,&lost)==6 && lost==6 && last==start+28);
+}
+
 static void stairwell_projection(void)
 {
     int lower_only=0,under=0,three_in_view=0;
-    unsigned peak=0;
+    stair_input_test();
+    unsigned peak=0,total=0;
     for(int i=0;i<MF_STAIR_MATERIALS;i++)mf_stair_texture[i]=9000+i;
     for(int x=0;x<=MF_STAIR_CAMERA_X;x++)
         for(int y=0;y<=MF_STAIR_CAMERA_Y;y++) {
             stair_command_count=0;
             stairwell_draw(x,y);
+            assert(stair_command_count==stair_submitted && !stair_rejected);
+            total+=stair_command_count;
             if(stair_command_count>peak)peak=stair_command_count;
             int visible=0;
             for(int edge=1;edge<=5;edge+=2) {
@@ -969,7 +1002,7 @@ static void stairwell_projection(void)
            mf_stair_actor_key((mf_stair_actor){260,MF_STAIR_REAR_DEPTH,5}));
     assert(mf_stair_actor_key((mf_stair_actor){260,MF_STAIR_FRONT_DEPTH,3})<
            mf_stair_actor_key((mf_stair_actor){260,MF_STAIR_REAR_DEPTH,5}));
-    assert(lower_only && under && three_in_view && peak<=242);
+    assert(lower_only && under && three_in_view && peak==229 && total==14809558 && stair_cache->count==408);
     assert(stair_material_seen==(1u<<MF_STAIR_MATERIALS)-1);
     stairwell_slab_faces(); stairwell_terminals();
     printf("PASS textured stairwell VDP1: %u peak commands, tread support, lower-body mask, underpass and three flights in view\n",peak);

@@ -925,7 +925,7 @@ static void stair_display(unsigned now,int active)
     static unsigned base,previous,frames,peak,high,busy,lost,ticks,reject,shown;
     if(!active || !stair_meter || game.paused){
         if(shown){
-            jo_clear_screen_line(5);jo_clear_screen_line(6);jo_clear_screen_line(7);
+            jo_clear_screen_line(8);jo_clear_screen_line(9);jo_clear_screen_line(10);
             shown=0;
         }
         frames=0;
@@ -944,11 +944,11 @@ static void stair_display(unsigned now,int active)
     unsigned span=now-base;
     if(span<60)return;
     unsigned rate=frames-1;
-    jo_printf(1,5,"FPS%2u SIM%2u MISS%3u MAX%2u DYN%u  ",rate*60/span,
+    jo_printf(1,8,"FPS%2u SIM%2u MISS%3u MAX%2u DYN%u  ",rate*60/span,
               (stair_ticks-ticks)*60/span,span>rate?span-rate:0,peak,stair_dynamic);
-    jo_printf(1,6,"STAIR%3u CULL%3u PEAK%3u     ",stair_submitted,
+    jo_printf(1,9,"STAIR%3u CULL%3u PEAK%3u     ",stair_submitted,
               stair_cache->count-stair_submitted,high);
-    jo_printf(1,7,"BUSY%3u REJ%3u DROP%3u        ",stair_busy-busy,stair_rejected-reject,stair_lost-lost);
+    jo_printf(1,10,"BUSY%3u REJ%3u DROP%3u        ",stair_busy-busy,stair_rejected-reject,stair_lost-lost);
     shown=1;
     base=now;frames=1;peak=high=0;
     busy=stair_busy;lost=stair_lost;ticks=stair_ticks;reject=stair_rejected;
@@ -1463,10 +1463,11 @@ static void draw_game(void)
 
     MF_PERF_END(MF_PERF_RENDER,render_start);
 #if MF_DEV_MODE
-    dev_draw_menu();
 #if MF_ARCADE_HYBRID
     if(stair_meter || game.stairwell)stair_display(vblanks,game.stairwell && !game.stair_fade);
+    if(!game.stairwell)stair_meter=0;
 #endif
+    dev_draw_menu();
 #endif
 }
 #if MF_ARCADE_HYBRID
@@ -1839,7 +1840,7 @@ static void update(void)
 #if MF_ARCADE_HYBRID
     int replay=game.stairwell && !game.paused;
 #if MF_DEV_MODE
-    replay=replay && dev_camera<0 && !dev_release[0] && !dev_release[1];
+    replay=replay && dev_camera<0;
 #endif
     if(replay)steps=stair_batch(now,&last_vblank,&stair_lost);
     else
@@ -1861,6 +1862,10 @@ static void update(void)
             for(j=0;j<2;j++){
                 held[j]=pads[j]&255u;
                 pressed[j]=(pads[j]>>8)&255u;
+#if MF_DEV_MODE
+                held[j]&=~dev_release[j];
+                pressed[j]&=~dev_release[j];
+#endif
             }
         }
 #endif
