@@ -5,12 +5,52 @@
 
 typedef struct { int x,y; } stair_view;
 
+/* The wall is fully resident on NBG1. Its inactive world-map workspace
+   can hold the entire projected SGL list and two visibility bit planes. */
+enum { STAIR_CAPACITY=416, STAIR_WORDS=STAIR_CAPACITY/32 };
+typedef struct { SPRITE sprite; FIXED depth; } stair_command;
+typedef struct {
+    unsigned count;
+    unsigned x[MF_STAIR_CAMERA_X+2][STAIR_WORDS];
+    unsigned y[MF_STAIR_CAMERA_Y+2][STAIR_WORDS];
+    stair_command list[STAIR_CAPACITY];
+} stair_scene;
+#ifdef __sh__
+static stair_scene *stair_cache;
+#else
+static stair_scene stair_fixture;
+static stair_scene *stair_cache=&stair_fixture;
+#endif
+
+/* Mark inclusive camera intervals by toggling their endpoints. A prefix
+   XOR at load time gives exact four-corner culling for every camera. */
+static void stair_interval(unsigned plane[][STAIR_WORDS],int limit,int size,
+                           int a,int b,int c,int d,unsigned index)
+{
+    int lo=a,hi=a;
+    if(b<lo)lo=b;
+    if(c<lo)lo=c;
+    if(d<lo)lo=d;
+    if(b>hi)hi=b;
+    if(c>hi)hi=c;
+    if(d>hi)hi=d;
+    lo-=size-1;
+    if(lo<0)lo=0;
+    if(hi>limit)hi=limit;
+    if(lo>hi)return;
+    unsigned mask=1u<<(index&31);
+    plane[lo][index>>5]^=mask;
+    plane[hi+1][index>>5]^=mask;
+}
+
 static void stair_submit(SPRITE *quad,int appearance,int key)
 {
-    if((quad->XA<-160 && quad->XB<-160 && quad->XC<-160 && quad->XD<-160) ||
-       (quad->XA>159 && quad->XB>159 && quad->XC>159 && quad->XD>159) ||
-       (quad->YA<-120 && quad->YB<-120 && quad->YC<-120 && quad->YD<-120) ||
-       (quad->YA>119 && quad->YB>119 && quad->YC>119 && quad->YD>119))return;
+    unsigned n=stair_cache->count++;
+    if(n>=STAIR_CAPACITY)return;
+    stair_interval(stair_cache->x,MF_STAIR_CAMERA_X,320,
+        quad->XA+160,quad->XB+160,quad->XC+160,quad->XD+160,n);
+    stair_interval(stair_cache->y,MF_STAIR_CAMERA_Y,240,
+        119-quad->YA,119-quad->YB,119-quad->YC,119-quad->YD,n);
     quad->PMOD=ECdis|SPdis;
     if(appearance<MF_STAIR_MATERIALS && mf_stair_texture[appearance]) {
         quad->CTRL=FUNC_Texture;
@@ -22,7 +62,7 @@ static void stair_submit(SPRITE *quad,int appearance,int key)
         quad->CTRL=FUNC_Polygon;
         quad->COLR=appearance<MF_STAIR_MATERIALS?0x94a5:appearance;
     }
-    slSetSprite(quad,jo_int2fixed(key));
+    stair_cache->list[n]=(stair_command){*quad,jo_int2fixed(key)};
 }
 
 static __attribute__((noinline)) void stair_quad(mf_stair_point a,mf_stair_point b,
@@ -76,9 +116,9 @@ static __attribute__((noinline)) void stair_fascia(mf_stair_point a,mf_stair_poi
     stair_quad(a,b,c,d,material,key,camera);
 }
 
-static __attribute__((noinline)) void stairwell_draw(int camera_x,int camera_y)
+static __attribute__((noinline,optimize("Os"))) void stair_build(void)
 {
-    stair_view camera={camera_x,camera_y};
+    stair_view camera={0,0};
     for(int edge=0;edge<MF_STAIR_EDGES;edge++) {
         mf_stair_point first=mf_stair_nodes[edge],last=mf_stair_nodes[edge+1];
         int flight=first.elevation!=last.elevation;
@@ -134,6 +174,46 @@ static __attribute__((noinline)) void stairwell_draw(int camera_x,int camera_y)
     mf_stair_point b=a,c=a,d=a;
     b.x+=58;c.x+=58;c.elevation+=108;d.elevation+=108;
     stair_quad(d,c,b,a,MF_STAIR_DOOR,mf_stair_depth_key(a.depth,a.elevation)+4,camera);
+}
+
+static int stair_prepare(void *memory)
+{
+    stair_cache=memory;
+    if(!stair_cache)return 0;
+    __builtin_memset(stair_cache,0,sizeof(*stair_cache));
+    stair_build();
+    for(int i=1;i<=MF_STAIR_CAMERA_X;i++)
+        for(int j=0;j<STAIR_WORDS;j++)stair_cache->x[i][j]^=stair_cache->x[i-1][j];
+    for(int i=1;i<=MF_STAIR_CAMERA_Y;i++)
+        for(int j=0;j<STAIR_WORDS;j++)stair_cache->y[i][j]^=stair_cache->y[i-1][j];
+    return stair_cache->count<=STAIR_CAPACITY;
+}
+
+static unsigned stair_submitted,stair_rejected;
+static __attribute__((noinline)) void stairwell_draw(int camera_x,int camera_y)
+{
+#ifndef __sh__
+    if(!stair_cache->count)stair_prepare(stair_cache);
+#endif
+    const unsigned *x=stair_cache->x[camera_x],*y=stair_cache->y[camera_y];
+    unsigned submitted=0;
+    for(unsigned w=0;w<STAIR_WORDS;w++){
+        unsigned visible=x[w]&y[w];
+        if(!visible)continue;
+        const stair_command *item=&stair_cache->list[w*32];
+        do {
+            if(visible&1){
+                SPRITE q __attribute__((aligned(4)))=item->sprite;
+                q.XA-=camera_x;q.XB-=camera_x;q.XC-=camera_x;q.XD-=camera_x;
+                q.YA+=camera_y;q.YB+=camera_y;q.YC+=camera_y;q.YD+=camera_y;
+                if(slSetSprite(&q,item->depth))++submitted;
+                else ++stair_rejected;
+            }
+            ++item;
+            visible>>=1;
+        }while(visible);
+    }
+    stair_submitted=submitted;
 }
 
 #endif

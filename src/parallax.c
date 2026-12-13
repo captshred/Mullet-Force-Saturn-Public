@@ -476,6 +476,13 @@ static int world_install(void)
 }
 
 #if MF_ARCADE_HYBRID
+/* No streaming while the static stair wall owns NBG1. world_install
+   replaces maps and references on exit, casino resets its own refs. */
+void *mf_stair_workspace(unsigned bytes)
+{
+    return world_stair==1 && bytes<=MF_WORLD_BACKGROUND_HEAP ? world_heap : JO_NULL;
+}
+
 /* Two existing B0 pages become a 512x1024 NBG1 plane pair. A0 and palette
    bank 1 retain their current owners and are restored by world_install. */
 int mf_parallax_set_stair(unsigned short *palette)

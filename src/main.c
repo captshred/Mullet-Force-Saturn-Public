@@ -156,6 +156,10 @@ static unsigned dev_release[MF_PLAYERS];
 static int dev_camera = -1;
 static int dev_god_visible;
 
+#if MF_ARCADE_HYBRID
+static volatile unsigned stair_meter,stair_busy;
+static unsigned stair_lost,stair_ticks;
+#endif
 static int dev_paused(void)
 {
     return game.started && game.paused && game.stage == MF_STAGE_LEVEL1;
@@ -208,6 +212,8 @@ static void dev_draw_menu(void)
 #if MF_MEGA_ARCADE
     jo_print(5, 10, "UP/DOWN  A SELECT  B BACK");
 #if MF_ARCADE_HYBRID
+    if(game.stairwell && !dev_selecting)
+        jo_print(5,21,stair_meter?"C STAIR PERF ON ":"C STAIR PERF OFF");
     if (game.in_arcade && !game.stairwell && !game.casino && !dev_selecting) jo_print(1, 21, "C STRIPS  RIGHT+C CO-OP STRESS");
 #endif
 #else
@@ -225,6 +231,10 @@ static void dev_discard_menu_buttons(const unsigned held[2])
 static void dev_pause_input(unsigned buttons, unsigned held)
 {
 #if MF_ARCADE_HYBRID
+    if(game.stairwell && !dev_selecting && (buttons&MF_C)){
+        stair_meter=!stair_meter;
+        return;
+    }
     if (game.in_arcade && !game.stairwell && !game.casino && (buttons & MF_C)) {
         if (held & MF_RIGHT) {
             if (mf_hybrid_stress(&game)) game.paused=0;
@@ -367,17 +377,31 @@ static volatile unsigned int vblanks;
 static unsigned int last_vblank,last_input_vblank=~0u,pending[2];
 static mf_input sampled_input[2];
 enum { RESET_CHORD = MF_START | MF_A | MF_B | MF_C };
+#if MF_ARCADE_HYBRID
+#include "stairwell_input.h"
+static stair_history stair_inputs;
+static unsigned stair_dynamic;
+#if !MF_DEV_MODE
+static unsigned stair_lost;
+#endif
+#endif
 static volatile unsigned reset_requested;
 static unsigned reset_armed[2];
 
 static void poll_reset_chord(void)
 {
     unsigned port;
+#if MF_ARCADE_HYBRID
+    unsigned pads[2];
+#endif
 
     /* Jo's peripheral callback runs first. Latch short presses even while
        the main thread is in a synchronous disc or sound startup operation. */
     for (port = 0; port < 2; ++port) {
         mf_input input = mf_input_read_port(port);
+#if MF_ARCADE_HYBRID
+        pads[port]=stair_pack(input.held,input.pressed,input.connected);
+#endif
         if (!input.connected) {
             reset_armed[port] = 0;
         } else if ((input.held & RESET_CHORD) != RESET_CHORD) {
@@ -387,11 +411,17 @@ static void poll_reset_chord(void)
             reset_requested = 1;
         }
     }
+#if MF_ARCADE_HYBRID
+    stair_publish(&stair_inputs,vblanks+1,pads[0],pads[1]);
+#endif
 }
 
 static void clock_tick(void)
 {
     ++vblanks;
+#if MF_ARCADE_HYBRID && MF_DEV_MODE
+    if(stair_meter && !(JO_VDP1_EDSR&2u))++stair_busy;
+#endif
     mf_perf_vblank();
 #if MF_LEVEL1_PROGRESSION && MF_VDP2_STREET && defined(__sh__)
     if (arcade_hud_map && (JO_VDP2_TVSTAT & 8u)) mf_hud_commit(&arcade_hud, arcade_hud_map);
@@ -889,6 +919,41 @@ static int actor_screen_y(int x,int lane,int camera)
 
 #if MF_ARCADE_HYBRID
 #include "stairwell_draw.h"
+#if MF_DEV_MODE
+static void stair_display(unsigned now,int active)
+{
+    static unsigned base,previous,frames,peak,high,busy,lost,ticks,reject,shown;
+    if(!active || !stair_meter || game.paused){
+        if(shown){
+            jo_clear_screen_line(5);jo_clear_screen_line(6);jo_clear_screen_line(7);
+            shown=0;
+        }
+        frames=0;
+        return;
+    }
+    if(!frames){
+        base=previous=now;
+        busy=stair_busy;lost=stair_lost;ticks=stair_ticks;reject=stair_rejected;
+        peak=high=0;
+    }
+    unsigned gap=now-previous;
+    previous=now;
+    if(gap>peak)peak=gap;
+    if(stair_submitted>high)high=stair_submitted;
+    ++frames;
+    unsigned span=now-base;
+    if(span<60)return;
+    unsigned rate=frames-1;
+    jo_printf(1,5,"FPS%2u SIM%2u MISS%3u MAX%2u DYN%u  ",rate*60/span,
+              (stair_ticks-ticks)*60/span,span>rate?span-rate:0,peak,stair_dynamic);
+    jo_printf(1,6,"STAIR%3u CULL%3u PEAK%3u     ",stair_submitted,
+              stair_cache->count-stair_submitted,high);
+    jo_printf(1,7,"BUSY%3u REJ%3u DROP%3u        ",stair_busy-busy,stair_rejected-reject,stair_lost-lost);
+    shown=1;
+    base=now;frames=1;peak=high=0;
+    busy=stair_busy;lost=stair_lost;ticks=stair_ticks;reject=stair_rejected;
+}
+#endif
 #endif
 
 static void draw_game(void)
@@ -914,6 +979,11 @@ static void draw_game(void)
 #endif
 #if MF_ARCADE_HYBRID
     if(game.stairwell) {
+        if(!stair_cache)return;
+        /* Enable only with auto-draw live and CEF already set. Never
+           spin on a stopped VDP1 during the bank exchange. */
+        if(!stair_dynamic && !game.stair_fade && mf_enemy_bank_ready() &&
+           (JO_VDP1_EDSR&2u))stair_dynamic=slDynamicFrame(ON)!=0;
         mf_parallax_stair_draw(game.stair_camera_x,game.camera);
         stairwell_draw(game.stair_camera_x,game.camera);
     }
@@ -1394,6 +1464,9 @@ static void draw_game(void)
     MF_PERF_END(MF_PERF_RENDER,render_start);
 #if MF_DEV_MODE
     dev_draw_menu();
+#if MF_ARCADE_HYBRID
+    if(stair_meter || game.stairwell)stair_display(vblanks,game.stairwell && !game.stair_fade);
+#endif
 #endif
 }
 #if MF_ARCADE_HYBRID
@@ -1404,6 +1477,11 @@ static int interior_load(unsigned now,int casino)
     arcade_background=2;
     if(!(casino?mf_parallax_set_casino(street_palette.data):mf_parallax_set_stair(street_palette.data))){
         asset_failure(861,casino?"CASINO WALL":"STAIRWELL WALL",0);
+        return -1;
+    }
+    if(casino)stair_cache=0;
+    if(!casino && !stair_cache && !stair_prepare(mf_stair_workspace(sizeof(stair_scene)))){
+        asset_failure(861,"STAIR CACHE",0);
         return -1;
     }
     int status=mf_music_interior(now,casino);
@@ -1419,6 +1497,17 @@ static void update(void)
        active-low push fields only once per VBlank, not once per render callback. */
     now=vblanks;
 #if MF_ARCADE_HYBRID
+    if(stair_dynamic && (!game.stairwell || game.stair_fade
+#if MF_DEV_MODE
+       || dev_target>=0
+#endif
+    )){
+        slDynamicFrame(OFF);
+        stair_dynamic=0;
+    }
+#if MF_DEV_MODE
+    if(dev_target>=0 && dev_target!=MF_SECTION_STAIRWELL)stair_cache=0;
+#endif
     if((!game.beach.results || game.stage!=MF_STAGE_LEVEL1
 #if MF_DEV_MODE
         || dev_target>=0
@@ -1747,11 +1836,34 @@ static void update(void)
     }
 #endif
     for(j=0;j<2;j++)held[j]=sampled_input[j].held;
-    steps=now-last_vblank;last_vblank=now;
+#if MF_ARCADE_HYBRID
+    int replay=game.stairwell && !game.paused;
+#if MF_DEV_MODE
+    replay=replay && dev_camera<0 && !dev_release[0] && !dev_release[1];
+#endif
+    if(replay)steps=stair_batch(now,&last_vblank,&stair_lost);
+    else
+#endif
+    {steps=now-last_vblank;last_vblank=now;}
     /* Fixed NTSC VBlank clock, including simultaneous controller edges. */
     if(steps>6)steps=6;
     for(i=0;i<steps;i++) {
+        unsigned connected=(sampled_input[0].connected?1u:0u)|(sampled_input[1].connected?2u:0u);
         for(j=0;j<2;j++){pressed[j]=pending[j];pending[j]=0;}
+#if MF_ARCADE_HYBRID
+        if(replay){
+            unsigned pads[2];
+            if(!stair_read(&stair_inputs,last_vblank-steps+i+1,pads)){
+                ++stair_lost;
+                continue;
+            }
+            connected=(pads[0]>>16)|((pads[1]>>16)<<1);
+            for(j=0;j<2;j++){
+                held[j]=pads[j]&255u;
+                pressed[j]=(pads[j]>>8)&255u;
+            }
+        }
+#endif
 #if MF_PLAYABLE_ANIMATION || MF_CORPORATE_PUNK
         int before_tick=game.ticks;
 #endif
@@ -1824,7 +1936,10 @@ static void update(void)
         int beach_phase=game.beach.phase;
 #endif
         MF_PERF_BEGIN(logic_start);
-        mf_game_step_inputs(&game,held,pressed,(sampled_input[0].connected?1u:0u)|(sampled_input[1].connected?2u:0u));
+        mf_game_step_inputs(&game,held,pressed,connected);
+#if MF_ARCADE_HYBRID && MF_DEV_MODE
+        if(replay)++stair_ticks;
+#endif
 #if MF_DEV_MODE
         if (game.stage != MF_STAGE_LEVEL1) game.god_mode = 0;
         else if (!game.paused) current_section = mf_section_current(&game, current_section);
@@ -1859,7 +1974,7 @@ static void update(void)
 #endif
         MF_PERF_END(MF_PERF_AUDIO,audio_start);
 #if MF_ARCADE_HYBRID
-        if(game.stair_fade)break;
+        if(game.stair_fade || (replay && game.paused)){last_vblank=now;break;}
 #endif
 #if MF_MEGA_ARCADE
         if(game.victory_state==MF_VICTORY_LOAD_ARCADE) {
