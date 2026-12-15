@@ -115,7 +115,23 @@ def test_approved():
         # native link. Share only those inputs, leaving staging isolated.
         for name in ("game.elf", "game.raw", "game.map"):
             (reference / "build" / name).symlink_to(ROOT / "build" / name)
-        subprocess.run(["make", "test"], cwd=reference, env=env, check=True)
+        # Historical checkouts link .deps to the previous checkout. Flatten
+        # only these SDK links before Linux reaches its 40-link lookup limit.
+        # Keep the pinned historical sources and all driver assertions intact.
+        with tempfile.TemporaryDirectory(prefix="mf-sdk-links-") as hooks:
+            Path(hooks, "sitecustomize.py").write_text("""
+from pathlib import Path
+_original_link = Path.symlink_to
+
+def _sdk_link(self, target, target_is_directory=False):
+    if self.name == '.deps' and Path(target).is_absolute() and Path(target).name == '.deps':
+        target = Path(target).resolve(strict=True)
+    return _original_link(self, target, target_is_directory)
+
+Path.symlink_to = _sdk_link
+""")
+            env["PYTHONPATH"] = os.pathsep.join(filter(None, (hooks, env.get("PYTHONPATH"))))
+            subprocess.run(["make", "test"], cwd=reference, env=env, check=True)
 
 
 def main():
