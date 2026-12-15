@@ -1,5 +1,7 @@
 # Purple Spade · Secret Casino Phase 1C
 
+**[Hank · approved standing artwork](tourist/hank/README.md)** — Candidate B is the definitive 58 × 88 sprite. The linked record includes the HQ master and animation palette.
+
 [Native panorama](native.png) · [3× seam inspection](seam.png) · [Right-to-left scroll](scroll.gif) · [Yabause gameplay captures](views.png)
 
 The native image decodes the packed Saturn asset. The GIF uses 141 consecutive camera crops at eight-pixel intervals. The gameplay sheet shows actual 320×240 emulator frames, read across each row. The second row crosses the curtain and approaches the cans. The third shows both of the existing juice drops. The last reaches the bar.
