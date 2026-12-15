@@ -25,4 +25,8 @@ Original sheet scale is 98/300. The larger redraws use equivalent source units a
 
 The 12 textures add 71,840 bytes. With standing (3,936) and the approved revised walk (17,920), Vic needs 93,696 bytes. Hank and Vic together use 171,616 bytes. These are 32-byte aligned VDP1 estimates excluding runtime metadata.
 
-Casino residency would rise from 381,472 to 475,168 bytes, exceeding the 457,208-byte boundary by 17,960. A future casino-only loader could omit the retired 33,024-byte Trevor set, leaving 15,064 bytes for further work. This requires revising fixed texture offsets and validating bank swaps. Preserve shared palette 4 for torch art and 3 for Hank. Bank 5 remains a possible casino-only replacement for burn colors subject to effect and restoration tests. No runtime changes were made.
+## Casino bank after Trevor retirement
+
+The casino skips all 14 Trevor textures. Can and juice occupy IDs 141 and 142, followed by Hank at 143–161. The host bank test measures 348,448 bytes and 162 definitions, freeing 33,024 bytes relative to Phase 2D. Other areas retain the corporate bank.
+
+The 17 current Vic textures share one palette and would bring the total to 442,144 bytes and 179 definitions. That leaves 15,064 bytes below the 457,208-byte boundary before adding hurt and defeat art. Vic is not loaded yet. Keep palette 4 for torch art and 3 for Hank. Bank 5 still requires effect and restoration tests before reuse.

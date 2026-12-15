@@ -781,20 +781,27 @@ int main(void)
         swap(&mf_stair_bank_spec);
         if(!n)printf("Stair %u B %d defs. Shared %u B %d defs.\n",end-65536,last+1,MF_SHARED_BYTES,MF_SHARED_DEFS);
         swap(&mf_casino_bank_spec);
-        assert(!mf_stair_texture[MF_STAIR_DOOR] && mf_enemy_bank_bytes()==37632+77920);
-        assert(last+1==MF_SHARED_DEFS+16+19 && end==65536+MF_SHARED_BYTES+37632+77920);
+        assert(!mf_stair_texture[MF_STAIR_DOOR] && mf_enemy_bank_bytes()==4608+77920);
+        assert(last+1==MF_SHARED_DEFS+2+19 && end==65536+MF_SHARED_BYTES+4608+77920);
+        assert(last+1==162 && end-65536==348448);
+        assert(MF_CASINO_HANK_FIRST==MF_SHARED_DEFS+2);
         mf_game room={0};
         room.enemies[0].state=MF_ENEMY_IDLE;
         jo_sprite_set_palette(4);
         int start=draws;
-        assert(mf_corporate_draw(&room,0,52,204,300) && draws==start+4);
+        assert(mf_corporate_draw(&room,0,52,204,300) && draws==start);
         swap(&mf_arcade_bank_spec);
         assert(last+1==226);
         swap(&mf_casino_bank_spec);
+        assert(last+1==162 && end-65536==348448);
+        swap(&mf_corporate_bank_spec);
+        start=draws;
+        jo_sprite_set_palette(4);
+        assert(mf_corporate_draw(&room,0,52,204,300) && draws==start+4);
         swap(&street);
         assert(last+1==189);
     }
-    puts("PASS 40 casino cycle swaps, Trevor poses and prefix restoration");
+    puts("PASS 48 casino cycle swaps, 348448 bytes / 162 definitions, Trevor restored outside casino");
     puts("PASS fenced stairwell material bank, shared prefix, and arcade/exterior checkpoint reloads");
 #endif
     assert(!memcmp(preserved,__jo_sprite_def,sizeof(preserved)) && colors[2][0]==0x4444);

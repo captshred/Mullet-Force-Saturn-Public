@@ -61,6 +61,9 @@
 #define MF_MULLET_JUICE_ID (MF_HEAVY_FIRST_ID - 1)
 #endif
 #define MF_REMAINING_HERO_RESERVE (49152u - MF_HEAVY_PREFIX_BYTES)
+/* Casino suffix: direct-color can and juice, then indexed Hank poses. */
+#define MF_CASINO_PROP_DEFS 2
+#define MF_CASINO_HANK_FIRST (MF_SHARED_DEFS + MF_CASINO_PROP_DEFS)
 #define MF_ENEMY_CP_DEFS 14
 #define MF_ENEMY_CP_BYTES 33024u
 #define MF_ENEMY_DEFERRED_BYTES (MF_ENEMY_SPRITE_BANKS ? MF_ENEMY_CP_BYTES : 0u)

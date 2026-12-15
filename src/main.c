@@ -963,7 +963,7 @@ static void stair_display(unsigned now,int active)
 /* HK00..18 live immediately after the two casino pickups. */
 static void hank_sprite(int pose,int x,int y,int z)
 {
-    int id=MF_SHARED_DEFS+MF_ENEMY_CP_DEFS+2+pose;
+    int id=MF_CASINO_HANK_FIRST+pose;
     jo_sprite_draw3D2(id,x-jo_sprite_get_width(id)/2,y-jo_sprite_get_height(id),z);
 }
 static void draw_hank(const mf_enemy *e,int x,int y)

@@ -74,8 +74,9 @@ int mf_load_area_juice(int expected);
 jo_palette *mf_casino_colors(void);
 static int casino_load(jo_palette *palette)
 {
-    int first=MF_SHARED_DEFS+MF_ENEMY_CP_DEFS;
-    if(!mf_corporate_load(palette) || !mf_load_casino_can(first) || !mf_load_area_juice(first+1))return 0;
+    int first=MF_SHARED_DEFS;
+    (void)palette; /* Shared torch colors stay resident across area swaps. */
+    if(!mf_load_casino_can(first) || !mf_load_area_juice(first+1))return 0;
     jo_palette *colors=mf_casino_colors();
     if(!colors || colors->id!=3)return 0;
     jo_set_tga_default_palette(colors);
@@ -85,13 +86,27 @@ static int casino_load(jo_palette *palette)
         name[3]+=(i%10);
         int id=jo_sprite_add_tga("COMBAT",name,1);
         jo_set_tga_default_palette(JO_NULL);
-        if(id!=first+2+i || __jo_sprite_pic[id].color_mode!=COL_256)return 0;
+        if(id!=MF_CASINO_HANK_FIRST+i || __jo_sprite_pic[id].color_mode!=COL_256)return 0;
     }
     return 1;
 }
+#define CASINO_BYTES (32u*48*2+MF_PICKUP_BYTES+MF_HANK_BYTES)
+static int casino_validate(int first)
+{
+    unsigned end=0x10000u+MF_SHARED_BYTES;
+    if(cp_resident || first!=MF_SHARED_DEFS)return 0;
+    for(int id=first;id<MF_CASINO_HANK_FIRST+MF_HANK_DEFS;id++){
+        int indexed=id>=MF_CASINO_HANK_FIRST;
+        if(__jo_sprite_pic[id].color_mode!=(indexed?COL_256:COL_32K) ||
+           (unsigned long)jo_sprite_get_raw_data(id)-JO_VDP1_VRAM!=end)return 0;
+        unsigned pixels=jo_sprite_get_width(id)*jo_sprite_get_height(id);
+        end+=(pixels*(indexed?1u:2u)+31u)&~31u;
+    }
+    return end==0x10000u+MF_SHARED_BYTES+CASINO_BYTES;
+}
 const mf_enemy_bank_spec mf_casino_bank_spec={
-    MF_ENEMY_BANK_CASINO,MF_ENEMY_CP_DEFS+2+MF_HANK_DEFS,
-    MF_ENEMY_CP_BYTES+32*48*2+MF_PICKUP_BYTES+MF_HANK_BYTES,casino_load,invalidate,validate
+    MF_ENEMY_BANK_CASINO,MF_CASINO_PROP_DEFS+MF_HANK_DEFS,
+    CASINO_BYTES,casino_load,invalidate,casino_validate
 };
 #endif
 const mf_enemy_bank_spec mf_corporate_bank_spec={MF_ENEMY_BANK_CORPORATE,MF_ENEMY_CP_DEFS,MF_ENEMY_CP_BYTES,mf_corporate_load,invalidate,validate};
