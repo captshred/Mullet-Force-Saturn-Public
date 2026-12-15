@@ -5,6 +5,7 @@
 #define MF_ENEMY_RESPAWN_TICKS (8*60)
 #define MF_ENEMY_SPAWN_GRACE 120
 #define MF_ENEMY_DAMAGE 12
+#define MF_HANK_HP 10
 /* Corporate Punk AI 3.0: simulation ticks, frozen by existing hit-stop. */
 #define MF_PUNK_WINDUP_TICKS 14
 #define MF_PUNK_COUNTER_WINDUP_TICKS 10

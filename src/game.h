@@ -5,8 +5,8 @@
 /* Timers count 60 Hz simulation ticks. The texture order is the HKxx
    sequence staged by build-native.sh, including the two detached effects. */
 enum {
-    MF_HANK_RAISE=9, MF_HANK_AIM=24, MF_HANK_SNAP=6, MF_HANK_RECOVERY=15,
-    MF_HANK_COOLDOWN=90, MF_HANK_DOWN=75,
+    MF_HANK_RAISE=9, MF_HANK_AIM=20, MF_HANK_SNAP=6, MF_HANK_RECOVERY=15,
+    MF_HANK_COOLDOWN=65, MF_HANK_DOWN=75,
     MF_HANK_DEFS=19, MF_HANK_BYTES=77920
 };
 #endif
@@ -215,8 +215,8 @@ typedef struct {
 #if MF_ARCADE_HYBRID
     unsigned char dance_floor_entered, dance_floor_light_tick;
     unsigned char stairwell, stair_fade, casino, casino_loading, casino_due, casino_spawned;
-    unsigned char hank_wait;
-    mf_eugene_shot photo; /* Detached from the enemy slot after release. */
+    unsigned char hank_wait[MF_ENEMIES];
+    mf_eugene_shot photo[MF_ENEMIES]; /* Can outlive the firing pose and owner. */
     mf_stair_actor stair_actor[MF_PLAYERS], stair_enemy[MF_ENEMIES];
     mf_stair_flight stair_flight[MF_ENEMIES];
     unsigned stair_rng;

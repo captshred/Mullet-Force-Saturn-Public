@@ -1367,13 +1367,16 @@ static __attribute__((noinline,optimize("Os"))) void casino_progress(mf_game *g)
     for(int i=0;i<MF_ENEMIES && g->casino_spawned<g->casino_due;i++){
         if(g->enemies[i].state!=MF_ENEMY_ABSENT)continue;
         for(int p=0;p<MF_PLAYERS;p++)if(g->hud_target[p]==i+1)g->hud_target[p]=0;
-        g->enemy_class[i]=MF_ENEMY_CORPORATE_PUNK;
+        g->enemy_class[i]=MF_ENEMY_HANK;
+        g->hank_wait[i]=0;
+        /* Retain a departing photo without attributing its hit to the new actor. */
+        g->photo[i].owner=MF_ENEMIES;
         int n=g->casino_spawned++;
         int left=g->camera>=56;
         int x=n==0?1172:g->camera+(left?-32:352);
-        g->punk[i]=(mf_punk_ai){.rng=0x50554e4bu^(unsigned)(7919*n),.lane=n&1?1:-1};
-        g->enemies[i]=(mf_enemy){.x=x*256,.y=(n?190+16*i:204)*256,.hp=MF_ENEMY_MAX_HP,
-            .target=-1,.facing=left?1:-1,.state=MF_ENEMY_IDLE,.grace=MF_ENEMY_SPAWN_GRACE};
+        g->punk[i]=(mf_punk_ai){0};
+        g->enemies[i]=(mf_enemy){.x=x*256,.y=(n?190+16*i:204)*256,.hp=MF_HANK_HP,
+            .target=-1,.facing=left?1:-1,.state=MF_ENEMY_IDLE,.grace=36};
     }
 }
 
@@ -1391,8 +1394,7 @@ __attribute__((noinline,optimize("Os"))) void mf_casino_enter(mf_game *g)
     g->bruce=(mf_bruce){0};
     g->flock=(mf_rat_flock){0};
     g->casino_due=g->casino_spawned=0;
-    g->photo=(mf_eugene_shot){0};
-    g->hank_wait=0;
+
     g->juice_cans[0]=(mf_juice_can){.state=MF_JUICE_CAN_STOCKED};
     g->juice_cans[1]=(mf_juice_can){.state=g->players[1].active?MF_JUICE_CAN_STOCKED:MF_JUICE_CAN_EMPTY};
     for(int i=0;i<MF_ROXIE_GUM_SLOTS;i++)g->roxie_gum[i]=(mf_roxie_gum){0};
@@ -1404,15 +1406,15 @@ __attribute__((noinline,optimize("Os"))) void mf_casino_enter(mf_game *g)
         p->x=(1400-36*i)*256;p->y=(194+22*i)*256;p->facing=-1;
     }
     for(int i=0;i<MF_ENEMIES;i++){
-        g->enemy_class[i]=MF_ENEMY_CORPORATE_PUNK;
+        g->enemy_class[i]=MF_ENEMY_HANK;
+        g->photo[i]=(mf_eugene_shot){0};
+        g->hank_wait[i]=0;
         g->ricky_jump[i]=(mf_ricky_jump){0};
     }
     casino_progress(g);
-    /* Slot zero is the entrance Trevor. Reserve one of the other two
-       slots before any queued camera thresholds can be reached. */
-    g->enemy_class[1]=MF_ENEMY_HANK;
+    /* The original slot-machine Hank is separate from the eight crossings. */
     g->enemies[1]=(mf_enemy){.x=1240*256,.y=223*256,.facing=1,.target=-1,
-        .hp=MF_ENEMY_MAX_HP,.state=MF_ENEMY_IDLE,.grace=30};
+        .hp=MF_HANK_HP,.state=MF_ENEMY_IDLE,.grace=30};
 }
 
 const mf_stair_point mf_stair_nodes[MF_STAIR_EDGES+1]={
@@ -1812,7 +1814,7 @@ int mf_hybrid_stress(mf_game *g)
 static int arcade_enemy_hp(const mf_game *g,int slot)
 {
 #if MF_ARCADE_HYBRID
-    if(g->casino)return MF_ENEMY_MAX_HP;
+    if(g->casino)return MF_HANK_HP;
     if(g->stairwell)return g->enemy_class[slot]==MF_ENEMY_STAIR_RAT?MF_STAIR_RAT_HP:MF_ENEMY_MAX_HP;
 #endif
     (void)slot;
@@ -2264,9 +2266,8 @@ static void ricky_step(mf_game *g,int index)
 }
 #endif
 #if MF_ARCADE_HYBRID
-static void photo_step(mf_game *g)
+static void photo_step(mf_game *g,mf_eugene_shot *s)
 {
-    mf_eugene_shot *s=&g->photo;
     if(!s->life)return;
     int x=(s->x+=s->facing*MF_EUGENE_SHOT_SPEED)/256;
     if(!--s->life || x<g->camera-12 || x>g->camera+331){
@@ -2279,7 +2280,7 @@ static void photo_step(mf_game *g)
         if(living(p) && !p->invulnerable && p->height<16*256 &&
            mf_boxes_overlap(box,mf_player_hurtbox(p))){
             player_take_hit(g,j,MF_EUGENE_FLING_DAMAGE,s->facing);
-            if(g->enemy_class[s->owner]==MF_ENEMY_HANK)hud_contact(g,j,s->owner);
+            if(s->owner<MF_ENEMIES && g->enemies[s->owner].hp>0)hud_contact(g,j,s->owner);
             s->life=0;
             break;
         }
@@ -2294,11 +2295,11 @@ static void hank_step(mf_game *g,int slot)
         return;
     }
     if(e->grace)--e->grace;
-    if(g->hank_wait)--g->hank_wait;
+    if(g->hank_wait[slot])--g->hank_wait[slot];
     if(e->state==MF_ENEMY_HURT){
         e->x+=e->vx;
         e->vx=e->vx*3/4;
-        g->hank_wait=35;
+        g->hank_wait[slot]=35;
         if(!--e->timer)e->state=MF_ENEMY_IDLE;
         return;
     }
@@ -2306,7 +2307,7 @@ static void hank_step(mf_game *g,int slot)
         if(!--e->timer){
             e->state=MF_ENEMY_ACTIVE;
             e->timer=MF_HANK_SNAP;
-            g->photo=(mf_eugene_shot){.x=e->x+19*256*e->facing,.y=e->y,
+            g->photo[slot]=(mf_eugene_shot){.x=e->x+19*256*e->facing,.y=e->y,
                 .facing=e->facing,.life=80,.owner=slot};
             /* Reuse the loaded short contact sample and its existing queue. */
             ++g->beach.hit_events;
@@ -2318,7 +2319,7 @@ static void hank_step(mf_game *g,int slot)
         return;
     }
     if(e->state==MF_ENEMY_RECOVER){
-        if(!--e->timer){e->state=MF_ENEMY_IDLE;g->hank_wait=MF_HANK_COOLDOWN;}
+        if(!--e->timer){e->state=MF_ENEMY_IDLE;g->hank_wait[slot]=MF_HANK_COOLDOWN;}
         return;
     }
     choose_target(g,e,slot);
@@ -2328,19 +2329,32 @@ static void hank_step(mf_game *g,int slot)
     int dx=p->x-e->x,dy=p->y-e->y,d=abs_i(dx);
     if(dx)e->facing=sign(dx);
     int screen=e->x/256-g->camera;
-    if(!e->grace && !g->hank_wait && screen>=24 && screen<=296 &&
+    if(!e->grace && !g->hank_wait[slot] && !g->photo[slot].life && screen>=24 && screen<=296 &&
        abs_i(dy)<=7*256 && d>=40*256 && d<=182*256){
         e->state=MF_ENEMY_WINDUP;
         e->timer=MF_HANK_RAISE+MF_HANK_AIM; /* lock direction */
         return;
     }
-    int step=screen<28?1:screen>292?-1:d>154*256?e->facing:d<87*256?-e->facing:0;
-    if((step<0 && screen<=28)||(step>0 && screen>=292))step=0;
-    if(step || abs_i(dy)>3*256){
+    /* Fan out between attacks. If pinned at a screen edge, pass the
+       target to regain a firing lane instead of retreating offscreen. */
+    static const unsigned char range[MF_ENEMIES]={164,66,115};
+    int tx=p->x/256-g->camera;
+    int side=-e->facing;
+    if((side<0 && tx<76) || (side>0 && tx>244))side=-side;
+    int room=(side<0?tx:320-tx)-28;
+    int distance=clamp(range[slot],0,room);
+    if(slot==2)distance=clamp(room-42,45,115);
+    if(slot==1)distance=clamp(room-84,45,66);
+    int goal=tx+side*distance;
+    int step=abs_i(goal-screen)>3?sign(goal-screen):0;
+    dy+=((slot-1)*5)*256;
+    if((dy<0 && e->y<=MF_CASINO_REAR*256) ||
+       (dy>0 && e->y>=MF_ARCADE_FRONT*256))dy=0;
+    if(step || abs_i(dy)>2*256){
         e->state=MF_ENEMY_WALK;
         e->walk=(e->walk+1)%27;
         e->x+=step*192;
-        if(abs_i(dy)>3*256)e->y+=sign(dy)*128;
+        if(abs_i(dy)>2*256)e->y+=sign(dy)*144;
     }
 }
 #endif
@@ -4002,7 +4016,7 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
                 }
             }else{
                 casino_progress(g);
-                photo_step(g);
+                for(int j=0;j<MF_ENEMIES;j++)photo_step(g,&g->photo[j]);
                 flame_juice_cans(g);
             }
             for(i=0;i<MF_PLAYERS;i++){

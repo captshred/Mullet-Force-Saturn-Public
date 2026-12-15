@@ -1074,12 +1074,13 @@ static void draw_game(void)
     }
     if(!game.in_arcade || (game.casino && mf_enemy_bank_current()==&mf_casino_bank_spec)){
 
-    if(game.casino && game.photo.life){
-        int ground=game.photo.y/256;
+    if(game.casino)for(int slot=0;slot<MF_ENEMIES;slot++){
+        const mf_eugene_shot *photo=&game.photo[slot];
+        if(!photo->life)continue;
+        int ground=photo->y/256;
         jo_sprite_set_palette(3);
-        if(game.photo.facing<0)jo_sprite_enable_horizontal_flip();
-        jo_sprite_draw3D2(MF_SHARED_DEFS+MF_ENEMY_CP_DEFS+2+9,
-            game.photo.x/256-camera-12,ground-73,depth_key(ground,-1));
+        if(photo->facing<0)jo_sprite_enable_horizontal_flip();
+        hank_sprite(9,photo->x/256-camera,ground-57,depth_key(ground,-1));
         jo_sprite_disable_horizontal_flip();
     }
 #endif

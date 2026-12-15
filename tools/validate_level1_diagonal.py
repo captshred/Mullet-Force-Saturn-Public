@@ -375,6 +375,10 @@ def validate_hq_scope():
     import drop_zone_sequence
     import level1_housekeeping
     hank = {
+        "src/combat_config.h",
+        *(f"docs/secret-casino/phase2d/{name}" for name in (
+            "README.md", "saturn-playtest.zip", "encounter.mp4", "entrance.png",
+            "triple.png", "photos.png", "hats.png", "coop.png", "end.png", "restart.png")),
         "docs/secret-casino/phase2c/README.md",
         "docs/secret-casino/phase2c/saturn-playtest.zip",
         "docs/secret-casino/phase2c/encounter.mp4",

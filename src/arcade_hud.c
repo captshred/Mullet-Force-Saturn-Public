@@ -244,7 +244,7 @@ void mf_hud_prepare(mf_hud_cache *cache, const mf_hud_view *view)
                 if(kind==5) {
                     static const uint8_t name[]={4,5,3,6};
                     for(unsigned i=0;i<sizeof(name);i++)cache->combat_next[6+p*24+i]=HUD_TILE_COUNT+5+name[i];
-                    combat_bar(cache->combat_next+41,p*24,12,0,view->target_hp[p],6);
+                    combat_bar(cache->combat_next+41,p*24,12,0,view->target_hp[p],MF_HANK_HP);
                     continue;
                 }
 #endif

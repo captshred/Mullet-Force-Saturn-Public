@@ -575,6 +575,47 @@ static void beach_results(void)
     puts("PASS Dance Party TIME UP outcomes, penalties, late joins, recovery and restart");
 }
 
+static void hank_volley(void)
+{
+    mf_game g;
+    boot(&g,1);
+    mf_casino_enter(&g);
+    g.camera=1060;
+    casino_progress(&g);
+    for(int i=0;i<2;i++){
+        g.players[i].x=(1100+230*i)*256;
+        g.players[i].y=204*256;
+    }
+    for(int i=0;i<3;i++){
+        mf_enemy *e=&g.enemies[i];
+        assert(e->hp==10 && g.enemy_class[i]==MF_ENEMY_HANK);
+        e->x=(1160+55*i)*256;
+        e->y=204*256;
+        e->grace=0;
+        e->target=i&1;
+        e->target_lock=10;
+        enemy_step(&g,i);
+        assert(e->state==MF_ENEMY_WINDUP);
+    }
+    for(int t=0;t<29;t++)for(int i=0;i<3;i++)enemy_step(&g,i);
+    for(int i=0;i<3;i++){
+        assert(g.photo[i].owner==i && g.photo[i].life==80);
+        assert(g.photo[i].facing==((i&1)?1:-1));
+        assert(g.enemies[i].state==MF_ENEMY_ACTIVE);
+    }
+    for(int t=0;t<30;t++)for(int i=0;i<3;i++)photo_step(&g,&g.photo[i]);
+    assert(g.players[0].health==91 && g.players[1].health==91);
+    assert(!g.photo[0].life && !g.photo[1].life && g.photo[2].life);
+    for(int i=0;i<3;i++){
+        while(g.enemies[i].hp)fire_damage(&g,&g.enemies[i],1,0);
+        for(int j=0;j<=i;j++)enemy_step(&g,j);
+        assert(g.enemies[i].state==MF_ENEMY_DYING);
+        if(i)assert(g.enemies[i].timer==g.enemies[i-1].timer+1);
+    }
+    mf_section_init(&g,MF_SECTION_CASINO);
+    for(int i=0;i<3;i++)assert(!g.photo[i].life && !g.hank_wait[i]);
+}
+
 static void hank_combat(void)
 {
     for(int side=-1;side<=1;side+=2){
@@ -594,11 +635,11 @@ static void hank_combat(void)
         e->target=victim;
         e->target_lock=10;
         enemy_step(&g,1);
-        for(int t=33;t;t--){
-            assert(e->state==MF_ENEMY_WINDUP && e->timer==t && !g.photo.life);
+        for(int t=29;t;t--){
+            assert(e->state==MF_ENEMY_WINDUP && e->timer==t && !g.photo[1].life);
             enemy_step(&g,1);
         }
-        assert(g.photo.facing==side && g.photo.life==80 && g.beach.hit_events==1);
+        assert(g.photo[1].facing==side && g.photo[1].life==80 && g.beach.hit_events==1);
         for(int t=6;t;t--){
             assert(e->state==MF_ENEMY_ACTIVE && e->timer==t);
             enemy_step(&g,1);
@@ -607,39 +648,39 @@ static void hank_combat(void)
             assert(e->state==MF_ENEMY_RECOVER && e->timer==t);
             enemy_step(&g,1);
         }
-        assert(e->state==MF_ENEMY_IDLE && g.hank_wait==90);
-        mf_eugene_shot shot=g.photo;
+        assert(e->state==MF_ENEMY_IDLE && g.hank_wait[1]==65);
+        mf_eugene_shot shot=g.photo[1];
         int hp=g.enemies[0].hp;
         g.enemies[0].x=e->x+side*50*256;
         g.enemies[0].y=e->y;
-        for(int t=0;t<40;t++)photo_step(&g);
-        assert(!g.photo.life && g.players[victim].health==100-MF_EUGENE_FLING_DAMAGE);
-        assert(g.players[1-victim].health==100 && g.enemies[0].hp==hp && e->hp==6);
-        g.photo=shot;
+        for(int t=0;t<40;t++)photo_step(&g,&g.photo[1]);
+        assert(!g.photo[1].life && g.players[victim].health==100-MF_EUGENE_FLING_DAMAGE);
+        assert(g.players[1-victim].health==100 && g.enemies[0].hp==hp && e->hp==10);
+        g.photo[1]=shot;
         for(int j=0;j<2;j++){
             g.players[j].invulnerable=0;
             g.players[j].height=24*256;
         }
-        for(int t=0;t<50;t++)photo_step(&g);
-        assert(!g.photo.life && g.players[victim].health==100-MF_EUGENE_FLING_DAMAGE);
-        g.photo=shot;g.photo.life=1;
-        photo_step(&g);
-        assert(!g.photo.life);
-        g.photo=shot;
+        for(int t=0;t<50;t++)photo_step(&g,&g.photo[1]);
+        assert(!g.photo[1].life && g.players[victim].health==100-MF_EUGENE_FLING_DAMAGE);
+        g.photo[1]=shot;g.photo[1].life=1;
+        photo_step(&g,&g.photo[1]);
+        assert(!g.photo[1].life);
+        g.photo[1]=shot;
         mf_player *p=&g.players[0];
         recover_player(&g,0,1);p->y=e->y;
         p->x=e->x-side*36*256;p->height=0;p->attack=6;p->facing=side;
         player_hits(&g,p);
-        assert(e->hp==5 && e->state==MF_ENEMY_HURT && mf_hud_enemy_slot(&g,0)==1);
+        assert(e->hp==9 && e->state==MF_ENEMY_HURT && mf_hud_enemy_slot(&g,0)==1);
         for(int t=0;t<16;t++)enemy_step(&g,1);
         assert(e->state==MF_ENEMY_IDLE);
         p->x=e->x-side*36*256;p->hit_mask=0;e->hp=1;
         player_hits(&g,p);
         assert(e->state==MF_ENEMY_DYING);
-        photo_step(&g);
-        assert(g.photo.x==shot.x+side*MF_EUGENE_SHOT_SPEED);
+        photo_step(&g,&g.photo[1]);
+        assert(g.photo[1].x==shot.x+side*MF_EUGENE_SHOT_SPEED);
         mf_section_init(&g,MF_SECTION_CASINO);
-        assert(!g.photo.life && g.enemies[1].hp==6);
+        assert(!g.photo[1].life && g.enemies[1].hp==10);
     }
     puts("PASS Hank both directions, timed release, hit, jump, KO, detached photo, restart");
 }
@@ -675,14 +716,14 @@ static void casino_play(int coop)
         assert(g.players[i].health==83-i && g.players[i].x==(1400-i*36)*256);
         assert(g.players[i].facing==-1);
     }
-    assert(live_enemies(&g)==2 && g.enemy_class[0]==MF_ENEMY_CORPORATE_PUNK && g.enemy_class[1]==MF_ENEMY_HANK);
+    assert(live_enemies(&g)==2 && g.enemy_class[0]==MF_ENEMY_HANK && g.enemy_class[1]==MF_ENEMY_HANK);
     int hp=g.players[0].health+g.players[1].health;
     for(int t=0;t<700 && hp==g.players[0].health+g.players[1].health;t++)
         mf_game_step_coop(&g,none,none);
     assert(hp>g.players[0].health+g.players[1].health);
-    /* Restart, then beat Trevor with player inputs at contact range. */
+    /* Restart, then beat Hank with player inputs at contact range. */
     mf_section_init(&g,MF_SECTION_CASINO);
-    assert(g.camera==1120 && g.enemies[0].hp==6 && g.players[0].x==1400*256);
+    assert(g.camera==1120 && g.enemies[0].hp==10 && g.players[0].x==1400*256);
     g.god_mode=1;
     for(int t=0;t<1400 && g.enemies[0].hp>0;t++){
         unsigned keys[2]={0};
@@ -723,7 +764,7 @@ static void casino_play(int coop)
         for(int t=0;t<85;t++)mf_game_step_coop(&g,none,none);
         assert(g.casino_spawned==(ko<6?3+ko:8));
     }
-    assert(trevors==8 && hanks==1 && !live_enemies(&g) && g.score==score+9*MF_ENEMY_DEFEAT_SCORE);
+    assert(trevors==0 && hanks==9 && !live_enemies(&g) && g.score==score+9*MF_ENEMY_DEFEAT_SCORE);
     for(int pass=0;pass<2;pass++){
         for(int t=0;t<1000;t++){
             unsigned k=pass?MF_RIGHT:MF_LEFT;
@@ -739,7 +780,7 @@ static void casino_play(int coop)
         mf_section_init(&g,MF_SECTION_CASINO);
         assert(g.casino && !g.stairwell && g.camera==1120 && g.players[1].active==coop);
     }
-    printf("PASS casino %dP door, fade, carry, Trevor combat, free scroll, warps and restart\n",coop+1);
+    printf("PASS casino %dP door, fade, carry, Hank combat, free scroll, warps and restart\n",coop+1);
 }
 
 static void casino_supplies(int coop)
@@ -1828,7 +1869,7 @@ int main(void)
     zones(0);zones(1);joining();combat();player_contacts();
 #if MF_ARCADE_HYBRID
     beach_results();
-    hank_combat();casino_play(0);casino_play(1);casino_supplies(0);casino_supplies(1);casino_parity();
+    hank_volley();hank_combat();casino_play(0);casino_play(1);casino_supplies(0);casino_supplies(1);casino_parity();
     stairwell_transition(0); stairwell_transition(1); stairwell_rear_boundary(); stairwell_traversal(); stairwell_entrances(); stairwell_projection();
     stairwell_moves(); stairwell_vertical_contacts(); stairwell_enemy_progress();
     stairwell_retries(); stairwell_pace(); stairwell_rail_limits(); stairwell_stress();
