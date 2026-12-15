@@ -130,6 +130,20 @@ def eugene_payloads():
     assert colors[0] == 0 and min(colors[1:]) >= 0x8000 and len(set(colors)) == 256
     assert sha256(casino).hexdigest() == "e8b43fea5e4265d99c75e36dbb66541f179791d1171cd769bdeee97a7f005982"
     files["COMBAT/CASINO.BIN"] = casino
+    hank = ARCADE_ASSETS.parents[1] / "docs/secret-casino/tourist/hank"
+    poses = ["HANKB", "walk/HANKW1", "walk/HANKW6", "walk/HANKW3",
+             *(f"snap/HSNAP{i}" for i in range(1,5)), "snap/HFLASH", "snap/HPHOTO",
+             "hurt/HHIT1", "hurt/HHIT2", "hurt/HSTAG", "hurt/HLAND", "hurt/HDOWN",
+             *(f"hurt/HHAT{i}" for i in range(1,5))]
+    total = 0
+    for index,pose in enumerate(poses):
+        data = (hank / (pose+".TGA")).read_bytes()
+        w,h = struct.unpack_from("<HH", data, 12)
+        assert w%8 == h%2 == 0 and len(data)==786+w*h and data[16]==8
+        assert data[18:786] == (hank/"HANKB.TGA").read_bytes()[18:786]
+        total += (w*h+31)&~31
+        files[f"COMBAT/HK{index:02}.TGA"] = data
+    assert total == 77920
     files.update(import_module("validate-dj-stage").payloads())
     victory = root.parent / "bruce-victory"
     report = json.loads((victory / "manifest.json").read_text())

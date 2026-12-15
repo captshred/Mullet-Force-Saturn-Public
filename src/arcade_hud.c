@@ -66,15 +66,20 @@ void mf_hud_upload(volatile uint16_t *character_vram, volatile uint16_t *cram)
             }
 #endif
 #if MF_EUGENE_COMBAT
-    static const uint8_t eugene_glyphs[4][6]={
+    static const uint8_t enemy_glyphs[][6]={
         {31,24,30,24,24,31}, {27,27,27,27,27,14},
-        {15,24,24,27,27,15}, {27,31,31,27,27,27}
+        {15,24,24,27,27,15}, {27,31,31,27,27,27},
+#if MF_ARCADE_HYBRID
+        /* H, A and K. Hank reuses Eugene's N. */
+        {27,27,31,27,27,27}, {14,27,27,31,27,27}, {27,26,28,28,26,27}
+#endif
     };
-    _Static_assert(HUD_TILE_COUNT+9<=128,"Eugene glyphs overlap stock font");
-    for(unsigned letter=0;letter<4;letter++)
+    enum { LETTERS=sizeof(enemy_glyphs)/sizeof(enemy_glyphs[0]) };
+    _Static_assert(HUD_TILE_COUNT+5+LETTERS<=128,"Enemy glyphs overlap stock font");
+    for(unsigned letter=0;letter<LETTERS;letter++)
         for(unsigned row=0;row<8;row++)
             for(unsigned pair=0;pair<4;pair++) {
-                unsigned mask=row<6?eugene_glyphs[letter][row]<<2:0;
+                unsigned mask=row<6?enemy_glyphs[letter][row]<<2:0;
                 unsigned left=mask&(128u>>(pair*2))?MF_HUD_EUGENE_INK:0;
                 unsigned right=mask&(64u>>(pair*2))?MF_HUD_EUGENE_INK:0;
                 character_vram[(HUD_TILE_COUNT+5+letter)*32+row*4+pair]=(left<<8)|right;
@@ -235,6 +240,14 @@ void mf_hud_prepare(mf_hud_cache *cache, const mf_hud_view *view)
                 }
 #endif
 #if MF_EUGENE_COMBAT
+#if MF_ARCADE_HYBRID
+                if(kind==5) {
+                    static const uint8_t name[]={4,5,3,6};
+                    for(unsigned i=0;i<sizeof(name);i++)cache->combat_next[6+p*24+i]=HUD_TILE_COUNT+5+name[i];
+                    combat_bar(cache->combat_next+41,p*24,12,0,view->target_hp[p],6);
+                    continue;
+                }
+#endif
                 if(kind==4) {
                     static const uint8_t name[]={0,1,2,0,3,0};
                     for(unsigned i=0;i<sizeof(name);i++)cache->combat_next[6+p*24+i]=HUD_TILE_COUNT+5+name[i];

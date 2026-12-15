@@ -71,13 +71,27 @@ static int validate(int first)
 #if MF_ARCADE_HYBRID
 int mf_load_casino_can(int first);
 int mf_load_area_juice(int expected);
+jo_palette *mf_casino_colors(void);
 static int casino_load(jo_palette *palette)
 {
     int first=MF_SHARED_DEFS+MF_ENEMY_CP_DEFS;
-    return mf_corporate_load(palette) && mf_load_casino_can(first) && mf_load_area_juice(first+1);
+    if(!mf_corporate_load(palette) || !mf_load_casino_can(first) || !mf_load_area_juice(first+1))return 0;
+    jo_palette *colors=mf_casino_colors();
+    if(!colors || colors->id!=3)return 0;
+    jo_set_tga_default_palette(colors);
+    for(int i=0;i<MF_HANK_DEFS;i++){
+        char name[]="HK00.TGA";
+        name[2]+=(i/10);
+        name[3]+=(i%10);
+        int id=jo_sprite_add_tga("COMBAT",name,1);
+        jo_set_tga_default_palette(JO_NULL);
+        if(id!=first+2+i || __jo_sprite_pic[id].color_mode!=COL_256)return 0;
+    }
+    return 1;
 }
 const mf_enemy_bank_spec mf_casino_bank_spec={
-    MF_ENEMY_BANK_CASINO,MF_ENEMY_CP_DEFS+2,MF_ENEMY_CP_BYTES+32*48*2+MF_PICKUP_BYTES,casino_load,invalidate,validate
+    MF_ENEMY_BANK_CASINO,MF_ENEMY_CP_DEFS+2+MF_HANK_DEFS,
+    MF_ENEMY_CP_BYTES+32*48*2+MF_PICKUP_BYTES+MF_HANK_BYTES,casino_load,invalidate,validate
 };
 #endif
 const mf_enemy_bank_spec mf_corporate_bank_spec={MF_ENEMY_BANK_CORPORATE,MF_ENEMY_CP_DEFS,MF_ENEMY_CP_BYTES,mf_corporate_load,invalidate,validate};

@@ -587,12 +587,16 @@ static int boss_load(jo_palette *shared)
 static void invalidate(void){}
 static int validate(int id){return id==MF_ENEMY_PREFIX_DEFS;}
 #if MF_ARCADE_HYBRID
-void jo_set_tga_default_palette(jo_palette *p){assert(!p);}
+void jo_set_tga_default_palette(jo_palette *p){assert(!p || p==&flash);}
 int jo_sprite_add_tga(void *root,const char *name,int transparent)
 {
     unsigned char hdr[18];
     char path[100];
-    assert(!root && transparent==1 && !bank_mock_ptmr);
+    assert(transparent==1 && !bank_mock_ptmr);
+    if(root){
+        assert(!strcmp(root,"COMBAT"));
+        snprintf(path,sizeof(path),"build/cd/COMBAT/%s",name);
+    }else
     snprintf(path,sizeof(path),"assets/corporate-punk-%s/%s",name[1]=='P'?"lighting":"hq-combat",name);
     FILE *f=fopen(path,"rb");
     assert(f && fread(hdr,1,sizeof(hdr),f)==sizeof(hdr) && hdr[16]==8);
@@ -777,8 +781,8 @@ int main(void)
         swap(&mf_stair_bank_spec);
         if(!n)printf("Stair %u B %d defs. Shared %u B %d defs.\n",end-65536,last+1,MF_SHARED_BYTES,MF_SHARED_DEFS);
         swap(&mf_casino_bank_spec);
-        assert(!mf_stair_texture[MF_STAIR_DOOR] && mf_enemy_bank_bytes()==37632);
-        assert(last+1==MF_SHARED_DEFS+16 && end==65536+MF_SHARED_BYTES+37632);
+        assert(!mf_stair_texture[MF_STAIR_DOOR] && mf_enemy_bank_bytes()==37632+77920);
+        assert(last+1==MF_SHARED_DEFS+16+19 && end==65536+MF_SHARED_BYTES+37632+77920);
         mf_game room={0};
         room.enemies[0].state=MF_ENEMY_IDLE;
         jo_sprite_set_palette(4);

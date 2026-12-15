@@ -117,6 +117,9 @@ static void hud_draw(void)
                 if(game.enemy_class[slot]==MF_ENEMY_ROXIE)state.target[p]=4;
 #if MF_EUGENE_COMBAT
                 if(game.enemy_class[slot]==MF_ENEMY_EUGENE)state.target[p]=5;
+#if MF_ARCADE_HYBRID
+                if(game.enemy_class[slot]==MF_ENEMY_HANK)state.target[p]=6;
+#endif
 #endif
 #endif
                 state.target_hp[p]=game.enemies[slot].hp;
@@ -956,6 +959,42 @@ static void stair_display(unsigned now,int active)
 #endif
 #endif
 
+#if MF_ARCADE_HYBRID
+/* HK00..18 live immediately after the two casino pickups. */
+static void hank_sprite(int pose,int x,int y,int z)
+{
+    int id=MF_SHARED_DEFS+MF_ENEMY_CP_DEFS+2+pose;
+    jo_sprite_draw3D2(id,x-jo_sprite_get_width(id)/2,y-jo_sprite_get_height(id),z);
+}
+static void draw_hank(const mf_enemy *e,int x,int y)
+{
+    int pose=0,t=e->timer,d=e->facing,z=depth_key(y,0);
+    jo_sprite_set_palette(3);
+    switch(e->state){
+    case MF_ENEMY_WALK: pose=1+e->walk/9;break;
+    case MF_ENEMY_WINDUP: pose=t>MF_HANK_AIM?4:5;break;
+    case MF_ENEMY_ACTIVE:
+        pose=6;
+        hank_sprite(8,x+2*d,y-54,z-1);
+        break;
+    case MF_ENEMY_RECOVER: pose=7;break;
+    case MF_ENEMY_HURT: pose=t>9?10:11;break;
+    case MF_ENEMY_DYING:{
+        int age=MF_HANK_DOWN-1-t;
+        pose=age<9?12:age<15?13:14;
+        if(age>=9){
+            int u=age-9;
+            if(u>30)u=30;
+            int h=4+((30-u)*(65*30+201*u))/900;
+            hank_sprite(15+u/10,x-d*(36+3*u),y-h,z-1);
+        }
+        x-=d*(age<9?10:age<15?33:49);
+        break;
+    }
+    }
+    hank_sprite(pose,x,y,z);
+}
+#endif
 static void draw_game(void)
 {
     MF_PERF_BEGIN(render_start);
@@ -1034,6 +1073,15 @@ static void draw_game(void)
 #if MF_ARCADE_HYBRID
     }
     if(!game.in_arcade || (game.casino && mf_enemy_bank_current()==&mf_casino_bank_spec)){
+
+    if(game.casino && game.photo.life){
+        int ground=game.photo.y/256;
+        jo_sprite_set_palette(3);
+        if(game.photo.facing<0)jo_sprite_enable_horizontal_flip();
+        jo_sprite_draw3D2(MF_SHARED_DEFS+MF_ENEMY_CP_DEFS+2+9,
+            game.photo.x/256-camera-12,ground-73,depth_key(ground,-1));
+        jo_sprite_disable_horizontal_flip();
+    }
 #endif
     for(j=0;j<MF_ENEMIES;j++) {
         mf_enemy *e=&game.enemies[j];int frame=mf_enemy_frame(&game,j);
@@ -1045,16 +1093,23 @@ static void draw_game(void)
         draw_shadow(x,y,0);
 #endif
         if(e->facing<0)jo_sprite_enable_horizontal_flip();
-        jo_sprite_set_palette(e->fire_flash?burn_palette.id:enemy_palette.id);i=enemy[frame];
-        #if MF_RICKY_ENEMY
-        if(game.enemy_class[j]==MF_ENEMY_RICKY)mf_ricky_draw(&game,j,x,y,depth_key(y,0));
-        else
-        #endif
-        #if MF_CORPORATE_PUNK
-        if(!mf_corporate_draw(&game,j,x,y,depth_key(y,0)))
-        #endif
-        jo_sprite_draw3D2(i,x-(e->facing>0?enemy_anchor[frame][0]:jo_sprite_get_width(i)-enemy_anchor[frame][0]),
-                         y-enemy_anchor[frame][1]-MF_CORPORATE_PUNK,depth_key(y,0));
+#if MF_ARCADE_HYBRID
+        if(game.casino && game.enemy_class[j]==MF_ENEMY_HANK){
+            draw_hank(e,x,y);
+        }else
+#endif
+        {
+            jo_sprite_set_palette(e->fire_flash?burn_palette.id:enemy_palette.id);i=enemy[frame];
+            #if MF_RICKY_ENEMY
+            if(game.enemy_class[j]==MF_ENEMY_RICKY)mf_ricky_draw(&game,j,x,y,depth_key(y,0));
+            else
+            #endif
+            #if MF_CORPORATE_PUNK
+            if(!mf_corporate_draw(&game,j,x,y,depth_key(y,0)))
+            #endif
+            jo_sprite_draw3D2(i,x-(e->facing>0?enemy_anchor[frame][0]:jo_sprite_get_width(i)-enemy_anchor[frame][0]),
+                             y-enemy_anchor[frame][1]-MF_CORPORATE_PUNK,depth_key(y,0));
+        }
         jo_sprite_disable_horizontal_flip();
         if(e->burn && e->hp>0){
             jo_sprite_set_palette(fire_palette.id);

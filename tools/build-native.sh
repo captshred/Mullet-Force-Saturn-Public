@@ -337,6 +337,9 @@ if [[ ${MF_NOAH_RUN:-0} == 1 ]]; then
     sha256sum assets/noah-run/* assets/mullet-juice/* assets/heavy-knockback/* assets/mega-arcade/* >> build/SOURCE-SHA256SUMS.txt
 fi
 if [[ $eugene_combat == 1 ]]; then
+    hank=docs/secret-casino/tourist/hank
+    hank_frames=("$hank"/{HANKB,walk/HANKW{1,6,3},snap/{HSNAP{1..4},HFLASH,HPHOTO},hurt/{HHIT{1,2},HSTAG,HLAND,HDOWN,HHAT{1..4}}}.TGA)
+    sha256sum "${hank_frames[@]}" >> build/SOURCE-SHA256SUMS.txt
     sha256sum assets/eugene/EUGENE[01].BIN tools/pack-eugene.py \
       assets/bruce-victory/{YOUWIN.SEQ,CHUG.TON,manifest.json} tools/pack-bruce-victory-chug.py \
       assets/arcade-death-vocals/{DEATHVOX.TON,manifest.json} tools/pack-arcade-death-vocals.py \
@@ -546,6 +549,9 @@ if [[ ${MF_NOAH_RUN:-0} == 1 ]]; then
             cp assets/eugene/EUGENE[01].BIN assets/arcade-death-vocals/DEATHVOX.TON \
               assets/arcade-dance-floor/{ARHYBRID,DJWALL,DJSTAGE,DJSHINE,NEONBALL,VPOSE}.BIN build/cd/COMBAT/
             cp assets/arcade-dance-floor/BALLHIT.TON assets/stairwell/{STARMAT,STARWAL}.BIN assets/casino/CASINO.BIN build/cd/COMBAT/
+            for index in "${!hank_frames[@]}"; do
+                cp "${hank_frames[index]}" "build/cd/COMBAT/$(printf 'HK%02d.TGA' "$index")"
+            done
             cp assets/bruce-victory/CHUG.TON build/cd/COMBAT/
             cp assets/dance-metal/DANCELD.TON assets/music-rebalance/YOUWIN.SEQ \
               assets/music-sustain/DANCELP.SEQ assets/stairwell/SNEAKY.SEQ build/cd/COMBAT/

@@ -22,6 +22,11 @@ int mf_load_area_juice(int expected);
 static int ids[MF_ROXIE_DEFS], resident;
 static jo_palette *base_palette,*flash_palette;
 
+#if MF_ARCADE_HYBRID
+/* Palette 3 has mutually exclusive owners in the three area banks. */
+jo_palette *mf_casino_colors(void){return flash_palette;}
+#endif
+
 void mf_roxie_palette(jo_palette *base,jo_palette *flash)
 {
     base_palette=base;

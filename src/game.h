@@ -2,6 +2,13 @@
 #define MF_GAME_H
 #if MF_ARCADE_HYBRID
 #include "stairwell.h"
+/* Timers count 60 Hz simulation ticks. The texture order is the HKxx
+   sequence staged by build-native.sh, including the two detached effects. */
+enum {
+    MF_HANK_RAISE=9, MF_HANK_AIM=24, MF_HANK_SNAP=6, MF_HANK_RECOVERY=15,
+    MF_HANK_COOLDOWN=90, MF_HANK_DOWN=75,
+    MF_HANK_DEFS=19, MF_HANK_BYTES=77920
+};
 #endif
 #include "input.h"
 #ifndef MF_MEGA_ARCADE
@@ -111,7 +118,7 @@ typedef struct {
     int dir,tap_dir,window,released,ready,anim;
     unsigned previous;
 } mf_dash_state;
-enum { MF_ENEMY_CORPORATE_PUNK, MF_ENEMY_SPECIAL, MF_ENEMY_RICKY, MF_ENEMY_ROXIE, MF_ENEMY_EUGENE, MF_ENEMY_STAIR_RAT };
+enum { MF_ENEMY_CORPORATE_PUNK, MF_ENEMY_SPECIAL, MF_ENEMY_RICKY, MF_ENEMY_ROXIE, MF_ENEMY_EUGENE, MF_ENEMY_STAIR_RAT, MF_ENEMY_HANK };
 enum { MF_PUNK_BRAWLER, MF_PUNK_FLANKER, MF_PUNK_AMBUSHER, MF_PUNK_OPPORTUNIST };
 enum { MF_PUNK_APPROACH, MF_PUNK_PREP, MF_PUNK_RUSH, MF_PUNK_CLOSE };
 typedef struct {
@@ -208,6 +215,8 @@ typedef struct {
 #if MF_ARCADE_HYBRID
     unsigned char dance_floor_entered, dance_floor_light_tick;
     unsigned char stairwell, stair_fade, casino, casino_loading, casino_due, casino_spawned;
+    unsigned char hank_wait;
+    mf_eugene_shot photo; /* Detached from the enemy slot after release. */
     mf_stair_actor stair_actor[MF_PLAYERS], stair_enemy[MF_ENEMIES];
     mf_stair_flight stair_flight[MF_ENEMIES];
     unsigned stair_rng;
