@@ -144,6 +144,20 @@ def eugene_payloads():
         total += (w*h+31)&~31
         files[f"COMBAT/HK{index:02}.TGA"] = data
     assert total == 77920
+    vic = hank.parents[1] / "slic-vic"
+    frames = ["midpoint/SVC", *(f"walk-revised/SVW{i}" for i in (1,2,4,3)),
+              *("attacks-revised/V"+n for n in "K1 K2 K3 K4 S1 S2 S3H S3M".split()),
+              *(f"hurt/VH{i}" for i in (1,4,5)),
+              *("attacks/V"+n for n in ("Trail","Beer","Glass","Flash"))]
+    total = 0
+    for index,pose in enumerate(frames):
+        data = (vic / (pose+".TGA")).read_bytes()
+        w,h = struct.unpack_from("<HH", data, 12)
+        assert w%8 == 0 and len(data)==786+w*h and data[16]==8
+        assert data[18:786] == (vic/"midpoint/SVC.TGA").read_bytes()[18:786]
+        total += (w*h+31)&~31
+        files[f"COMBAT/SV{index:02}.TGA"] = data
+    assert total == 88032
     files.update(import_module("validate-dj-stage").payloads())
     victory = root.parent / "bruce-victory"
     report = json.loads((victory / "manifest.json").read_text())

@@ -72,6 +72,7 @@ static int validate(int first)
 int mf_load_casino_can(int first);
 int mf_load_area_juice(int expected);
 jo_palette *mf_casino_colors(void);
+jo_palette *mf_vic_colors(void);
 static int casino_load(jo_palette *palette)
 {
     int first=MF_SHARED_DEFS;
@@ -80,22 +81,32 @@ static int casino_load(jo_palette *palette)
     jo_palette *colors=mf_casino_colors();
     if(!colors || colors->id!=3)return 0;
     jo_set_tga_default_palette(colors);
-    for(int i=0;i<MF_HANK_DEFS;i++){
+    for(int j=0;j<MF_HANK_DEFS+MF_VIC_DEFS;j++){
         char name[]="HK00.TGA";
+        int i=j;
+        if(j>=MF_HANK_DEFS){
+            i-=MF_HANK_DEFS;
+            name[0]='S';name[1]='V';
+            if(!i){
+                colors=mf_vic_colors();
+                if(!colors || colors->id!=5)return 0;
+                jo_set_tga_default_palette(colors);
+            }
+        }
         name[2]+=(i/10);
         name[3]+=(i%10);
         int id=jo_sprite_add_tga("COMBAT",name,1);
         jo_set_tga_default_palette(JO_NULL);
-        if(id!=MF_CASINO_HANK_FIRST+i || __jo_sprite_pic[id].color_mode!=COL_256)return 0;
+        if(id!=MF_CASINO_HANK_FIRST+j || __jo_sprite_pic[id].color_mode!=COL_256)return 0;
     }
     return 1;
 }
-#define CASINO_BYTES (32u*48*2+MF_PICKUP_BYTES+MF_HANK_BYTES)
+#define CASINO_BYTES (32u*48*2+MF_PICKUP_BYTES+MF_HANK_BYTES+MF_VIC_BYTES)
 static int casino_validate(int first)
 {
     unsigned end=0x10000u+MF_SHARED_BYTES;
     if(cp_resident || first!=MF_SHARED_DEFS)return 0;
-    for(int id=first;id<MF_CASINO_HANK_FIRST+MF_HANK_DEFS;id++){
+    for(int id=first;id<MF_CASINO_HANK_FIRST+MF_HANK_DEFS+MF_VIC_DEFS;id++){
         int indexed=id>=MF_CASINO_HANK_FIRST;
         if(__jo_sprite_pic[id].color_mode!=(indexed?COL_256:COL_32K) ||
            (unsigned long)jo_sprite_get_raw_data(id)-JO_VDP1_VRAM!=end)return 0;
@@ -105,7 +116,7 @@ static int casino_validate(int first)
     return end==0x10000u+MF_SHARED_BYTES+CASINO_BYTES;
 }
 const mf_enemy_bank_spec mf_casino_bank_spec={
-    MF_ENEMY_BANK_CASINO,MF_CASINO_PROP_DEFS+MF_HANK_DEFS,
+    MF_ENEMY_BANK_CASINO,MF_CASINO_PROP_DEFS+MF_HANK_DEFS+MF_VIC_DEFS,
     CASINO_BYTES,casino_load,invalidate,casino_validate
 };
 #endif

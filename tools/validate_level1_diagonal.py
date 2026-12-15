@@ -474,8 +474,15 @@ def validate_hq_scope():
         "docs/secret-casino/tourist/lineup.png",
         "docs/secret-casino/tourist/tourist.png",
     }
+    # Phase 3C ships indexed frames plus the review sheets and the disc capture.
+    vic = {name for name in changed if name.startswith("docs/secret-casino/slic-vic/")
+           and name.endswith((".TGA", ".png", ".gif", ".md"))}
+    vic.update("docs/secret-casino/phase3c/" + name for name in (
+        "README.md", "saturn-playtest.zip", "encounter.mp4", "entrance.png",
+        "opening.png", "mixed.png", "kick.png", "shatter.png", "miss.png",
+        "coop.png", "down.png", "complete.png", "volley.png"))
     scope = (
-        hank | HQ_DELTA | dance_metal | STAIRWELL_DELTA | DJ_STAGE_INSTALL | DJ_STAGE_TOOLING | bruce_scope() | drop_zone_sequence.SCOPE
+        vic | hank | HQ_DELTA | dance_metal | STAIRWELL_DELTA | DJ_STAGE_INSTALL | DJ_STAGE_TOOLING | bruce_scope() | drop_zone_sequence.SCOPE
         | level1_housekeeping.SCOPE | ARCADE_ENEMY_BANK_PHASE_B_DELTA | ROXIE_COMBAT_PHASE_C_DELTA | EUGENE_COMBAT_PHASE_B_DELTA | ARCADE_EXPANSION_DELTA | CLOSED_HAT_DELTA
         | ARCADE_HYBRID_PHASE1A_DELTA | ARCADE_DEATH_VOCALS_PHASE1A_DELTA | DANCE_FLOOR_PHASE3A_DELTA | DANCE_FLOOR_PHASE3B_DELTA | BRUCE_VICTORY_CHUG_DELTA
     )

@@ -587,7 +587,14 @@ static int boss_load(jo_palette *shared)
 static void invalidate(void){}
 static int validate(int id){return id==MF_ENEMY_PREFIX_DEFS;}
 #if MF_ARCADE_HYBRID
-void jo_set_tga_default_palette(jo_palette *p){assert(!p || p==&flash);}
+static unsigned short vic_data[256];
+static jo_palette vic_palette={5,vic_data};
+jo_palette *mf_vic_colors(void){return &vic_palette;}
+void mf_restore_burn_colors(void){vic_data[0]=0;}
+void jo_set_tga_default_palette(jo_palette *p){
+    assert(!p || p==&flash || p==&vic_palette);
+    if(p==&vic_palette)vic_data[0]=1;
+}
 int jo_sprite_add_tga(void *root,const char *name,int transparent)
 {
     unsigned char hdr[18];
@@ -781,9 +788,9 @@ int main(void)
         swap(&mf_stair_bank_spec);
         if(!n)printf("Stair %u B %d defs. Shared %u B %d defs.\n",end-65536,last+1,MF_SHARED_BYTES,MF_SHARED_DEFS);
         swap(&mf_casino_bank_spec);
-        assert(!mf_stair_texture[MF_STAIR_DOOR] && mf_enemy_bank_bytes()==4608+77920);
-        assert(last+1==MF_SHARED_DEFS+2+19 && end==65536+MF_SHARED_BYTES+4608+77920);
-        assert(last+1==162 && end-65536==348448);
+        assert(!mf_stair_texture[MF_STAIR_DOOR] && mf_enemy_bank_bytes()==4608+77920+88032);
+        assert(last+1==MF_SHARED_DEFS+2+19+20 && end==65536+MF_SHARED_BYTES+4608+77920+88032);
+        assert(vic_data[0] && last+1==182 && end-65536==436480);
         assert(MF_CASINO_HANK_FIRST==MF_SHARED_DEFS+2);
         mf_game room={0};
         room.enemies[0].state=MF_ENEMY_IDLE;
@@ -793,15 +800,16 @@ int main(void)
         swap(&mf_arcade_bank_spec);
         assert(last+1==226);
         swap(&mf_casino_bank_spec);
-        assert(last+1==162 && end-65536==348448);
+        assert(vic_data[0] && last+1==182 && end-65536==436480);
         swap(&mf_corporate_bank_spec);
+        assert(!vic_data[0]);
         start=draws;
         jo_sprite_set_palette(4);
         assert(mf_corporate_draw(&room,0,52,204,300) && draws==start+4);
         swap(&street);
         assert(last+1==189);
     }
-    puts("PASS 48 casino cycle swaps, 348448 bytes / 162 definitions, Trevor restored outside casino");
+    puts("PASS 48 casino cycle swaps, 436480 bytes / 182 definitions, Trevor restored outside casino");
     puts("PASS fenced stairwell material bank, shared prefix, and arcade/exterior checkpoint reloads");
 #endif
     assert(!memcmp(preserved,__jo_sprite_def,sizeof(preserved)) && colors[2][0]==0x4444);

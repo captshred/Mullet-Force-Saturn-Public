@@ -136,6 +136,7 @@ static mf_hitbox enemy_slot_hurtbox(const mf_game *g,int slot)
 {
     const mf_enemy *e=&g->enemies[slot];
 #if MF_ARCADE_HYBRID
+    if(g->casino && g->enemy_class[slot]==MF_ENEMY_SLIC_VIC)return hurtbox(e->x/256,e->y/256,0,10,7,92);
     if(g->stairwell) {
         if(stair_rat(g,slot))
             return hurtbox(e->x>>8,e->y>>8,g->stair_flight[slot].z/MF_STAIR_RAT_Z_UNIT,14,8,24);
@@ -353,9 +354,6 @@ static int occupied_enemy_slots(const mf_game *g)
 }
 int mf_enemy_limit(const mf_game *g)
 {
-#if MF_ARCADE_HYBRID
-    if(g->casino)return MF_ENEMIES;
-#endif
     return g->players[0].active && g->players[1].active?3:2;
 }
 static int enemy_engaged(const mf_game *g,int index,int target)
@@ -367,7 +365,7 @@ static int enemy_engaged(const mf_game *g,int index,int target)
 #if MF_LEVEL1_PROGRESSION
 static void hud_contact(mf_game *g,int player,int slot)
 {
-    if(g->enemy_class[slot]!=MF_ENEMY_HANK && g->enemy_class[slot]!=MF_ENEMY_CORPORATE_PUNK && g->enemy_class[slot]!=MF_ENEMY_RICKY
+    if(g->enemy_class[slot]!=MF_ENEMY_SLIC_VIC && g->enemy_class[slot]!=MF_ENEMY_HANK && g->enemy_class[slot]!=MF_ENEMY_CORPORATE_PUNK && g->enemy_class[slot]!=MF_ENEMY_RICKY
 #if MF_ROXIE_COMBAT
        && g->enemy_class[slot]!=MF_ENEMY_ROXIE
 #if MF_EUGENE_COMBAT
@@ -595,8 +593,9 @@ static void stage_defeat(mf_game *g,int index,int owner)
 {
     /* Called only at the live-HP -> DYING edge, never from despawn/respawn. */
 #if MF_ARCADE_HYBRID
-    if(g->casino && g->enemy_class[index]==MF_ENEMY_HANK){
+    if(g->casino){
         g->enemies[index].timer=MF_HANK_DOWN;
+        ++g->casino_kos;
         ++g->stage_kills;
         return;
     }
@@ -1081,6 +1080,9 @@ static void encounter_clear(mf_game *g)
 
 static void encounter_solo_limit(mf_game *g)
 {
+#if MF_ARCADE_HYBRID
+    if(g->casino)return; /* keep live actors when port two leaves */
+#endif
     if(live_enemies(g)<=mf_enemy_limit(g))return;
     int retired=-1, farthest=-1;
     for(int i=0;i<MF_ENEMIES;i++) {
@@ -1358,24 +1360,50 @@ __attribute__((noinline,optimize("Os"))) void mf_stairwell_enter(mf_game *g)
     }
 }
 
+static unsigned casino_random(mf_game *g)
+{
+    g->stair_rng=g->stair_rng*1664525u+1013904223u;
+    return g->stair_rng>>16;
+}
+
+/* Shuffle the suffix only. Reject triples, including the fixed opener. */
+static __attribute__((noinline,optimize("Os"))) void casino_shuffle(mf_game *g)
+{
+    unsigned char *r=g->casino_roster;
+    for(int i=0;i<MF_CASINO_TOTAL;i++)r[i]=i&1?MF_ENEMY_SLIC_VIC:MF_ENEMY_HANK;
+    for(int retry=0;retry<24;retry++){
+        for(int i=9;i>1;--i){
+            int j=1+casino_random(g)%i;
+            unsigned char t=r[j];r[j]=r[i];r[i]=t;
+        }
+        int i=2;
+        while(i<10 && (r[i]!=r[i-1] || r[i]!=r[i-2]))++i;
+        if(i==10)return;
+    }
+    for(int i=0;i<10;i++)r[i]=i&1?MF_ENEMY_SLIC_VIC:MF_ENEMY_HANK;
+}
+
 /* A leftward crossing permanently queues the encounter. A dying actor
    still owns its slot until the last frame of the normal KO animation. */
 static __attribute__((noinline,optimize("Os"))) void casino_progress(mf_game *g)
 {
-    static const short trigger[]={MF_CASINO_CAMERA,1060,990,820,640,455,220,82};
-    while(g->casino_due<8 && g->camera<=trigger[g->casino_due])++g->casino_due;
-    for(int i=0;i<MF_ENEMIES && g->casino_spawned<g->casino_due;i++){
+    static const short trigger[]={MF_CASINO_CAMERA,1080,995,865,730,590,445,305,175,65};
+    while(g->casino_due<MF_CASINO_TOTAL && g->camera<=trigger[g->casino_due])++g->casino_due;
+    int room=mf_enemy_limit(g)-mf_enemy_count(g);
+    for(int i=0;room>0 && i<MF_ENEMIES && g->casino_spawned<g->casino_due;i++){
         if(g->enemies[i].state!=MF_ENEMY_ABSENT)continue;
+        --room;
         for(int p=0;p<MF_PLAYERS;p++)if(g->hud_target[p]==i+1)g->hud_target[p]=0;
-        g->enemy_class[i]=MF_ENEMY_HANK;
-        g->hank_wait[i]=0;
-        /* Retain a departing photo without attributing its hit to the new actor. */
-        g->photo[i].owner=MF_ENEMIES;
         int n=g->casino_spawned++;
-        int left=g->camera>=56;
-        int x=n==0?1172:g->camera+(left?-32:352);
+        int kind=g->casino_roster[n];
+        g->enemy_class[i]=kind;
+        g->hank_wait[i]=g->vic_smash[i]=0;
+        g->photo[i].owner=MF_ENEMIES;
+        int left=g->camera>=64 && (g->camera>1056 || n%3!=0);
+        int x=g->camera+(left?-56:376);
         g->punk[i]=(mf_punk_ai){0};
-        g->enemies[i]=(mf_enemy){.x=x*256,.y=(n?190+16*i:204)*256,.hp=MF_HANK_HP,
+        g->enemies[i]=(mf_enemy){.x=x*256,.y=(n?190+16*i:204)*256,
+            .hp=kind==MF_ENEMY_HANK?MF_HANK_HP:MF_ENEMY_MAX_HP,
             .target=-1,.facing=left?1:-1,.state=MF_ENEMY_IDLE,.grace=36};
     }
 }
@@ -1393,7 +1421,9 @@ __attribute__((noinline,optimize("Os"))) void mf_casino_enter(mf_game *g)
     g->vehicle_dir=g->street_spawns_suspended=0;
     g->bruce=(mf_bruce){0};
     g->flock=(mf_rat_flock){0};
-    g->casino_due=g->casino_spawned=0;
+    g->casino_due=g->casino_spawned=g->casino_kos=0;
+    g->stair_rng^=g->spawn_rng;
+    casino_shuffle(g);
 
     g->juice_cans[0]=(mf_juice_can){.state=MF_JUICE_CAN_STOCKED};
     g->juice_cans[1]=(mf_juice_can){.state=g->players[1].active?MF_JUICE_CAN_STOCKED:MF_JUICE_CAN_EMPTY};
@@ -1412,9 +1442,7 @@ __attribute__((noinline,optimize("Os"))) void mf_casino_enter(mf_game *g)
         g->ricky_jump[i]=(mf_ricky_jump){0};
     }
     casino_progress(g);
-    /* The original slot-machine Hank is separate from the eight crossings. */
-    g->enemies[1]=(mf_enemy){.x=1240*256,.y=223*256,.facing=1,.target=-1,
-        .hp=MF_HANK_HP,.state=MF_ENEMY_IDLE,.grace=30};
+
 }
 
 const mf_stair_point mf_stair_nodes[MF_STAIR_EDGES+1]={
@@ -1814,7 +1842,7 @@ int mf_hybrid_stress(mf_game *g)
 static int arcade_enemy_hp(const mf_game *g,int slot)
 {
 #if MF_ARCADE_HYBRID
-    if(g->casino)return MF_HANK_HP;
+    if(g->casino)return g->enemy_class[slot]==MF_ENEMY_HANK?MF_HANK_HP:MF_ENEMY_MAX_HP;
     if(g->stairwell)return g->enemy_class[slot]==MF_ENEMY_STAIR_RAT?MF_STAIR_RAT_HP:MF_ENEMY_MAX_HP;
 #endif
     (void)slot;
@@ -1868,8 +1896,8 @@ static void fire_damage(mf_game *g,mf_enemy *e,int ignite,int owner)
     hit_sound(g,owner,e->hp,0);
     if(!e->hp)enemy_death_voice(g,(int)(e-g->enemies),owner);
 #if MF_ARCADE_HYBRID
-    if(ignite && e->hp && g->casino && g->enemy_class[e-g->enemies]==MF_ENEMY_HANK){
-        e->state=MF_ENEMY_HURT;e->timer=16;e->vx=0;
+    if(ignite && e->hp && g->casino){
+        e->state=MF_ENEMY_HURT;e->timer=g->enemy_class[e-g->enemies]==MF_ENEMY_HANK?16:7;e->vx=0;
     }
 #endif
     if(ignite){if(!e->burn)e->burn_clock=MF_BURN_DAMAGE_TICKS;e->burn=MF_BURN_TICKS;}
@@ -2287,6 +2315,75 @@ static void photo_step(mf_game *g,mf_eugene_shot *s)
     }
 }
 
+/* Vic owns a committed facing until recovery. A smash resolves once at
+   contact, while the boot remains dangerous through the extension. */
+static __attribute__((noinline,optimize("Os"))) void vic_step(mf_game *g,int slot)
+{
+    mf_enemy *e=&g->enemies[slot];
+    if(e->state==MF_ENEMY_DYING){
+        if(!--e->timer)e->state=MF_ENEMY_ABSENT;
+        return;
+    }
+    if(e->grace)--e->grace;
+    if(e->state==MF_ENEMY_HURT){
+        e->x+=e->vx;e->vx=e->vx*3/4;
+        if(!--e->timer){e->state=MF_ENEMY_IDLE;e->grace=10;}
+        return;
+    }
+    int smash=g->vic_smash[slot];
+    if(e->state==MF_ENEMY_RECOVER){
+        if(!--e->timer){e->state=MF_ENEMY_IDLE;e->grace=20;}
+        return;
+    }
+    if(e->state==MF_ENEMY_WINDUP){
+        if(--e->timer)return;
+        e->state=MF_ENEMY_ACTIVE;e->timer=6;
+        g->events|=MF_SWOOSH;
+    }else if(e->state==MF_ENEMY_ACTIVE && !--e->timer){
+        e->state=MF_ENEMY_RECOVER;e->timer=smash?15:9;
+        return;
+    }
+    if(e->state==MF_ENEMY_ACTIVE){
+        if(e->hit_done || (smash && e->timer!=6))return;
+        int d=e->facing,x=e->x/256;
+        int near=smash?49:21,far=smash?80:62;
+        mf_hitbox box={x+(d>0?near:-far),x+(d>0?far:-near),
+            e->y/256-5,e->y/256+5,smash?31:50,smash?53:64};
+        for(int i=0;i<MF_PLAYERS;i++){
+            mf_player *p=&g->players[i];
+            if(!living(p)||p->invulnerable||!mf_boxes_overlap(box,mf_player_hurtbox(p)))continue;
+            e->hit_done=1;
+            player_take_hit(g,i,smash?14:8,d);
+            if(smash)g->events|=MF_WORLD_IMPACT;
+            hud_contact(g,i,slot);
+            break;
+        }
+        return;
+    }
+    choose_target(g,e,slot);
+    e->state=MF_ENEMY_IDLE;
+    if(e->target<0)return;
+    mf_player *p=&g->players[e->target];
+    int dx=p->x-e->x,dy=p->y-e->y,r=abs_i(dx)/256;
+    if(dx)e->facing=sign(dx);
+    int sx=e->x/256-g->camera;
+    if(!e->grace && sx>=18 && sx<=302 && abs_i(dy)<=7*256 && r>=13 && r<=71){
+        g->vic_smash[slot]=r>=40 && casino_random(g)%3==0;
+        e->state=MF_ENEMY_WINDUP;e->timer=g->vic_smash[slot]?21:15;
+        e->hit_done=0;
+        return;
+    }
+    int goal=p->x/256-g->camera-e->facing*(44+8*slot);
+    if(goal<18 || goal>302)goal=p->x/256-g->camera+e->facing*46;
+    int step=clamp(goal,18,302)-sx;
+    if(abs_i(step)>2 || abs_i(dy)>2*256){
+        e->state=MF_ENEMY_WALK;
+        e->walk=(e->walk+1)%32;
+        if(abs_i(step)>2)e->x+=sign(step)*240;
+        if(abs_i(dy)>2*256)e->y+=sign(dy)*180;
+    }
+}
+
 static void hank_step(mf_game *g,int slot)
 {
     mf_enemy *e=&g->enemies[slot];
@@ -2391,8 +2488,9 @@ static __attribute__((noinline)) void enemy_step(mf_game *g,int index)
     }
     if(e->flash)--e->flash;
 #if MF_ARCADE_HYBRID
-    if(g->casino && g->enemy_class[index]==MF_ENEMY_HANK){
-        hank_step(g,index);
+    if(g->casino){
+        if(g->enemy_class[index]==MF_ENEMY_SLIC_VIC)vic_step(g,index);
+        else hank_step(g,index);
         return;
     }
 #endif
@@ -2738,6 +2836,9 @@ __attribute__((optimize("Os"))) void mf_section_init(mf_game *g, mf_section sect
         return;
     }
 #endif
+#if MF_ARCADE_HYBRID && MF_EUGENE_COMBAT
+    unsigned casino_seed=(unsigned)g->ticks ^ g->spawn_rng;
+#endif
     const mf_section_definition *def = &sections[section];
     int coop = g->players[1].active, debug = g->debug, god_mode = g->god_mode;
     mf_game_init(g);
@@ -2747,6 +2848,7 @@ __attribute__((optimize("Os"))) void mf_section_init(mf_game *g, mf_section sect
 #if MF_MEGA_ARCADE
 #if MF_ARCADE_HYBRID && MF_EUGENE_COMBAT
     if(section==MF_SECTION_CASINO){
+        g->spawn_rng^=casino_seed;
         if(coop)recover_player(g,1,1);
         mf_casino_enter(g);
         return;
@@ -3268,9 +3370,9 @@ static void player_hits(mf_game *g,mf_player *p)
                  (g->punk[i].punches>=MF_PUNK_COUNTER_THRESHOLD?MF_PUNK_COUNTER_HURT:
                   g->punk[i].punches>=MF_PUNK_PRESSURE_BUILD?MF_PUNK_PRESSURE_HURT:MF_PUNK_NORMAL_HURT):18):30;e->vx=p->facing*(p->bat?MF_BAT_KNOCKBACK:850);e->flash=10;
 #if MF_ARCADE_HYBRID
-            if(g->casino && g->enemy_class[i]==MF_ENEMY_HANK){
+            if(g->casino){
                 e->facing=-p->facing;
-                if(e->hp)e->timer=16; /* enemy_step consumes one tick now */
+                if(e->hp)e->timer=g->enemy_class[i]==MF_ENEMY_HANK?16:7; /* enemy_step consumes one tick now */
             }
 #endif
 #if MF_ROXIE_COMBAT

@@ -7,7 +7,8 @@
 enum {
     MF_HANK_RAISE=9, MF_HANK_AIM=20, MF_HANK_SNAP=6, MF_HANK_RECOVERY=15,
     MF_HANK_COOLDOWN=65, MF_HANK_DOWN=75,
-    MF_HANK_DEFS=19, MF_HANK_BYTES=77920
+    MF_HANK_DEFS=19, MF_HANK_BYTES=77920,
+    MF_VIC_DEFS=20, MF_VIC_BYTES=88032, MF_CASINO_TOTAL=10
 };
 #endif
 #include "input.h"
@@ -118,7 +119,7 @@ typedef struct {
     int dir,tap_dir,window,released,ready,anim;
     unsigned previous;
 } mf_dash_state;
-enum { MF_ENEMY_CORPORATE_PUNK, MF_ENEMY_SPECIAL, MF_ENEMY_RICKY, MF_ENEMY_ROXIE, MF_ENEMY_EUGENE, MF_ENEMY_STAIR_RAT, MF_ENEMY_HANK };
+enum { MF_ENEMY_CORPORATE_PUNK, MF_ENEMY_SPECIAL, MF_ENEMY_RICKY, MF_ENEMY_ROXIE, MF_ENEMY_EUGENE, MF_ENEMY_STAIR_RAT, MF_ENEMY_HANK, MF_ENEMY_SLIC_VIC };
 enum { MF_PUNK_BRAWLER, MF_PUNK_FLANKER, MF_PUNK_AMBUSHER, MF_PUNK_OPPORTUNIST };
 enum { MF_PUNK_APPROACH, MF_PUNK_PREP, MF_PUNK_RUSH, MF_PUNK_CLOSE };
 typedef struct {
@@ -215,6 +216,7 @@ typedef struct {
 #if MF_ARCADE_HYBRID
     unsigned char dance_floor_entered, dance_floor_light_tick;
     unsigned char stairwell, stair_fade, casino, casino_loading, casino_due, casino_spawned;
+    unsigned char casino_roster[MF_CASINO_TOTAL],casino_kos,vic_smash[MF_ENEMIES];
     unsigned char hank_wait[MF_ENEMIES];
     mf_eugene_shot photo[MF_ENEMIES]; /* Can outlive the firing pose and owner. */
     mf_stair_actor stair_actor[MF_PLAYERS], stair_enemy[MF_ENEMIES];

@@ -95,6 +95,7 @@ static void hud_draw(void)
         state.quota = 0;
     }
 #if MF_ARCADE_HYBRID
+    if(game.casino){state.kos=game.casino_kos;state.quota=MF_CASINO_TOTAL;}
     if(game.stairwell){state.kos=game.stair_kos;state.quota=game.stair_quota;}
 #endif
     if(game.started && !game.paused && game.stage==MF_STAGE_LEVEL1 &&
@@ -119,6 +120,7 @@ static void hud_draw(void)
                 if(game.enemy_class[slot]==MF_ENEMY_EUGENE)state.target[p]=5;
 #if MF_ARCADE_HYBRID
                 if(game.enemy_class[slot]==MF_ENEMY_HANK)state.target[p]=6;
+                if(game.enemy_class[slot]==MF_ENEMY_SLIC_VIC)state.target[p]=7;
 #endif
 #endif
 #endif
@@ -322,6 +324,21 @@ static int street[5],buck[MF_BUCK_FRAMES],chuck[MF_BUCK_FRAMES],enemy[MF_ENEMY_F
 static int vehicle_sprite;
 #endif
 static jo_palette street_palette,buck_palette,chuck_palette,enemy_palette,burn_palette,fire_palette;
+#if MF_ENEMY_SPRITE_BANKS
+#if MF_ARCADE_HYBRID
+jo_palette *mf_vic_colors(void){return &burn_palette;}
+#endif
+void mf_restore_burn_colors(void)
+{
+    for(int i=0;i<255;i++) {
+        unsigned c=enemy_palette.data[i];unsigned r=(c&31)+10,g=((c>>5)&31)+3,b=((c>>10)&31)/2;
+        if(r>31)r=31;
+        if(g>31)g=31;
+        burn_palette.data[i]=0x8000|r|(g<<5)|(b<<10);
+    }
+}
+#endif
+
 static int asset_error,asset_stage,asset_index;
 #if MF_ENEMY_SPRITE_BANKS
 static unsigned bank_actual_defs,bank_expected_defs,bank_actual_bytes,bank_expected_bytes;
@@ -809,12 +826,7 @@ static void load_assets(void)
     if(!asset_error && !mf_enemy_bank_boot(boot_bank,&enemy_palette))
         asset_failure(732,"ENEMY BANK",mf_enemy_bank_diagnostics()->error);
     if(!asset_error) {
-    for(i=0;i<255;i++) {
-        unsigned c=enemy_palette.data[i];unsigned r=(c&31)+10,g=((c>>5)&31)+3,b=((c>>10)&31)/2;
-        if(r>31)r=31;
-        if(g>31)g=31;
-        burn_palette.data[i]=0x8000|r|(g<<5)|(b<<10);
-    }
+    mf_restore_burn_colors();
         unsigned actual_defs=jo_get_last_sprite_id()+1;
         unsigned actual_bytes=mf_animation_texture_bytes();
 #if MF_ARCADE_ENEMY_BANK
@@ -960,6 +972,41 @@ static void stair_display(unsigned now,int active)
 #endif
 
 #if MF_ARCADE_HYBRID
+/* SV00..19. Anchor is measured from texture left, including side padding. */
+static __attribute__((noinline,optimize("Os"))) void vic_sprite(int pose,int x,int y,int d,int z)
+{
+    static const signed char pivot[]={15,19,31,19,27,7,19,23,6,7,5,7,4,25,61,73,-60};
+    int id=MF_CASINO_HANK_FIRST+MF_HANK_DEFS+pose;
+    int left=pose>=17?0:pivot[pose];
+    jo_sprite_draw3D2(id,x-(d>0?left:jo_sprite_get_width(id)-left),y-jo_sprite_get_height(id),z);
+}
+static __attribute__((noinline,optimize("Os"))) void draw_vic(const mf_enemy *e,int x,int y,int smash)
+{
+    int d=e->facing,t=e->timer,pose=0,z=depth_key(y,0);
+    jo_sprite_set_palette(5);
+    switch(e->state){
+    case MF_ENEMY_WALK:pose=1+e->walk/8;break;
+    case MF_ENEMY_WINDUP:
+        pose=smash?(t>6?9:10):(t>9?5:6);
+        if(pose==10)vic_sprite(16,x,y-68,d,z+1);
+        break;
+    case MF_ENEMY_ACTIVE:
+        pose=smash?(e->hit_done?11:12):7;
+        if(pose==11){
+            vic_sprite(17,x+75*d,y-44,d,z-2);
+            vic_sprite(18,x+61*d,y-18,d,z-2);
+            vic_sprite(19,x+71*d,y-32,d,z-2);
+        }
+        break;
+    case MF_ENEMY_RECOVER:pose=smash?0:8;break;
+    case MF_ENEMY_HURT:pose=13;break;
+    case MF_ENEMY_DYING:
+        pose=t>MF_HANK_DOWN-6?13:t>MF_HANK_DOWN-12?14:15;
+        break;
+    }
+    vic_sprite(pose,x,y,d,z);
+}
+
 /* HK00..18 live immediately after the two casino pickups. */
 static void hank_sprite(int pose,int x,int y,int z)
 {
@@ -1095,8 +1142,9 @@ static void draw_game(void)
 #endif
         if(e->facing<0)jo_sprite_enable_horizontal_flip();
 #if MF_ARCADE_HYBRID
-        if(game.casino && game.enemy_class[j]==MF_ENEMY_HANK){
-            draw_hank(e,x,y);
+        if(game.casino){
+            if(game.enemy_class[j]==MF_ENEMY_SLIC_VIC)draw_vic(e,x,y,game.vic_smash[j]);
+            else draw_hank(e,x,y);
         }else
 #endif
         {
@@ -1662,6 +1710,9 @@ static void update(void)
 #endif
 #if MF_LEVEL1_PROGRESSION
             if(dev_selecting || dev_cursor != DEV_RESTART || !mf_encounter_restart(&game))
+#endif
+#if MF_ARCADE_HYBRID
+                if(current_section==MF_SECTION_CASINO)game.spawn_rng^=now*2654435761u;
 #endif
                 mf_section_init(&game, current_section);
             spark_explosion = 0;

@@ -12,6 +12,9 @@
 #endif
 #if MF_ENEMY_SPRITE_BANKS
 static const mf_enemy_bank_spec *live,*pending;
+#if MF_ARCADE_HYBRID
+void mf_restore_burn_colors(void);
+#endif
 static jo_palette *shared;
 static unsigned palette_lock,prefix_lock,last_tick;
 static mf_enemy_bank_info info;
@@ -80,6 +83,9 @@ static int install(const mf_enemy_bank_spec *b,int boot)
     if(!ok || jo_get_last_sprite_id()!=(int)(base_defs(b)+b->definitions)-1 ||
        used!=0x10000u+base_bytes(b)+b->bytes || !b->validate(base_defs(b))) {
         JO_VDP1_PTMR=0; /* Boot has no submitted sprite consumers; swaps are already stopped. */
+#if MF_ARCADE_HYBRID
+        if(b->kind==MF_ENEMY_BANK_CASINO)mf_restore_burn_colors();
+#endif
         b->invalidate();
         if(jo_get_last_sprite_id()>=(int)base_defs(b))jo_sprite_free_from(base_defs(b));
 #if MF_ARCADE_ENEMY_BANK
@@ -164,6 +170,10 @@ unsigned mf_enemy_bank_service(unsigned now)
     next=pending;
     unsigned old_defs=base_defs(live),new_defs=base_defs(next);
     unsigned first=old_defs<new_defs?old_defs:new_defs;
+#if MF_ARCADE_HYBRID
+    /* Bank 5 belongs to Vic only while the casino is on screen. */
+    if(live && live->kind==MF_ENEMY_BANK_CASINO)mf_restore_burn_colors();
+#endif
     if(live)jo_sprite_free_from(first);
     live=0;
     if(jo_get_last_sprite_id()!=(int)first-1 ||
