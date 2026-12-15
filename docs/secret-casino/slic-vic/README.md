@@ -1,4 +1,14 @@
-# Slic Vic · SLIC_VIC · Phase 3A
+# Slic Vic · SLIC_VIC · Approved standing reference
+
+**Candidate C** from `d25d47087eb770648da4a198f29c849716c3d2fd` is the definitive standing pose. Use [C-source.png](midpoint/C-source.png) as the HQ master, [C.png](midpoint/C.png) as the visible reference and [SVC.TGA](midpoint/SVC.TGA) for the texture and palette.
+
+The master includes the approved 4% enlargement. Its alpha ≥ 128 bounds are (252, 27) to (790, 1547), exclusive. The visible sprite is 35 × 98 px with its soles on row 97. The 40 × 98 indexed texture has two clear columns on the left and three on the right. It occupies 3,920 bytes before alignment and 3,936 bytes with 32-byte allocation.
+
+For animation, match the master’s proportions and apply one scale across the sheet, preserving changes in posture. Use premultiplied-alpha Lanczos, unpremultiply, then threshold alpha at 128. Match opaque RGB to the nearest expanded RGB555 entry among indices 1–253 by squared RGB distance without dithering. Copy the 768 BGR palette bytes at offset 18 from SVC.TGA unchanged. Their SHA-256 is `dcbfbddbb6636cbffe130d9906f92dcecfdb4ee17263129d9d98c2a34f2aece5`. Reserve index 0 for transparency and leave 254–255 unused. Store rows bottom-up with width padded to a multiple of eight.
+
+## Historical Phase 3A study
+
+The original 94 px study below and Candidates A and B remain comparison references only.
 
 [HQ master](SLIC_VIC-source.png) · [Indexed standing texture](SV00.TGA)
 
