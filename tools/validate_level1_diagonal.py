@@ -333,6 +333,11 @@ STAIRWELL_DELTA = {
 
 
 TITLE_DELTA = {
+    *(f"docs/title/phase4b1/{name}" for name in (
+        "README.md", "hq.gif", "native.gif", "4x.gif", "strip.png",
+        "layers/metal.png", "layers/preview.rgb555")),
+    *(f"docs/title/phase4b1/layers/{kind}-{i}.png"
+      for kind in ("fire", "electric") for i in range(1, 5)),
     "docs/title/hq.png", "docs/title/hq-4x.png",
     "assets/title/TITLE.BIN", "tools/pack-title.py", "tools/boot_sprites.py",
     "docs/title/README.md", "docs/title/title.png", "docs/title/boot.mp4",
