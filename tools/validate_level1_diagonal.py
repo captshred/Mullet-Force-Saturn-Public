@@ -333,6 +333,7 @@ STAIRWELL_DELTA = {
 
 
 TITLE_DELTA = {
+    "docs/title/hq.png", "docs/title/hq-4x.png",
     "assets/title/TITLE.BIN", "tools/pack-title.py", "tools/boot_sprites.py",
     "docs/title/README.md", "docs/title/title.png", "docs/title/boot.mp4",
     "docs/title/saturn-playtest.zip",

@@ -10,8 +10,21 @@ from level2_audio_assets import voice
 
 cd = Path(__file__).resolve().parents[1] / 'assets/cd'
 logo = Image.open(sys.argv[1])
-assert logo.mode == 'RGB' and logo.size == (1920, 1080)
-logo = logo.crop(logo.getbbox()).resize((304, 141), Image.Resampling.LANCZOS)
+assert logo.mode == 'RGB' and logo.size == (1844, 853)
+# Near-black noise reaches the canvas edges. Measure the silhouette without
+# masking the shadows inside it. Preserve narrow highlights during reduction.
+bounds = Image.fromarray(np.asarray(logo).max(axis=2) > 12).getbbox()
+assert bounds == (86, 24, 1762, 835)
+crop = logo.crop(bounds)
+size = (304, round(304 * crop.height / crop.width))
+assert size == (304, 147)
+channels = []
+for band in crop.split():
+    light = (np.asarray(band, dtype=np.float32) / 255) ** 1.6
+    small = Image.fromarray(light).resize(size, Image.Resampling.LANCZOS)
+    channels.append(np.clip(np.asarray(small), 0, 1) ** (1/1.6))
+logo = Image.fromarray(np.rint(np.stack(channels, axis=2) * 255).astype('uint8'))
+logo = logo.filter(ImageFilter.UnsharpMask(radius=0.8, percent=35, threshold=6))
 
 # Seven rows per glyph. Shear toward the right and bevel with a warm edge.
 glyphs = {
@@ -36,8 +49,10 @@ for y in range(28):
     prompt.paste('#fff6d5' if y < 13 else '#ffbd46', (0,y,208,y+1),
                  mask.crop((0,y,208,y+1)))
 
+prompt = prompt.resize((104, 14), Image.Resampling.LANCZOS)
+
 def rgb555(image):
-    r, g, b = np.asarray(image, dtype=np.uint16).transpose(2,0,1) >> 3
+    r, g, b = ((np.asarray(image, dtype=np.uint16) * 31 + 127) // 255).transpose(2,0,1)
     return (0x8000 | b << 10 | g << 5 | r).astype('>u2').tobytes()
 
 with wave.open(sys.argv[2]) as wav:
@@ -54,3 +69,17 @@ boom = data[:15840]
 assert hashlib.sha256(boom).hexdigest() == 'babcdea5af0ba835ad35a0c923cd4c5cfc7d28cc2d8fe938ec527dc4d36cd7aa'
 (cd.parent/'title/TITLE.BIN').write_bytes(rgb555(logo) + rgb555(prompt) + pcm + boom)
 print(end/44100, abs(mono).max())
+
+# Decode the packed words so both previews show the exact runtime textures.
+packed = np.fromfile(cd.parent/'title/TITLE.BIN', dtype='>u2')
+screen = Image.new('RGB', (320, 240))
+offset = 0
+for w, h, x, y in [(304, 147, 8, 21), (104, 14, 108, 192)]:
+    words = packed[offset:offset+w*h].reshape(h, w)
+    assert np.all(words & 0x8000) and w % 8 == 0 and offset % 16 == 0
+    rgb = np.stack([(words >> shift) & 31 for shift in (0, 5, 10)], axis=2)
+    screen.paste(Image.fromarray(((rgb << 3) | (rgb >> 2)).astype('uint8')), (x,y))
+    offset += w*h
+out = cd.parents[1]/'docs/title'
+screen.save(out/'hq.png')
+screen.resize((1280, 960), Image.Resampling.NEAREST).save(out/'hq-4x.png')

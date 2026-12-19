@@ -2200,14 +2200,14 @@ int mf_boot_sprite(const char *dir,const char *name,jo_color key)
    pointers survive the handoff to the normal street and sound loaders. */
 static void title_screen(void)
 {
-    enum { LOGO=304*141*2, PROMPT=208*28*2, THEME=231392*2, BOOM=15840 };
+    enum { LOGO=304*147*2, PROMPT=104*14*2, THEME=231392*2, BOOM=15840 };
     char *base=BOOT_BASE;
     int logo,prompt;
     unsigned tick=0;
     /* SGL takes SCSP OCT/FNS (unity and one octave down), not Hz. */
     PCM theme={_Mono|_PCM16Bit,0,127,0,0,0,0,0,0};
     PCM blast={_Mono|_PCM8Bit,2,127,0,0x7800,0,0,0,0};
-    jo_img image={.width=304,.height=141};
+    jo_img image={.width=304,.height=147};
     _Static_assert(LOGO+PROMPT+THEME+BOOM+2048<0xa0000,"title workspace");
     if(!mf_boot_read("TITLE.BIN",base,LOGO+PROMPT+THEME+BOOM)) {
         asset_failure(870,"TITLE.BIN",0);
@@ -2219,16 +2219,16 @@ static void title_screen(void)
     if(!image.data){asset_failure(871,"TITLE WRAM",0);return;}
     memcpy(image.data,base,LOGO+PROMPT);
     logo=jo_sprite_add(&image);
-    image.width=208;image.height=28;image.data+=LOGO/2;
+    image.width=104;image.height=14;image.data+=LOGO/2;
     prompt=jo_sprite_add(&image);
     slDMAWait();
     jo_free(pixels);
     jo_set_default_background_color(JO_COLOR_Black);
     base+=LOGO+PROMPT;
+    slPCMOn(&theme,base,THEME);
     do {
-        jo_sprite_draw3D2(logo,8,24,100);
-        if(tick%60<40)jo_sprite_draw3D2(prompt,56,185,90);
-        if(!tick || !slPCMStat(&theme))slPCMOn(&theme,base,THEME);
+        jo_sprite_draw3D2(logo,8,21,100);
+        if(tick%60<40)jo_sprite_draw3D2(prompt,108,192,90);
         slSynch();
         ++tick;
     } while(!(mf_input_read().pressed&MF_START));
@@ -2245,7 +2245,7 @@ static void title_screen(void)
         if(tick<=16) {
             short d=-(short)(tick*16);
             jo_set_screen_color_filter_a(JO_ALL_SCROLL_SCREEN,d,d,d);
-            jo_sprite_draw3D2(logo,8,24,100);
+            jo_sprite_draw3D2(logo,8,21,100);
         }
         slSynch();
     }

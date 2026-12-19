@@ -1,3 +1,25 @@
+# Phase 4A.1 · HQ title
+
+[Native preview](hq.png) · [Exact 4× preview](hq-4x.png)
+
+Both previews decode the RGB555 textures in TITLE.BIN. The new 1844 × 853 RGB
+master has no alpha. Cropping the near-black border leaves 1676 × 811 pixels.
+Gamma-adjusted Lanczos reduction, mild local sharpening and rounded RGB555
+conversion preserve metallic edges and flame highlights at 304 × 147.
+The 104 × 14 prompt keeps its original center and blink timing.
+
+The two temporary textures use 89,376 + 2,912 = 92,288 bytes, saving 5,088
+bytes. The same allocation is released before gameplay. The PCM payloads
+are byte-identical to Phase 4A. The theme starts once before the input loop.
+Start still stops playback and triggers the existing explosion and fade.
+
+Only asset and source checks were performed. Build and hardware verification
+are pending. Use the Phase 4A.1 source SHA with the manual workflow and
+profile listed below. **All disc, video, emulator and test results below are
+historical Phase 4A references.**
+
+---
+
 # Phase 4A · Mullet Force title
 
 [Saturn BIN/CUE ZIP](saturn-playtest.zip) · [Native 320 × 240 capture](title.png) · [20-second boot video with sound](boot.mp4)
