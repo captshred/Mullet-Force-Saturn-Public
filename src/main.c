@@ -73,9 +73,13 @@ static void hud_initialize(void)
     void *stride_probe = slLocate(1, 1);
     if (!mf_hud_layout_matches(sgl_vdp2, (uintptr_t)map, (uintptr_t)stride_probe))
         return; /* The stock HUD remains usable if the layout does not match. */
+#if !MF_ARCADE_HYBRID
     slTVOff();
+#endif
     mf_hud_upload((volatile uint16_t *)MF_HUD_PATTERN_BASE, (volatile uint16_t *)JO_VDP2_CRAM);
+#if !MF_ARCADE_HYBRID
     slTVOn();
+#endif
     arcade_hud_map = (volatile uint16_t *)map;
 }
 #endif
@@ -2196,44 +2200,82 @@ int mf_boot_sprite(const char *dir,const char *name,jo_color key)
     return jo_sprite_add_tga(dir,name,key);
 }
 
-/* Before load_assets, the world tile expansion area is unused. No title
-   pointers survive the handoff to the normal street and sound loaders. */
+/* Approved RGB555 layers in disc order. Coordinates are top left.
+   Only the selected effect is submitted, behind the fixed metal. */
+enum { TITLE_ART=328192, PROMPT_BYTES=104*14*2, TITLE_MAX=256*139*2 };
+static const unsigned char title_height[5]={115,124,139,131,132};
+static const unsigned char title_y[5]={53,38,23,31,30};
+
+static int title_upload(const char *src,jo_color *pixels,int width,int height)
+{
+    jo_img image={.width=width,.height=height,.data=pixels};
+    memcpy(pixels,src,width*height*2);
+    int id=jo_sprite_add(&image);
+    slDMAWait(); /* The next upload reuses the same high-WRAM buffer. */
+    return id;
+}
+
+static int title_load(int ids[6],int audio_bytes)
+{
+    _Static_assert(TITLE_ART+PROMPT_BYTES<=457208,"title Gouraud boundary");
+    _Static_assert(TITLE_ART<0xa0000,"title art workspace");
+    if(!mf_boot_read("ZTITLE.BIN",BOOT_BASE,TITLE_ART))return 0;
+    jo_color *pixels=jo_malloc(TITLE_MAX);
+    if(!pixels)return 0;
+    unsigned offset=0;
+    for(int i=0;i<5;i++) {
+        unsigned bytes=256u*title_height[i]*2;
+        if(bytes>TITLE_MAX || offset+bytes>TITLE_ART)goto fail;
+        ids[i]=title_upload(BOOT_BASE+offset,pixels,256,title_height[i]);
+        if(ids[i]<0)goto fail;
+        offset+=bytes;
+    }
+    /* Release graphics staging before the next CD staging allocation. */
+    jo_free(pixels);
+    if(offset!=TITLE_ART || !mf_boot_read("TITLE.BIN",BOOT_BASE,PROMPT_BYTES+audio_bytes))return 0;
+    pixels=jo_malloc(PROMPT_BYTES);
+    if(!pixels)return 0;
+    ids[5]=title_upload(BOOT_BASE,pixels,104,14);
+    jo_free(pixels);
+    return ids[5]>=0;
+fail:
+    jo_free(pixels);
+    return 0;
+}
+
+static void title_draw(const int ids[6],unsigned tick)
+{
+    /* Eight poses per 60 NTSC syncs, alternating eight and seven ticks. */
+    unsigned effect=1+(tick%30)*4/30;
+    jo_sprite_draw3D2(ids[effect],32,title_y[effect],110);
+    jo_sprite_draw3D2(ids[0],32,title_y[0],100);
+}
+
 static void title_screen(void)
 {
-    enum { LOGO=304*147*2, PROMPT=104*14*2, THEME=231392*2, BOOM=15840 };
-    char *base=BOOT_BASE;
-    int logo,prompt;
+    enum { THEME=231392*2, BOOM=15840 };
+    char *base=BOOT_BASE+PROMPT_BYTES;
+    int ids[6];
     unsigned tick=0;
-    /* SGL takes SCSP OCT/FNS (unity and one octave down), not Hz. */
     PCM theme={_Mono|_PCM16Bit,0,127,0,0,0,0,0,0};
     PCM blast={_Mono|_PCM8Bit,2,127,0,0x7800,0,0,0,0};
-    jo_img image={.width=304,.height=147};
-    _Static_assert(LOGO+PROMPT+THEME+BOOM+2048<0xa0000,"title workspace");
-    if(!mf_boot_read("TITLE.BIN",base,LOGO+PROMPT+THEME+BOOM)) {
-        asset_failure(870,"TITLE.BIN",0);
+    _Static_assert(PROMPT_BYTES+THEME+BOOM<0xa0000,"title audio workspace");
+    if(!title_load(ids,THEME+BOOM)) {
+        asset_failure(870,"TITLE LOAD",0);
+        jo_sprite_free_all();
         return;
     }
-    /* Stage VDP1 DMA through high WRAM, as for the Noah run cache. */
-    jo_color *pixels=jo_malloc(LOGO+PROMPT);
-    image.data=pixels;
-    if(!image.data){asset_failure(871,"TITLE WRAM",0);return;}
-    memcpy(image.data,base,LOGO+PROMPT);
-    logo=jo_sprite_add(&image);
-    image.width=104;image.height=14;image.data+=LOGO/2;
-    prompt=jo_sprite_add(&image);
-    slDMAWait();
-    jo_free(pixels);
     jo_set_default_background_color(JO_COLOR_Black);
-    base+=LOGO+PROMPT;
     slPCMOn(&theme,base,THEME);
     do {
-        jo_sprite_draw3D2(logo,8,21,100);
-        if(tick%60<40)jo_sprite_draw3D2(prompt,108,192,90);
+        title_draw(ids,tick);
+        if(tick%60<40)jo_sprite_draw3D2(ids[5],108,192,90);
         slSynch();
-        ++tick;
+        tick=(tick+1)%60;
     } while(!(mf_input_read().pressed&MF_START));
     slPCMOff(&theme);
 
+    unsigned phase=tick;
     for(tick=1;tick<=50;++tick) {
         if(tick==4) {
             /* SGL reuses the final 16 KiB PCM ring. Clear stale 16-bit
@@ -2245,18 +2287,48 @@ static void title_screen(void)
         if(tick<=16) {
             short d=-(short)(tick*16);
             jo_set_screen_color_filter_a(JO_ALL_SCROLL_SCREEN,d,d,d);
-            jo_sprite_draw3D2(logo,8,21,100);
+            title_draw(ids,phase+tick-1);
         }
         slSynch();
     }
     slPCMOff(&blast);
     slSynch();
     jo_sprite_free_all();
+}
+
+/* Own the display across all startup loaders. The fade remains latched
+   independently of TV output, including the first VDP1 buffer swaps. */
+static void loading_begin(void)
+{
+    jo_set_screen_color_filter_a(JO_ALL_SCROLL_SCREEN,-256,-256,-256);
+    slTVOff();
     _Static_assert(MF_BOOT_BYTES<0xa0000,"boot cache workspace");
     if(mf_boot_read("ZBOOT.BIN",BOOT_BASE,MF_BOOT_BYTES))boot_bytes=MF_BOOT_BYTES;
-    /* Reveal the street as soon as its normal VDP2 setup completes. */
-    jo_disable_all_screen_color_filter();
+}
+
+static void loading_finish(void)
+{
     jo_set_default_background_color(JO_COLOR_RGB(9,12,29));
+    jo_set_screen_color_filter_a(JO_ALL_SCROLL_SCREEN,-256,-256,-256);
+    if(!asset_error && !mf_music_ready())asset_failure(872,"STAGE MUSIC",0);
+    if(asset_error) {
+        /* Keep failed loads on the diagnostic text plane only. */
+        slScrAutoDisp(NBG0ON);
+        draw_asset_diagnostics();
+    } else {
+        /* Prime both buffers from the same initial state, without advancing
+           simulation. clock_tick is not registered yet, so commit HUD here. */
+        for(int i=0;i<2;i++) {
+            draw_game();
+            if(arcade_hud_map)mf_hud_commit(&arcade_hud,arcade_hud_map);
+            slSynch();
+        }
+    }
+    slTVOn();
+    /* Keep the offset active through the first live scanout as well. */
+    if(!asset_error)draw_game();
+    slSynch();
+    jo_disable_all_screen_color_filter();
 }
 #endif
 
@@ -2267,6 +2339,7 @@ void jo_main(void)
     jo_core_add_vblank_callback(poll_reset_chord);
 #if MF_ARCADE_HYBRID
     title_screen();
+    loading_begin();
 #else
     jo_print(10,12,"LOADING NEON DISTRICT");
 #endif
@@ -2282,6 +2355,9 @@ void jo_main(void)
 #endif
 #if MF_PERFORMANCE_AUDIT
     mf_perf_init();
+#endif
+#if MF_ARCADE_HYBRID
+    loading_finish();
 #endif
     jo_core_add_vblank_callback(clock_tick);
     last_vblank=vblanks;

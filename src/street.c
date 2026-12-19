@@ -133,7 +133,9 @@ int mf_street_load(jo_palette *palette,int sprites[5])
     void *cells,*map;
     (void)sprites;
     if(palette->id!=1)return street_failure(101);
+#if !MF_ARCADE_HYBRID
     slTVOff();
+#endif
     diagnostic.bitmap=(unsigned long)nbg1_bitmap;
     if(nbg1_bitmap) {jo_vdp2_free(nbg1_bitmap);nbg1_bitmap=JO_NULL;}
     diagnostic.step=110;
@@ -179,9 +181,15 @@ int mf_street_load(jo_palette *palette,int sprites[5])
 #if MF_CITY_NEON
     city_palette=palette->data;
 #endif
-    slTVOn();return 1;
+#if !MF_ARCADE_HYBRID
+    slTVOn();
+#endif
+    return 1;
 failed:
-    slTVOn();return 0;
+#if !MF_ARCADE_HYBRID
+    slTVOn();
+#endif
+    return 0;
 #else
     int i;
     static const char *names[]={"ST0.TGA","ST1.TGA","ST2.TGA","ST3.TGA","ST4.TGA"};

@@ -245,8 +245,10 @@ def validate_payloads(files, mega_arcade=False, arcade_enemy_bank=False, eugene=
         from boot_sprites import boot_sprites, street_tiles
         assert files["ZSTREET.BIN"] == street_tiles(files)
         assert files["ZBOOT.BIN"] == boot_sprites(files)
-        assert files["TITLE.BIN"] == (Path(__file__).resolve().parents[1] / "assets/title/TITLE.BIN").read_bytes()
-        files = {k: v for k, v in files.items() if k not in ("TITLE.BIN", "ZBOOT.BIN", "ZSTREET.BIN")}
+        root = Path(__file__).resolve().parents[1]
+        assert files["TITLE.BIN"] == (root / "assets/title/TITLE.BIN").read_bytes()[89376:]
+        assert files["ZTITLE.BIN"] == (root / "docs/title/phase4b1/layers/preview.rgb555").read_bytes()
+        files = {k: v for k, v in files.items() if k not in ("TITLE.BIN", "ZBOOT.BIN", "ZSTREET.BIN", "ZTITLE.BIN")}
     assert "ST0.TGA" in files, "Startup requires ST0.TGA"
     remaining = EXCLUDED.intersection(files)
     assert not remaining, f"Excluded assets still present: {sorted(remaining)}"
@@ -363,10 +365,10 @@ def validate_disc(image, mega_arcade=False, arcade_enemy_bank=False, eugene=Fals
         metadata = [row for row in metadata if not row.startswith(roxie_rows)]
     if eugene:
         eugene_rows = tuple(f"{name}\t" for name in eugene_payloads())
-        assert names.count("TITLE.BIN") == names.count("ZBOOT.BIN") == names.count("ZSTREET.BIN") == 1
-        metadata = [row for row in metadata if not row.startswith(("TITLE.BIN\t", "ZBOOT.BIN\t", "ZSTREET.BIN\t"))]
+        assert names.count("TITLE.BIN") == names.count("ZBOOT.BIN") == names.count("ZSTREET.BIN") == names.count("ZTITLE.BIN") == 1
+        metadata = [row for row in metadata if not row.startswith(("TITLE.BIN\t", "ZBOOT.BIN\t", "ZSTREET.BIN\t", "ZTITLE.BIN\t"))]
         metadata = [row for row in metadata if not row.startswith(eugene_rows)]
-    assert len(names) == 234 + 3 * int(eugene) and root_bytes == ROOT_BYTES, "Root directory geometry changed"
+    assert len(names) == 234 + 4 * int(eugene) and root_bytes == ROOT_BYTES, "Root directory geometry changed"
     for name, index in ROOT_LOOKUPS.items():
         assert index < GFS_LIMIT and names[index] == name, (name, index)
     pickup_records = [row for row in metadata if row.startswith(PICKUP + "\t")]

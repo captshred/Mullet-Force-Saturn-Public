@@ -621,7 +621,10 @@ static int live_copy(const char *name,void *dst,int bytes)
 }
 int mf_parallax_load(void)
 {
-    void *cells,*map;live_ready=live_error=0;slTVOff();
+    void *cells,*map;live_ready=live_error=0;
+#if !MF_ARCADE_HYBRID
+    slTVOff();
+#endif
     cells=jo_vdp2_malloc(JO_VDP2_RAM_MAP_NBG1,MF_LIVE_SKY_BYTES);
     map=jo_vdp2_malloc(JO_VDP2_RAM_MAP_NBG1,16384);
     if(cells!=(void *)(VDP2_VRAM_B0+0x4000) || map!=(void *)(VDP2_VRAM_B0+0x4000+MF_LIVE_SKY_BYTES))goto failed;
@@ -634,12 +637,20 @@ int mf_parallax_load(void)
 #if MF_LEVEL1_WORLD_FLOW
     if(!world_install())goto failed;
 #endif
-    live_ready=1;slTVOn();return 1;
+    live_ready=1;
+#if !MF_ARCADE_HYBRID
+    slTVOn();
+#endif
+    return 1;
 failed:
 #if MF_LEVEL1_WORLD_FLOW
     world_release();
 #endif
-    live_error=860;slTVOn();return 0;
+    live_error=860;
+#if !MF_ARCADE_HYBRID
+    slTVOn();
+#endif
+    return 0;
 }
 void mf_parallax_game_draw(int camera)
 {

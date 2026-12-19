@@ -43,6 +43,13 @@ def boot_sprites(files):
 
 if __name__ == '__main__':
     cd = Path('build/cd')
+    # Two sequential reads share the same low WRAM window. Drop the old
+    # static logo, keeping the exact 4A.1 prompt and both PCM samples.
+    artwork = Path('docs/title/phase4b1/layers/preview.rgb555').read_bytes()
+    sound = Path('assets/title/TITLE.BIN').read_bytes()[304*147*2:]
+    assert len(artwork) == 328192 and len(sound) == 104*14*2 + 231392*2 + 15840
+    (cd/'ZTITLE.BIN').write_bytes(artwork)
+    (cd/'TITLE.BIN').write_bytes(sound)
     (cd/'ZSTREET.BIN').write_bytes(street_tiles({
         name: (cd/name).read_bytes() for name in ('IXOFF.BIN', 'IXPACK.BIN')
     }))
