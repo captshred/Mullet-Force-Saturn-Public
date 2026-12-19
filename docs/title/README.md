@@ -12,12 +12,12 @@ reach Secret Casino. The existing developer controls remain enabled.
 ## Reproduce the playtest
 
 The approved parent is `cccb565fdf660f1715de4b2aaf492d62583a5c07`.
-The playable source is `e513e45a35a9af4c210e87183814e0b435ba8be4`.
-The later packaging commit only adds this report, the capture files and the disc ZIP.
+The playable source is `74ccc8dacdff181b99464b15131cef02653c29f1`.
+The final packaging commit refreshes this report and the disc ZIP.
 
 For a manual **Manual Saturn playtest build**, select the workflow from
 `feature/phase4a-title-screen`, choose profile `eugene-combat-phase-b` and set
-`source_ref` to `e513e45a35a9af4c210e87183814e0b435ba8be4`.
+`source_ref` to `74ccc8dacdff181b99464b15131cef02653c29f1`.
 The workflow defaults point to a different build. No dispatch is needed to play the ZIP.
 
 The local build used the pinned Jo SDK at `556d081146211b6a1cfa6591d70f9487d406758b`.
@@ -30,7 +30,7 @@ python3 tools/test-arcade-enemy-bank.py --hybrid
 python3 tools/test-eugene-combat.py --hybrid
 ```
 
-BIN SHA-256 `c0e70d076be45e510feec7891dc386c15359aab5220cadeb4f5f7e43b5b2ff91`
+BIN SHA-256 `3b8ca4c245a4c4bfbb0973f3a3cfc394f87c839ee96173edc85b9df4e7555bd6`
 
 ## Artwork and audio
 
@@ -97,3 +97,5 @@ cycles and 512 encounter seeds.
 Physical Saturn verification is pending. Please check disc timing, the
 title attack and repeat, the explosion handoff, both controllers and
 repeated room changes before approving promotion.
+
+The final native build passed make check, make test (including historical audio regressions) and both hybrid test commands above. The CD mock covers both exterior representations, short reads, retries and cleanup. The BIN and CUE were verified byte for byte after ZIP extraction.
