@@ -42,6 +42,10 @@ static volatile int stage2_owned;
 #include "gallery.h"
 #endif
 
+#if MF_ARCADE_HYBRID
+#include <string.h>
+static int boot_bytes;
+#endif
 static mf_game game;
 #if MF_MEGA_ARCADE
 static volatile int arcade_background;
@@ -343,7 +347,7 @@ static int asset_error,asset_stage,asset_index;
 #if MF_ENEMY_SPRITE_BANKS
 static unsigned bank_actual_defs,bank_expected_defs,bank_actual_bytes,bank_expected_bytes;
 #endif
-#if MF_SPRITE_GALLERY
+#if MF_SPRITE_GALLERY && !MF_ARCADE_HYBRID
 static int asset_diagnostic_view;
 #endif
 static char asset_item[16];
@@ -848,6 +852,9 @@ static void load_assets(void)
     }
 #endif
 #if MF_PARALLAX_DEMO
+#if MF_ARCADE_HYBRID
+    boot_bytes=0;
+#endif
     if(!asset_error && !mf_parallax_load())asset_failure(800,"PARALLAX",mf_parallax_error());
 #endif
 #endif
@@ -1844,7 +1851,7 @@ static void update(void)
     }
 #endif
 
-#if MF_SPRITE_GALLERY
+#if MF_SPRITE_GALLERY && !MF_ARCADE_HYBRID
     if(mf_gallery_active() && ((pending[0]|pending[1])&MF_C)) {
         asset_diagnostic_view=!asset_diagnostic_view;
         pending[0]&=~MF_C;pending[1]&=~MF_C;clear_text();
@@ -1853,7 +1860,7 @@ static void update(void)
         pending[0]=pending[1]=0;last_vblank=now;draw_asset_diagnostics();return;
     }
 #endif
-#if MF_SPRITE_GALLERY
+#if MF_SPRITE_GALLERY && !MF_ARCADE_HYBRID
     if(mf_gallery_active()) {
         unsigned gallery_pressed=pending[0]|pending[1];
         pending[0]=pending[1]=0;
@@ -2164,18 +2171,115 @@ static void audit_update(void)
 }
 #endif
 
+#if MF_ARCADE_HYBRID
+/* The startup TGA cache occupies the same low WRAM as the retired title.
+   Invalidate it before parallax claims the area. Later bank changes use CD. */
+#undef jo_sprite_add_tga
+extern int jo_sprite_add_tga(const char *,const char *,jo_color);
+typedef struct { unsigned size; char dir[12],name[16]; } boot_entry;
+#define BOOT_BASE ((char *)0x00260000)
+
+int mf_boot_sprite(const char *dir,const char *name,jo_color key)
+{
+    int left=boot_bytes;
+    char *p=BOOT_BASE;
+    while(left>=(int)sizeof(boot_entry)) {
+        const boot_entry *entry=(const boot_entry *)p;
+        p+=sizeof(*entry);
+        left-=sizeof(*entry);
+        if(!entry->size || entry->size>(unsigned)left)break;
+        if(!strcmp(entry->name,name) && !strcmp(entry->dir,dir?dir:""))
+            return jo_sprite_add_tga_from_stream(p,key);
+        p+=entry->size;
+        left-=entry->size;
+    }
+    return jo_sprite_add_tga(dir,name,key);
+}
+
+/* Before load_assets, the world tile expansion area is unused. No title
+   pointers survive the handoff to the normal street and sound loaders. */
+static void title_screen(void)
+{
+    enum { LOGO=304*141*2, PROMPT=208*28*2, THEME=231392*2, BOOM=15840 };
+    char *base=BOOT_BASE;
+    int logo,prompt;
+    unsigned tick=0;
+    /* SGL takes SCSP OCT/FNS (unity and one octave down), not Hz. */
+    PCM theme={_Mono|_PCM16Bit,0,127,0,0,0,0,0,0};
+    PCM blast={_Mono|_PCM8Bit,2,127,0,0x7800,0,0,0,0};
+    jo_img image={.width=304,.height=141};
+    _Static_assert(LOGO+PROMPT+THEME+BOOM+2048<0xa0000,"title workspace");
+    if(!mf_boot_read("TITLE.BIN",base,LOGO+PROMPT+THEME+BOOM)) {
+        asset_failure(870,"TITLE.BIN",0);
+        return;
+    }
+    /* Stage VDP1 DMA through high WRAM, as for the Noah run cache. */
+    jo_color *pixels=jo_malloc(LOGO+PROMPT);
+    image.data=pixels;
+    if(!image.data){asset_failure(871,"TITLE WRAM",0);return;}
+    memcpy(image.data,base,LOGO+PROMPT);
+    logo=jo_sprite_add(&image);
+    image.width=208;image.height=28;image.data+=LOGO/2;
+    prompt=jo_sprite_add(&image);
+    slDMAWait();
+    jo_free(pixels);
+    jo_set_default_background_color(JO_COLOR_Black);
+    base+=LOGO+PROMPT;
+    do {
+        jo_sprite_draw3D2(logo,8,24,100);
+        if(tick%60<40)jo_sprite_draw3D2(prompt,56,185,90);
+        if(!tick || !slPCMStat(&theme))slPCMOn(&theme,base,THEME);
+        slSynch();
+        ++tick;
+    } while(!(mf_input_read().pressed&MF_START));
+    slPCMOff(&theme);
+
+    for(tick=1;tick<=50;++tick) {
+        if(tick==4) {
+            /* SGL reuses the final 16 KiB PCM ring. Clear stale 16-bit
+               samples before the explosion switches to signed 8-bit. */
+            for(volatile unsigned *p=(volatile unsigned *)0x25a7c000;
+                p<(volatile unsigned *)0x25a80000;++p)*p=0;
+            slPCMOn(&blast,base+THEME,BOOM);
+        }
+        if(tick<=16) {
+            short d=-(short)(tick*16);
+            jo_set_screen_color_filter_a(JO_ALL_SCROLL_SCREEN,d,d,d);
+            jo_sprite_draw3D2(logo,8,24,100);
+        }
+        slSynch();
+    }
+    slPCMOff(&blast);
+    slSynch();
+    jo_sprite_free_all();
+    _Static_assert(MF_BOOT_BYTES<0xa0000,"boot cache workspace");
+    if(mf_boot_read("ZBOOT.BIN",BOOT_BASE,MF_BOOT_BYTES))boot_bytes=MF_BOOT_BYTES;
+    /* Reveal the street as soon as its normal VDP2 setup completes. */
+    jo_disable_all_screen_color_filter();
+    jo_set_default_background_color(JO_COLOR_RGB(9,12,29));
+}
+#endif
+
 void jo_main(void)
 {
     jo_core_init(JO_COLOR_RGB(9,12,29));
     core_init_complete=1;
     jo_core_add_vblank_callback(poll_reset_chord);
+#if MF_ARCADE_HYBRID
+    title_screen();
+#else
     jo_print(10,12,"LOADING NEON DISTRICT");
+#endif
     load_assets();
 #if MF_LEVEL1_PROGRESSION && MF_VDP2_STREET && defined(__sh__)
     if (!asset_error) hud_initialize();
 #endif
     clear_text();
     mf_game_init(&game);
+#if MF_ARCADE_HYBRID
+    /* The gallery loader supplies shared poses, but its UI is compiled out. */
+    game.started=1;
+#endif
 #if MF_PERFORMANCE_AUDIT
     mf_perf_init();
 #endif

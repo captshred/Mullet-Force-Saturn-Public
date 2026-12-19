@@ -135,7 +135,16 @@ done:
     GFS_Close(file);
     return ok;
 }
+#if MF_ARCADE_HYBRID
+int mf_boot_read(const char *name,void *dst,unsigned bytes)
+{
+    return world_asset_read(name,dst,bytes);
+}
+#endif
 static int world_pack_read(unsigned char *target) {
+#if MF_ARCADE_HYBRID
+    if(background==&exterior)return world_asset_read("ZSTREET.BIN",target,MF_WORLD_RAW_BYTES);
+#endif
     return world_asset_read(background->pack,target,background->packed_bytes);
 }
 static int world_pack_load(void) {
@@ -460,7 +469,11 @@ static int world_install(void)
        !world_read(background->map,world_chunks,background->map_bytes))return 0;
     for(i=0;i<background->map_bytes;i+=2)
         if(((unsigned)(world_chunks[i]<<8)|world_chunks[i+1])>=background->tiles)return 0;
-    if(!world_expand())return 0;
+#if MF_ARCADE_HYBRID
+    /* The opening panorama is already expanded on disc. */
+    if(background!=&exterior)
+#endif
+        if(!world_expand())return 0;
 #if MF_ARCADE_HYBRID
     if(background==&arcade) {
         _Static_assert(DANCE_WALL_BYTES + MF_ARCADE_BLOCKS*512u <= MF_WORLD_RAW_BYTES,
