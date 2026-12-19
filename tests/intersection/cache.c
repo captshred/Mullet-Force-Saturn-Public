@@ -23,14 +23,15 @@ static void file(const char *path,void *dst,unsigned bytes) {
 }
 /* Test the same sector-read path used at native boot, including a
    partial final sector and a short transfer that advances the cursor. */
-static unsigned char staging[MF_WORLD_PACK_STORAGE], received[MF_INTERSECTION_PACK_BYTES];
+static unsigned char staging[MF_WORLD_PACK_STORAGE], received[MF_WORLD_RAW_BYTES];
+static unsigned cd_size=MF_INTERSECTION_PACK_BYTES;
 static unsigned cd_offset, cd_seeks, cd_short_reads, cd_short_budget, cd_bad_size, cd_alloc_fail;
 static int cd_open, cd_allocated;
-int GFS_NameToId(Sint8 *name) { assert(!strcmp((const char *)name,"IXPACK.BIN"));return 1; }
+int GFS_NameToId(Sint8 *name) { assert(!strcmp((const char *)name,cd_size==MF_WORLD_RAW_BYTES?"ZSTREET.BIN":"IXPACK.BIN"));return 1; }
 GfsHn GFS_Open(int id) { assert(id==1 && !cd_open);cd_open=1;return &cd_open; }
 void GFS_Close(GfsHn handle) { assert(handle==&cd_open && cd_open);cd_open=0; }
 void GFS_GetFileSize(GfsHn handle,Sint32 *size,Sint32 *count,Sint32 *last) {
- unsigned length=MF_INTERSECTION_PACK_BYTES+cd_bad_size;
+ unsigned length=cd_size+cd_bad_size;
  assert(handle==&cd_open && cd_open);
  *size=MF_WORLD_PACK_SECTOR;*count=(length+*size-1)/ *size;*last=length-(*count-1)* *size;
 }
@@ -42,7 +43,7 @@ Sint32 GFS_Seek(GfsHn handle,Sint32 offset,Sint32 mode) {
 Sint32 GFS_Fread(GfsHn handle,Sint32 sectors,void *dst,Sint32 length) {
  unsigned bytes=(unsigned)length;
  assert(handle==&cd_open && cd_open && cd_allocated && dst==staging);
- assert(bytes<=MF_WORLD_PACK_CHUNK && cd_offset+bytes<=MF_INTERSECTION_PACK_BYTES);
+ assert(bytes<=MF_WORLD_PACK_CHUNK && cd_offset+bytes<=cd_size);
  assert((unsigned)sectors==(bytes+MF_WORLD_PACK_SECTOR-1)/MF_WORLD_PACK_SECTOR);
  if(cd_short_budget){--cd_short_budget;++cd_short_reads;--bytes;}
  memcpy(dst,packed_heap+cd_offset,bytes);
@@ -55,19 +56,27 @@ void *jo_malloc_with_behaviour(unsigned bytes,int behavior) {
  cd_allocated=1;return staging;
 }
 void jo_free(void *ptr) { assert(ptr==staging && cd_allocated);cd_allocated=0; }
-static void check_pack_read(void) {
- unsigned chunks=(MF_INTERSECTION_PACK_BYTES+MF_WORLD_PACK_CHUNK-1)/ MF_WORLD_PACK_CHUNK;
- file("assets/level1-intersection/IXPACK.BIN",packed_heap,MF_INTERSECTION_PACK_BYTES);
+static int read_fixture(void) {
+ if(cd_size==MF_WORLD_RAW_BYTES)return world_pack_read(received);
+ return world_asset_read("IXPACK.BIN",received,cd_size);
+}
+static void check_pack_read(unsigned bytes) {
+ cd_size=bytes;
+ cd_short_reads=cd_seeks=0;
+ unsigned chunks=(cd_size+MF_WORLD_PACK_CHUNK-1)/ MF_WORLD_PACK_CHUNK;
+ if(cd_size==MF_WORLD_RAW_BYTES)
+  file("build/cd/ZSTREET.BIN",packed_heap,cd_size);
+ else file("assets/level1-intersection/IXPACK.BIN",packed_heap,cd_size);
  cd_short_budget=1;
- assert(world_pack_read(received) && !cd_open && !cd_allocated);
+ assert(read_fixture() && !cd_open && !cd_allocated);
  assert(cd_short_reads==1 && cd_seeks==chunks+1);
- assert(!memcmp(received,packed_heap,sizeof received));
+ assert(!memcmp(received,packed_heap,cd_size));
  cd_bad_size=1;
- assert(!world_pack_read(received) && !cd_open && !cd_allocated);
+ assert(!read_fixture() && !cd_open && !cd_allocated);
  cd_bad_size=0;cd_alloc_fail=1;
- assert(!world_pack_read(received) && !cd_open && !cd_allocated);
+ assert(!read_fixture() && !cd_open && !cd_allocated);
  cd_alloc_fail=0;cd_short_budget=3;
- assert(!world_pack_read(received) && !cd_open && !cd_allocated);
+ assert(!read_fixture() && !cd_open && !cd_allocated);
  puts("PASS bounded CD staging, byte-exact pack, short-read retry, and cleanup");
 }
 static void load(void) {
@@ -192,8 +201,12 @@ static void check_dj_streaming(void)
 }
 #endif
 int main(void) {
- check_pack_read();
+ check_pack_read(MF_INTERSECTION_PACK_BYTES);
  load();
+#if MF_ARCADE_HYBRID
+ check_pack_read(MF_WORLD_RAW_BYTES);
+ assert(!memcmp(packed_heap,expected_raw,sizeof expected_raw));
+#endif
  for(int direction=0;direction<2;direction++)for(int i=0;i<=MF_WORLD_CAMERA_MAX;i++) {
   int camera=direction?MF_WORLD_CAMERA_MAX-i:i;update(camera);visible(camera);
   if(i)visible(direction?camera+1:camera-1);
