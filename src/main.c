@@ -1550,8 +1550,6 @@ static void draw_game(void)
         }
     }
 #endif
-    jo_print(2,28,"D-PAD MOVE A HIT B JUMP HOLD A1S TORCH");
-    jo_print(2,29,"FWD FWD+A BAT  C DIAGNOSTICS");
     if(game.debug) {
         diagnostics_visible = 1;
         for(j=0;j<2;j++) {

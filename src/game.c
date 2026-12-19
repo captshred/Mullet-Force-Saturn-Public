@@ -3880,7 +3880,10 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
             g->juice_cans[1].state=MF_JUICE_CAN_EMPTY;
 #endif
     }
+    /* The normal developer profile keeps its pause tools without this shortcut. */
+#if MF_DEV_MODE && defined(MF_C_DIAGNOSTICS) && MF_C_DIAGNOSTICS
     if(pressed[0]&MF_C)g->debug^=1;
+#endif
     if(pressed[0]&MF_START){if(!g->started)g->started=1;else g->paused^=1;}
     /* P2 Start only joins; never touches the P1 pause state. */
     if((connected&2u) && !g->players[1].active && (pressed[1]&MF_START)){
