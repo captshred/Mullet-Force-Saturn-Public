@@ -303,6 +303,7 @@ def protected_changes(base):
 
 
 STAIRWELL_DELTA = {
+    "docs/secret-casino/elevator-lobby/saturn-playtest.zip",
     ".gitattributes", "tools/pack-lobby.py", "assets/casino/LOBBY.BIN", "assets/casino/LIFT.TON",
     "docs/secret-casino/lobby.png",
     "src/stairwell_input.h", "docs/stairwell-hardware-phase1a/README.md",
