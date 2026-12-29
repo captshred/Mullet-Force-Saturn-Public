@@ -27,7 +27,11 @@ static unsigned char staging[MF_WORLD_PACK_STORAGE], received[MF_WORLD_RAW_BYTES
 static unsigned cd_size=MF_INTERSECTION_PACK_BYTES;
 static unsigned cd_offset, cd_seeks, cd_short_reads, cd_short_budget, cd_bad_size, cd_alloc_fail;
 static int cd_open, cd_allocated;
-int GFS_NameToId(Sint8 *name) { assert(!strcmp((const char *)name,cd_size==MF_WORLD_RAW_BYTES?"ZSTREET.BIN":"IXPACK.BIN"));return 1; }
+enum { CASINO_BYTES=512+251*30*64 };
+static const char *fixture_name(void) {
+ return cd_size==MF_WORLD_RAW_BYTES?"ZSTREET.BIN":cd_size==CASINO_BYTES?"CASINO.BIN":"IXPACK.BIN";
+}
+int GFS_NameToId(Sint8 *name) { assert(!strcmp((const char *)name,fixture_name()));return 1; }
 GfsHn GFS_Open(int id) { assert(id==1 && !cd_open);cd_open=1;return &cd_open; }
 void GFS_Close(GfsHn handle) { assert(handle==&cd_open && cd_open);cd_open=0; }
 void GFS_GetFileSize(GfsHn handle,Sint32 *size,Sint32 *count,Sint32 *last) {
@@ -58,7 +62,7 @@ void *jo_malloc_with_behaviour(unsigned bytes,int behavior) {
 void jo_free(void *ptr) { assert(ptr==staging && cd_allocated);cd_allocated=0; }
 static int read_fixture(void) {
  if(cd_size==MF_WORLD_RAW_BYTES)return world_pack_read(received);
- return world_asset_read("IXPACK.BIN",received,cd_size);
+ return world_asset_read(fixture_name(),received,cd_size);
 }
 static void check_pack_read(unsigned bytes) {
  cd_size=bytes;
@@ -66,6 +70,7 @@ static void check_pack_read(unsigned bytes) {
  unsigned chunks=(cd_size+MF_WORLD_PACK_CHUNK-1)/ MF_WORLD_PACK_CHUNK;
  if(cd_size==MF_WORLD_RAW_BYTES)
   file("build/cd/ZSTREET.BIN",packed_heap,cd_size);
+ else if(cd_size==CASINO_BYTES)file("assets/casino/CASINO.BIN",packed_heap,cd_size);
  else file("assets/level1-intersection/IXPACK.BIN",packed_heap,cd_size);
  cd_short_budget=1;
  assert(read_fixture() && !cd_open && !cd_allocated);
@@ -235,29 +240,38 @@ int main(void) {
  printf("PASS diagonal tile codec, all cameras both ways, current and prior ring guards pinned, VRAM bounds, cold resets and invalid streams. Peak %u tile uploads (%u bytes).\n",sequential_peak,sequential_peak*64);
 #if MF_ARCADE_HYBRID
  check_dj_streaming();
- static unsigned char casino_data[512+180*30*64];
- file("assets/casino/CASINO.BIN",casino_data,sizeof casino_data);
+ check_pack_read(CASINO_BYTES);
  background=&casino;
  world_stair=2;
  world_refs=refs;
- world_packed=casino_data+512;
+ world_packed=received+512;
+ unsigned casino_pins=0,casino_uploads=0;
+ assert(MF_CASINO_WIDTH==2008 && MF_CASINO_CAMERA==1688 && MF_CASINO_COLUMNS==251);
  for(int pass=0;pass<2;pass++){
   world_arcade=pass;
   for(unsigned i=0;i<1664;i++)world_upload(i,i);
   world_cache_reset();
-  for(int step=0;step<=2240;step++){
-   int camera=step<1120?1120-step:step-1120;
+  for(int step=0;step<=3376;step++){
+   int camera=step<1688?1688-step:step-1688;
+   unsigned before=uploads,pins=0;
    update(camera);
+   for(unsigned i=0;i<251*30;i++)pins+=refs[i]!=0;
+   if(pins>casino_pins)casino_pins=pins;
+   if(step && uploads-before>casino_uploads)casino_uploads=uploads-before;
    for(int col=camera/8;col<=(camera+319)/8;col++)for(int y=0;y<30;y++){
     unsigned entry=((unsigned short *)street_b0)[(col&127)/64*4096+y*64+col%64];
     unsigned slot=(entry&4095)/2;
     assert((entry&0xf001)==0x1000 && slot<1664);
-    const unsigned char *tile=world_packed+64*(180*y+col);
+    const unsigned char *tile=world_packed+64*(251*y+col);
     for(int k=0;k<32;k++)
      assert(((unsigned short *)street_a0)[slot*32+k]==(tile[k*2]<<8|tile[k*2+1]));
    }
   }
  }
- puts("PASS casino visible VRAM words at every camera both ways after two resets");
+ for(unsigned i=106496/2;i<131072/2;i++)assert(((unsigned short *)street_a0)[i]==0xcafe);
+ for(unsigned i=16384/2;i<131072/2;i++)assert(((unsigned short *)street_b0)[i]==0xbabe);
+ assert(casino_pins==1320 && casino_uploads<=38);
+ printf("PASS casino VRAM words every camera both ways twice, %u pinned, %u sequential tile uploads peak\n",
+        casino_pins,casino_uploads);
 #endif
 }

@@ -1320,6 +1320,7 @@ static __attribute__((noinline,optimize("Os"))) void stairwell_trigger(mf_game *
 
 __attribute__((noinline,optimize("Os"))) void mf_stairwell_enter(mf_game *g)
 {
+    g->casino_armed=g->casino_fade=0;
     g->casino=g->casino_loading=0;
     g->stairwell=1;
     g->in_arcade=1;
@@ -1370,42 +1371,79 @@ static unsigned casino_random(mf_game *g)
 static __attribute__((noinline,optimize("Os"))) void casino_shuffle(mf_game *g)
 {
     unsigned char *r=g->casino_roster;
-    for(int i=0;i<MF_CASINO_TOTAL;i++)r[i]=i&1?MF_ENEMY_SLIC_VIC:MF_ENEMY_HANK;
+    for(int i=0;i<MF_CASINO_ORIGINAL;i++)r[i]=i&1?MF_ENEMY_SLIC_VIC:MF_ENEMY_HANK;
     for(int retry=0;retry<24;retry++){
-        for(int i=9;i>1;--i){
+        for(int i=MF_CASINO_ORIGINAL-1;i>1;--i){
             int j=1+casino_random(g)%i;
             unsigned char t=r[j];r[j]=r[i];r[i]=t;
         }
         int i=2;
-        while(i<10 && (r[i]!=r[i-1] || r[i]!=r[i-2]))++i;
-        if(i==10)return;
+        while(i<MF_CASINO_ORIGINAL && (r[i]!=r[i-1] || r[i]!=r[i-2]))++i;
+        if(i==MF_CASINO_ORIGINAL)return;
     }
-    for(int i=0;i<10;i++)r[i]=i&1?MF_ENEMY_SLIC_VIC:MF_ENEMY_HANK;
+    for(int i=0;i<MF_CASINO_ORIGINAL;i++)r[i]=i&1?MF_ENEMY_SLIC_VIC:MF_ENEMY_HANK;
 }
 
 /* A leftward crossing permanently queues the encounter. A dying actor
    still owns its slot until the last frame of the normal KO animation. */
 static __attribute__((noinline,optimize("Os"))) void casino_progress(mf_game *g)
 {
-    static const short trigger[]={MF_CASINO_CAMERA,1080,995,865,730,590,445,305,175,65};
-    while(g->casino_due<MF_CASINO_TOTAL && g->camera<=trigger[g->casino_due])++g->casino_due;
+    /* Camera coordinates relative to the old bar. The original ten keep
+       their triggers, shuffle, side selection and spawn caps. */
+    static const short trigger[]={1120,1080,995,865,730,590,445,305,175,65,
+                                  -68,-163,-328,-390};
+    _Static_assert(sizeof trigger/sizeof *trigger==MF_CASINO_TOTAL,"Casino quota");
+    int camera=g->camera-MF_CASINO_EXTENSION;
+    while(g->casino_due<MF_CASINO_TOTAL && camera<=trigger[g->casino_due])++g->casino_due;
     int room=mf_enemy_limit(g)-mf_enemy_count(g);
     for(int i=0;room>0 && i<MF_ENEMIES && g->casino_spawned<g->casino_due;i++){
         if(g->enemies[i].state!=MF_ENEMY_ABSENT)continue;
+        int n=g->casino_spawned;
+        int extra=n>=MF_CASINO_ORIGINAL;
+        /* Retain queued arrivals on a retreat, but never deploy the final
+           group in the original room. Enter from beyond the viewport. */
+        if(extra && camera>0)break;
+        ++g->casino_spawned;
         --room;
         for(int p=0;p<MF_PLAYERS;p++)if(g->hud_target[p]==i+1)g->hud_target[p]=0;
-        int n=g->casino_spawned++;
-        int kind=g->casino_roster[n];
+        int kind=extra?(n==MF_CASINO_ORIGINAL+1?MF_ENEMY_HANK:MF_ENEMY_SLIC_VIC)
+                      :g->casino_roster[n];
         g->enemy_class[i]=kind;
         g->hank_wait[i]=g->vic_smash[i]=0;
         g->photo[i].owner=MF_ENEMIES;
-        int left=g->camera>=64 && (g->camera>1056 || n%3!=0);
+        int left=camera>=64 && (camera>1056 || n%3!=0);
+        /* Flank from the right near the arch. Stagger slots if several
+           arrivals were delayed by the active-enemy cap. */
+        if(extra)left=g->camera>=112 && !(g->camera<=178 && (n&1));
         int x=g->camera+(left?-56:376);
+        if(extra){
+            if(left)x-=20*i;
+            else if(g->camera<112)x+=20*i;
+            if(abs_i(x-MF_CASINO_DOOR)<48)x=MF_CASINO_DOOR-48;
+        }
         g->punk[i]=(mf_punk_ai){0};
         g->enemies[i]=(mf_enemy){.x=x*256,.y=(n?190+16*i:204)*256,
             .hp=kind==MF_ENEMY_HANK?MF_HANK_HP:MF_ENEMY_MAX_HP,
             .target=-1,.facing=left?1:-1,.state=MF_ENEMY_IDLE,.grace=36};
     }
+}
+
+/* Arm only after the last KO animation, with someone outside the arch.
+   Finishing a fight while standing at the exit must never auto-complete. */
+static void casino_door(mf_game *g)
+{
+    if(g->casino_kos!=MF_CASINO_TOTAL || mf_enemy_count(g))return;
+    unsigned alive=0,outside=0;
+    for(int i=0;i<MF_PLAYERS;i++){
+        const mf_player *p=&g->players[i];
+        if(!living(p))continue;
+        alive|=1u<<i;
+        if(abs_i(p->x/256-MF_CASINO_DOOR)>32 || p->y>198*256)outside|=1u<<i;
+        else if(p->height || p->hurt)return;
+    }
+    /* A disconnect alone is not an approach by the remaining player. */
+    if(!outside && (alive & g->casino_armed))g->casino_fade=1;
+    g->casino_armed=outside;
 }
 
 /* The same transient combat reset applies on either side of the door.
@@ -1433,7 +1471,7 @@ __attribute__((noinline,optimize("Os"))) void mf_casino_enter(mf_game *g)
         g->hud_target[i]=0;
         mf_player *p=&g->players[i];
         if(!p->active)continue;
-        p->x=(1400-36*i)*256;p->y=(194+22*i)*256;p->facing=-1;
+        p->x=(MF_CASINO_ENTRY-36*i)*256;p->y=(194+22*i)*256;p->facing=-1;
     }
     for(int i=0;i<MF_ENEMIES;i++){
         g->enemy_class[i]=MF_ENEMY_HANK;
@@ -2772,7 +2810,7 @@ static const mf_section_definition sections[MF_SECTION_COUNT] = {
 #if MF_ARCADE_HYBRID && MF_EUGENE_COMBAT
     {"DANCE FLOOR", 0, 0, 0},
     {"STAIRWELL", 0, 0, 0},
-    {"SECRET CASINO", 0, 1400, MF_CASINO_CAMERA},
+    {"SECRET CASINO", 0, MF_CASINO_ENTRY, MF_CASINO_CAMERA},
 #endif
 #endif
 };
@@ -3859,6 +3897,12 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
     }
 #endif
 #if MF_ARCADE_HYBRID
+    if(g->casino && g->casino_fade){
+        if(g->casino_fade<MF_CASINO_FADE_TICKS)++g->casino_fade;
+        /* Completed placeholder. Keep Start available for section select. */
+        else if(pressed[0]&MF_START)g->paused^=1;
+        return;
+    }
     if(g->stair_fade) {
         if((g->stairwell && !g->casino_loading) || g->casino)--g->stair_fade;
         else if(g->stair_fade<MF_STAIR_FADE_TICKS)++g->stair_fade;
@@ -4227,6 +4271,7 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
 #endif
 #if MF_ARCADE_HYBRID
     if(g->stairwell){stair_camera(g);return;}
+    if(g->casino)casino_door(g);
 #endif
     update_camera(g);
 }

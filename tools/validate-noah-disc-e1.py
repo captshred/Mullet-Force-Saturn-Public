@@ -125,10 +125,25 @@ def eugene_payloads():
             assert cols*8 >= 320+274//2 and rows*8 >= 240+415
         files[f"COMBAT/{name}"] = data
     casino = (root.parent / "casino/CASINO.BIN").read_bytes()
-    assert len(casino) == 512+180*30*64 and min(casino[512:]) > 0
+    assert len(casino) == 512+251*30*64 and min(casino[512:]) > 0
     colors = struct.unpack_from(">256H", casino)
     assert colors[0] == 0 and min(colors[1:]) >= 0x8000 and len(set(colors)) == 256
-    assert sha256(casino).hexdigest() == "e8b43fea5e4265d99c75e36dbb66541f179791d1171cd769bdeee97a7f005982"
+    original = casino[:512]+b"".join(casino[512+(y*251+71)*64:512+(y+1)*251*64]
+                                     for y in range(30))
+    assert sha256(original).hexdigest() == "e8b43fea5e4265d99c75e36dbb66541f179791d1171cd769bdeee97a7f005982"
+    # Compare decoded Saturn pixels, including the join, to the signed-off art.
+    from PIL import Image
+    folder = ARCADE_ASSETS.parents[1] / "docs/secret-casino/phase4b4"
+    proof = Image.new("P", (2008,240))
+    proof.putpalette([(c>>s & 31)*255//31 for c in colors for s in (0,5,10)])
+    for n in range(251*30):
+        tile = Image.frombytes("P", (8,8), casino[512+n*64:576+n*64])
+        proof.paste(tile, (n%251*8,n//251*8))
+    proof = proof.convert("RGB")
+    assert proof.tobytes() == Image.open(folder/"Panorama.png").convert("RGB").tobytes()
+    assert proof.crop((0,0,568,240)).tobytes() == Image.open(folder/"Extension.png").convert("RGB").tobytes()
+    seam = proof.crop((408,0,728,240))
+    assert seam.resize((960,720), Image.Resampling.NEAREST).tobytes() == Image.open(folder/"Bar-seam-3x.png").convert("RGB").tobytes()
     files["COMBAT/CASINO.BIN"] = casino
     hank = ARCADE_ASSETS.parents[1] / "docs/secret-casino/tourist/hank"
     poses = ["HANKB", "walk/HANKW1", "walk/HANKW6", "walk/HANKW3",

@@ -922,6 +922,8 @@ static int victory_display(void)
     if(game.victory_state==MF_VICTORY_INTERIOR)fade=MF_VICTORY_FADE_TICKS;
 #endif
 #if MF_ARCADE_HYBRID
+    if(game.casino && game.casino_fade && !game.paused)
+        fade=(game.casino_fade*MF_VICTORY_FADE_TICKS)/MF_CASINO_FADE_TICKS;
     if(game.stair_fade)fade=game.stair_fade*MF_VICTORY_FADE_TICKS/MF_STAIR_FADE_TICKS;
 #endif
     if(fade!=previous) {

@@ -6,6 +6,33 @@ import numpy as np
 from PIL import Image
 
 root = Path(__file__).resolve().parents[1]
+def extend(original):
+    """Prepend approved tiles in each row without re-quantizing the original."""
+    folder = root/'docs/secret-casino/phase4b4'
+    palette = [tuple((c>>s & 31)*255//31 for s in (0,5,10))
+               for c in struct.unpack_from('>256H', original)]
+    lookup = {rgb:i for i,rgb in enumerate(palette) if i}
+    extension = Image.open(folder/'Extension.png').convert('RGB')
+    assert extension.size == (568,240)
+    indices = Image.frombytes('P', extension.size, bytes(lookup[c] for c in struct.iter_unpack("BBB", extension.tobytes())))
+    result = bytearray(original[:512])
+    for row in range(30):
+        for x in range(0,568,8):
+            result.extend(indices.crop((x,row*8,x+8,row*8+8)).tobytes())
+        start = 512+row*180*64
+        result.extend(original[start:start+180*64])
+    return bytes(result)
+
+runtime = root/'assets/casino/CASINO.BIN'
+if len(sys.argv)==1:
+    # Repack from a checkout with either the original or extended layout.
+    data = runtime.read_bytes()
+    stride = (len(data)-512)//30
+    assert stride in (180*64,251*64)
+    original = data[:512]+b''.join(data[end-180*64:end] for end in range(512+stride,len(data)+1,stride))
+    runtime.write_bytes(extend(original))
+    sys.exit(0)
+
 def panel(path):
     source = Image.open(path).convert('RGB')
     assert source.width == 3 * source.height
@@ -62,7 +89,7 @@ indexed = Image.frombytes('P',native.size,indices.tobytes())
 cells = b''.join(indexed.crop((x,y,x+8,y+8)).tobytes()
                  for y in range(0,240,8) for x in range(0,1440,8))
 payload = struct.pack('>256H', *colors) + cells
-(root/'assets/casino/CASINO.BIN').write_bytes(payload)
+runtime.write_bytes(extend(payload))
 # Decode the actual packed stream for the native-size proof.
 proof = Image.new('P',native.size)
 proof.putpalette([(c>>s & 31)*255//31 for c in struct.unpack_from('>256H',payload)

@@ -799,6 +799,44 @@ static void hank_combat(void)
     puts("PASS Hank both directions, timed release, hit, jump, KO, detached photo, restart");
 }
 
+static void casino_ambush(void)
+{
+    const int thresholds[]={500,405,240,178};
+    mf_game g;
+    boot(&g,0);
+    mf_casino_enter(&g);
+    g.enemies[0].state=MF_ENEMY_ABSENT;
+    g.casino_spawned=g.casino_due=g.casino_kos=10;
+    for(int n=0;n<4;n++){
+        g.camera=thresholds[n]+1;
+        casino_progress(&g);
+        assert(!mf_enemy_count(&g) && g.casino_due==10+n);
+        --g.camera;
+        casino_progress(&g);
+        assert(mf_enemy_count(&g)==1 && g.casino_spawned==11+n);
+        assert(g.enemy_class[0]==(n==1?MF_ENEMY_HANK:MF_ENEMY_SLIC_VIC));
+        int x=g.enemies[0].x/256;
+        assert(x>=16 && x<568 && abs_i(x-272)>=48);
+        assert(x<g.camera || x>g.camera+320);
+        g.enemies[0].state=MF_ENEMY_ABSENT;
+        ++g.casino_kos;
+    }
+    g.players[0].x=272*256;g.players[0].y=190*256;
+    g.players[1]=g.players[0];g.players[1].x=400*256;
+    casino_door(&g);
+    assert(!g.casino_fade);
+    g.players[1].active=0;
+    casino_door(&g);
+    assert(!g.casino_fade);
+    g.players[0].y=205*256;
+    casino_door(&g);
+    g.players[0].y=192*256;
+    g.players[1].active=1;g.players[1].health=0;
+    casino_door(&g);
+    assert(g.casino_fade==1);
+    puts("PASS casino four threshold crossings, offscreen entry, disconnect and living-only exit");
+}
+
 static void casino_play(int coop)
 {
     mf_game g;
@@ -824,10 +862,10 @@ static void casino_play(int coop)
     mf_casino_enter(&g);
     for(int t=0;t<MF_STAIR_FADE_TICKS;t++)mf_game_step_coop(&g,both,none);
     assert(g.casino && !g.stairwell && !g.stair_fade && !g.casino_loading);
-    assert(!memcmp(&fuel,&g.fuel[0],sizeof fuel) && g.score==1234 && g.camera==1120);
+    assert(!memcmp(&fuel,&g.fuel[0],sizeof fuel) && g.score==1234 && g.camera==1688);
     assert(mf_section_current(&g,MF_SECTION_STAIRWELL)==MF_SECTION_CASINO);
     for(int i=0;i<=coop;i++){
-        assert(g.players[i].health==83-i && g.players[i].x==(1400-i*36)*256);
+        assert(g.players[i].health==83-i && g.players[i].x==(1968-i*36)*256);
         assert(g.players[i].facing==-1);
     }
     assert(live_enemies(&g)==1 && g.enemy_class[0]==MF_ENEMY_HANK);
@@ -838,7 +876,7 @@ static void casino_play(int coop)
     assert(hp>g.players[0].health+g.players[1].health);
     /* Restart, then beat Hank with player inputs at contact range. */
     mf_section_init(&g,MF_SECTION_CASINO);
-    assert(g.camera==1120 && g.enemies[0].hp==10 && g.players[0].x==1400*256);
+    assert(g.camera==1688 && g.enemies[0].hp==10 && g.players[0].x==1968*256);
     g.god_mode=1;
     for(int t=0;t<1400 && g.enemies[0].hp>0;t++){
         unsigned keys[2]={0};
@@ -856,13 +894,13 @@ static void casino_play(int coop)
     for(int t=0;t<80;t++)mf_game_step_coop(&g,none,none);
     for(int pass=0;pass<2;pass++){
         unsigned key=pass?MF_RIGHT:MF_LEFT;
-        for(int t=0;t<1050;t++){
+        for(int t=0;t<1500;t++){
             int camera=g.camera;
             mf_game_step_coop(&g,(unsigned[]){key,key},none);
-            assert(g.camera>=0 && g.camera<=1120 && abs_i(camera-g.camera)<=MF_WORLD_CAMERA_STEP);
+            assert(g.camera>=0 && g.camera<=1688 && abs_i(camera-g.camera)<=MF_WORLD_CAMERA_STEP);
             for(int j=0;j<=coop;j++)assert(g.players[j].y>=186*256 && g.players[j].y<=229*256);
         }
-        assert(g.camera==(pass?1120:0) && g.casino && g.casino_due==10);
+        assert(g.camera==(pass?1688:0) && g.casino && g.casino_due==14);
         assert(g.casino_spawned==2+coop && live_enemies(&g)==2+coop);
     }
     int score=g.score;
@@ -880,22 +918,69 @@ static void casino_play(int coop)
         assert(g.casino_spawned==clamp(3+coop+ko,0,10) && g.casino_kos==ko+1);
     }
     assert(vics==5 && hanks==5 && !live_enemies(&g) && g.score==score+10*MF_ENEMY_DEFEAT_SCORE);
-    for(int pass=0;pass<2;pass++){
-        for(int t=0;t<1000;t++){
-            unsigned k=pass?MF_RIGHT:MF_LEFT;
-            mf_game_step_coop(&g,(unsigned[]){k,k},none);
-            assert(!live_enemies(&g) && g.casino_spawned==10);
+    /* The queued suffix waits through a retreat. Walk all the way back
+       to the extension, checking offscreen positions on the arrival tick. */
+    for(int t=0;t<1500;t++){
+        int before=g.casino_spawned;
+        mf_game_step_coop(&g,both,none);
+        assert(!g.casino_fade && g.casino_kos==10);
+        if(g.casino_spawned>before){
+            assert(g.camera<=568 && mf_enemy_count(&g)<=2+coop);
+            for(int i=0;i<3;i++){
+                mf_enemy *e=&g.enemies[i];
+                if(!e->hp || e->grace<35)continue;
+                int x=e->x/256;
+                assert(x>=16 && x<568 && abs_i(x-272)>=40);
+                assert(x<g.camera || x>g.camera+320);
+                assert(e->y>=186*256 && e->y<=229*256);
+            }
         }
     }
+    assert(!g.camera && g.casino_spawned==12+coop);
+    for(int j=0;j<=coop;j++){
+        g.players[j].x=(262+20*j)*256;
+        g.players[j].y=190*256;
+    }
+    for(int ko=10;ko<14;ko++){
+        int slot=0;
+        while(slot<3 && !g.enemies[slot].hp)slot++;
+        assert(slot<3);
+        if(g.enemy_class[slot]==MF_ENEMY_HANK)++hanks;
+        else {assert(g.enemy_class[slot]==MF_ENEMY_SLIC_VIC);++vics;}
+        while(g.enemies[slot].hp)fire_damage(&g,&g.enemies[slot],1,0);
+        for(int t=0;t<85;t++){
+            mf_game_step_coop(&g,none,none);
+            assert(!g.casino_fade && g.casino_kos==ko+1);
+        }
+    }
+    assert(g.casino_spawned==14 && hanks==6 && vics==8 && !mf_enemy_count(&g));
+    assert(g.score==score+14*MF_ENEMY_DEFEAT_SCORE);
+    /* A last kill under the arch is not an exit. Walk out, then back.
+       In co-op Buck waits under the arch for Chuck. */
+    unsigned away[2]={coop?0:MF_DOWN,MF_DOWN};
+    unsigned approach[2]={coop?0:MF_UP,MF_UP};
+    for(int t=0;t<30;t++)mf_game_step_coop(&g,away,none);
+    assert(!g.casino_fade && g.casino_armed);
+    for(int t=0;t<60 && !g.casino_fade;t++)mf_game_step_coop(&g,approach,none);
+    assert(g.casino_fade==1);
+    int frozen=g.ticks;
+    for(int t=2;t<=54;t++){
+        mf_game_step_coop(&g,both,both);
+        assert(g.casino_fade==t && g.ticks==frozen && !g.events);
+    }
+    for(int t=0;t<120;t++)mf_game_step_coop(&g,both,none);
+    assert(g.casino_fade==54 && g.ticks==frozen && g.casino_kos==14);
+    mf_game_step_coop(&g,none,(unsigned[]){MF_START,0});
+    assert(g.paused && g.casino_fade==54);
     for(int i=0;i<6;i++){
         mf_section_init(&g,MF_SECTION_OPENING);
         assert(!g.casino && !g.in_arcade);
         mf_section_init(&g,MF_SECTION_STAIRWELL);
         assert(!g.casino && g.stairwell);
         mf_section_init(&g,MF_SECTION_CASINO);
-        assert(g.casino && !g.stairwell && g.camera==1120 && g.players[1].active==coop);
+        assert(g.casino && !g.casino_armed && !g.casino_fade && !g.stairwell && g.camera==1688 && g.players[1].active==coop);
     }
-    printf("PASS casino %dP door, fade, carry, ten mixed KOs, free scroll, warps and restart\n",coop+1);
+    printf("PASS casino %dP door, fade, carry, 14 KOs (8 Vic + 6 Hank), exit approach and hold, free scroll, warps and restart\n",coop+1);
 }
 
 static void casino_supplies(int coop)
@@ -905,11 +990,12 @@ static void casino_supplies(int coop)
     mf_casino_enter(&g);
     g.god_mode=1;
     unsigned none[2]={0};
-    g.camera=300;
-    g.players[0].x=406*256;
+    g.camera=868;
+    assert(supply_x(&g,0)==1014 && supply_x(&g,1)==1054);
+    g.players[0].x=974*256;
     g.players[0].y=186*256;
     g.players[0].facing=1;
-    if(coop)g.players[1].x=550*256;
+    if(coop)g.players[1].x=1118*256;
     assert(supply_closed(&g,0) && supply_closed(&g,1)==coop);
     for(int i=0;i<2;i++){
         if(i && !coop){
@@ -922,7 +1008,7 @@ static void casino_supplies(int coop)
         int x=supply_x(&g,i);
         g.players[0].x=(x-36)*256;
         g.players[0].y=186*256;
-        g.players[1].x=550*256;
+        g.players[1].x=1118*256;
         for(int t=0;t<90 && supply_closed(&g,i);t++){
             unsigned keys[2]={t%8?0:MF_A,0};
             mf_game_step_coop(&g,keys,keys);
@@ -1984,7 +2070,7 @@ int main(void)
     zones(0);zones(1);joining();combat();player_contacts();
 #if MF_ARCADE_HYBRID
     beach_results();
-    casino_mixed();casino_rosters();vic_combat();hank_volley();hank_combat();casino_play(0);casino_play(1);casino_supplies(0);casino_supplies(1);casino_parity();
+    casino_mixed();casino_rosters();vic_combat();hank_volley();hank_combat();casino_ambush();casino_play(0);casino_play(1);casino_supplies(0);casino_supplies(1);casino_parity();
     stairwell_transition(0); stairwell_transition(1); stairwell_rear_boundary(); stairwell_traversal(); stairwell_entrances(); stairwell_projection();
     stairwell_moves(); stairwell_vertical_contacts(); stairwell_enemy_progress();
     stairwell_retries(); stairwell_pace(); stairwell_rail_limits(); stairwell_stress();
