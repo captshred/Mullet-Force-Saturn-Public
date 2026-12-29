@@ -103,7 +103,8 @@ static void hud_draw(void)
         state.quota = 0;
     }
 #if MF_ARCADE_HYBRID
-    if(game.casino){state.kos=game.casino_kos;state.quota=MF_CASINO_TOTAL;}
+    if(game.penthouse){state.kos=game.pent_kos;state.quota=MF_PENT_TOTAL;}
+    else if(game.casino){state.kos=game.casino_kos;state.quota=MF_CASINO_TOTAL;}
     if(game.stairwell){state.kos=game.stair_kos;state.quota=game.stair_quota;}
 #endif
     if(game.started && !game.paused && game.stage==MF_STAGE_LEVEL1 &&
@@ -313,7 +314,7 @@ static void dev_camera_input(unsigned held, unsigned pressed)
     if(game.in_arcade)maximum=MF_ARCADE_CAMERA_MAX;
 #if MF_ARCADE_HYBRID
     if (game.stairwell) dev_camera=maximum=game.camera;
-    else if(game.casino)maximum=MF_CASINO_CAMERA;
+    else if(game.casino)maximum=game.penthouse?0:MF_CASINO_CAMERA;
     else if (game.in_arcade) {
         maximum=MF_HYBRID_END-320;
         if (game.camera_floor == MF_DANCE_CAMERA_MIN && dev_camera < game.camera_floor)
@@ -924,6 +925,8 @@ static int victory_display(void)
 #if MF_ARCADE_HYBRID
     if(game.casino && game.casino_fade && !game.paused)
         fade=(game.casino_fade*MF_VICTORY_FADE_TICKS)/MF_CASINO_FADE_TICKS;
+    if(game.lift>MF_LIFT_ASCEND && !game.paused)
+        fade=(game.lift-MF_LIFT_ASCEND)*MF_VICTORY_FADE_TICKS/(MF_LIFT_END-MF_LIFT_ASCEND);
     if(game.stair_fade)fade=game.stair_fade*MF_VICTORY_FADE_TICKS/MF_STAIR_FADE_TICKS;
 #endif
     if(fade!=previous) {
@@ -1090,6 +1093,7 @@ static void draw_game(void)
 #endif
     mf_street_draw(street,street_palette.id,camera);
 #if MF_ARCADE_HYBRID
+    if(game.penthouse)mf_parallax_lift(game.lift);
     if (game.in_arcade && !game.stairwell && !game.casino && mf_enemy_bank_current() == &mf_arcade_bank_spec) {
         mf_hybrid_draw(camera,game.dance_floor_light_tick);
         if(game.beach.phase==BEACH_INTRO)mf_beach_title(game.beach.intro);
@@ -1255,6 +1259,14 @@ static void draw_game(void)
         if(!p->active)continue;
         x=p->x/256-camera;
         y=actor_screen_y(p->x/256,p->y/256,camera);
+#if MF_ARCADE_HYBRID
+        if(game.lift>MF_LIFT_OPEN){
+            if(game.lift>=MF_LIFT_BOARD || !p->health)continue;
+            int t=game.lift-MF_LIFT_OPEN;
+            x+=((game.players[1].active && game.players[1].health?150+20*j:160)-x)*t/(MF_LIFT_BOARD-MF_LIFT_OPEN);
+            y+=(168-y)*t/(MF_LIFT_BOARD-MF_LIFT_OPEN);
+        }
+#endif
         int actor_depth=depth_key(y,0);
 #if MF_ARCADE_HYBRID
         if(game.stairwell) {
@@ -1917,6 +1929,15 @@ static void update(void)
     }
 #endif
 #if MF_ARCADE_HYBRID
+    if(game.casino_fade==MF_CASINO_FADE_TICKS && !game.penthouse){
+        pending[0]=pending[1]=0;
+        if(!mf_parallax_set_penthouse(street_palette.data)){
+            asset_failure(861,"PENTHOUSE",0);return;
+        }
+        mf_penthouse_enter(&game);
+        last_vblank=vblanks;
+        draw_game();return;
+    }
     if(game.stair_fade) {
         pending[0]=pending[1]=0;
         if(now!=last_vblank) {
@@ -2056,7 +2077,7 @@ static void update(void)
         if(game.beach.results==1 && mf_music_beach_finale_hold())++game.beach.results;
 #endif
 #if MF_ARCADE_HYBRID
-        int beach_phase=game.beach.phase;
+        int beach_phase=game.beach.phase,prior_lift=game.lift;
 #endif
         MF_PERF_BEGIN(logic_start);
         mf_game_step_inputs(&game,held,pressed,connected);
@@ -2086,7 +2107,7 @@ static void update(void)
 #if MF_ARCADE_HYBRID
         if(beach_phase==BEACH_WAIT && game.beach.phase==BEACH_INTRO)
             mf_music_beach_intro();
-        mf_music_beach_hits(game.beach.hit_events);
+        mf_music_beach_hits(!prior_lift && game.lift?1:game.beach.hit_events);
         if(game.beach.results==MF_BEACH_RESULTS_TICKS)mf_music_beach_finale();
 #endif
         mf_music_juice_pickups(game.juice_pickups);

@@ -539,14 +539,32 @@ int mf_parallax_set_stair(unsigned short *palette)
 
 /* Reuse the panorama arena, pin tables and 43-column streaming window.
    Row-major storage makes a separate source name table unnecessary. */
-int mf_parallax_set_casino(unsigned short *palette)
+enum { PENT_CELLS=40*30+6*11 };
+_Static_assert(PENT_CELLS<=MF_INTERSECTION_CACHE_TILES,"Penthouse residency");
+
+void mf_parallax_lift(int tick)
+{
+    volatile unsigned short *map=(volatile unsigned short *)VDP2_VRAM_B0;
+    int gap=tick<MF_LIFT_OPEN?tick/8:tick<=MF_LIFT_BOARD?3:
+            tick<MF_LIFT_ASCEND?(MF_LIFT_ASCEND-tick+7)/8:0;
+    for(int y=0;y<11;y++)for(int x=0;x<6;x++){
+        int source=x<3?x+gap:x-gap;
+        int cell=x>=3-gap && x<3+gap?1200+y*6+x:(10+y)*40+17+source;
+        map[(10+y)*64+17+x]=0x1000u|cell*2u;
+    }
+    if(tick>=MF_LIFT_ASCEND && tick<MF_LIFT_END)
+        slScrPosNbg1(0,((tick/3)&1)*65536);
+}
+
+static int casino_wall(unsigned short *palette,int pent)
 {
     enum { SIZE=512+MF_CASINO_COLUMNS*30*64 };
     _Static_assert(SIZE<=MF_WORLD_RAW_BYTES && MF_CASINO_COLUMNS*30<=MF_INTERSECTION_TILES,"Casino arena");
-    if(world_stair==2)return 1;
-    unsigned char *data=(unsigned char *)(MF_WORLD_PACK_LIMIT-SIZE);
+    int size=pent?512+PENT_CELLS*64:SIZE;
+    if(world_stair==2+pent)return 1;
+    unsigned char *data=(unsigned char *)((unsigned long)MF_WORLD_PACK_LIMIT-size);
     jo_fs_cd("COMBAT");
-    int ok=world_asset_read("CASINO.BIN",data,SIZE);
+    int ok=world_asset_read(pent?"PENT.BIN":"CASINO.BIN",data,size);
     jo_fs_cd(JO_PARENT_DIR);
     if(!ok || !world_heap)return 0;
     slTVOff();
@@ -556,18 +574,27 @@ int mf_parallax_set_casino(unsigned short *palette)
     background=&casino;
     world_packed=data+512;
     world_refs=(unsigned short *)world_heap;
-    world_stair=2;
+    world_stair=2+pent;
     slPlaneNbg1(PL_SIZE_2x1);
     void *map=(void *)VDP2_VRAM_B0;
     slMapNbg1(map,map,map,map);
-    for(unsigned i=0;i<MF_INTERSECTION_CACHE_TILES;i++)world_upload(i,i);
-    world_cache_reset();
-    world_map_update(MF_CASINO_CAMERA);
-    slScrPosNbg1(MF_CASINO_CAMERA*65536,0);
+    unsigned cells=pent?PENT_CELLS:MF_INTERSECTION_CACHE_TILES;
+    for(unsigned i=0;i<cells;i++)world_upload(i,i);
+    if(pent){
+        for(int y=0;y<30;y++)for(int x=0;x<40;x++)
+            ((volatile unsigned short *)map)[64*y+x]=0x1000u|(40*y+x)*2u;
+    }else{
+        world_cache_reset();
+        world_map_update(MF_CASINO_CAMERA);
+    }
+    slScrPosNbg1(pent?0:MF_CASINO_CAMERA*65536,0);
     ok=slScrAutoDisp(NBG0ON|NBG1ON)>=0;
     slTVOn();
     return ok;
 }
+
+int mf_parallax_set_casino(unsigned short *palette){return casino_wall(palette,0);}
+int mf_parallax_set_penthouse(unsigned short *palette){return casino_wall(palette,1);}
 
 void mf_parallax_stair_draw(int x,int y)
 {
@@ -661,7 +688,10 @@ void mf_parallax_game_draw(int camera)
     if(!live_ready)return;
 #if MF_LEVEL1_WORLD_FLOW
     MF_PERF_BEGIN(stream_start);
-    world_map_update(camera);
+#if MF_ARCADE_HYBRID
+    if(world_stair!=3)
+#endif
+        world_map_update(camera);
     MF_PERF_END(MF_PERF_STREAM,stream_start);
 #if MF_ARCADE_HYBRID
     if(background==&casino){

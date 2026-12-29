@@ -12,7 +12,21 @@ void *jo_fs_read_file_in_dir(const char *,const char *,int *);
 void slDMACopy(const void *,void *,unsigned);
 void slDMAWait(void);
 #include "parallax.c"
+void slScrPosNbg1(int x,int y){assert((!x || x==1688*65536) && (!y || y==65536));}
 unsigned char street_a0[131072],street_b0[131072];
+#if MF_ARCADE_HYBRID
+static int blanked,combat_dir;
+void jo_fs_cd(const char *path){combat_dir=!strcmp(path,"COMBAT");}
+void slTVOff(void){blanked=1;}
+void slTVOn(void){blanked=0;}
+void slPlaneNbg1(int size){assert(blanked && size==PL_SIZE_2x1);}
+void slMapNbg1(void *a,void *b,void *c,void *d){assert(a==street_b0 && b==a && c==a && d==a);}
+int slScrAutoDisp(unsigned flags){assert(flags==(NBG0ON|NBG1ON));return 0;}
+void jo_palette_to_cram(unsigned short *src,unsigned short *dst,unsigned n){
+ assert(blanked && n==255);
+ memcpy(dst,src,n*2);
+}
+#endif
 static unsigned char panorama[MF_INTERSECTION_WIDTH*MF_WORLD_HEIGHT];
 static unsigned uploads,peak;
 static unsigned char map_data[MF_INTERSECTION_MAP_BYTES],offset_data[MF_INTERSECTION_OFFSET_BYTES];
@@ -27,9 +41,9 @@ static unsigned char staging[MF_WORLD_PACK_STORAGE], received[MF_WORLD_RAW_BYTES
 static unsigned cd_size=MF_INTERSECTION_PACK_BYTES;
 static unsigned cd_offset, cd_seeks, cd_short_reads, cd_short_budget, cd_bad_size, cd_alloc_fail;
 static int cd_open, cd_allocated;
-enum { CASINO_BYTES=512+251*30*64 };
+enum { PENT_BYTES=512+1266*64, CASINO_BYTES=512+251*30*64 };
 static const char *fixture_name(void) {
- return cd_size==MF_WORLD_RAW_BYTES?"ZSTREET.BIN":cd_size==CASINO_BYTES?"CASINO.BIN":"IXPACK.BIN";
+ return cd_size==PENT_BYTES?"PENT.BIN":cd_size==MF_WORLD_RAW_BYTES?"ZSTREET.BIN":cd_size==CASINO_BYTES?"CASINO.BIN":"IXPACK.BIN";
 }
 int GFS_NameToId(Sint8 *name) { assert(!strcmp((const char *)name,fixture_name()));return 1; }
 GfsHn GFS_Open(int id) { assert(id==1 && !cd_open);cd_open=1;return &cd_open; }
@@ -71,6 +85,7 @@ static void check_pack_read(unsigned bytes) {
  if(cd_size==MF_WORLD_RAW_BYTES)
   file("build/cd/ZSTREET.BIN",packed_heap,cd_size);
  else if(cd_size==CASINO_BYTES)file("assets/casino/CASINO.BIN",packed_heap,cd_size);
+ else if(cd_size==PENT_BYTES)file("assets/casino/PENT.BIN",packed_heap,cd_size);
  else file("assets/level1-intersection/IXPACK.BIN",packed_heap,cd_size);
  cd_short_budget=1;
  assert(read_fixture() && !cd_open && !cd_allocated);
@@ -273,5 +288,34 @@ int main(void) {
  assert(casino_pins==1320 && casino_uploads<=38);
  printf("PASS casino VRAM words every camera both ways twice, %u pinned, %u sequential tile uploads peak\n",
         casino_pins,casino_uploads);
+ check_pack_read(PENT_BYTES);
+ uintptr_t page=MF_WORLD_PACK_ADDRESS & ~(uintptr_t)0xfff;
+ size_t bytes=MF_WORLD_PACK_LIMIT-page;
+ void *room=mmap((void *)page,bytes,PROT_READ|PROT_WRITE,
+                 MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED_NOREPLACE,-1,0);
+ assert(room==(void *)page);
+ unsigned short palette[255];
+ world_heap=(unsigned char *)refs;
+ assert(mf_parallax_set_penthouse(palette) && world_stair==3 && !combat_dir && !blanked);
+ assert(!memcmp(palette,received+2,sizeof palette));
+ assert(!memcmp(world_packed,received+512,PENT_BYTES-512));
+ for(int y=0;y<30;y++)for(int x=0;x<40;x++)
+  assert(((unsigned short *)street_b0)[y*64+x]==0x1000+(y*40+x)*2);
+ for(int i=0;i<PENT_CELLS*32;i++)
+  assert(((unsigned short *)street_a0)[i]==(world_packed[2*i]<<8|world_packed[2*i+1]));
+ for(int t=0;t<=MF_LIFT_END;t++){
+  mf_parallax_lift(t);
+  for(int y=0;y<11;y++)for(int x=0;x<6;x++){
+   int cell=(((unsigned short *)street_b0)[(10+y)*64+17+x]&4095)/2;
+   assert(cell<PENT_CELLS);
+   if(!t || t>=MF_LIFT_ASCEND)assert(cell==(10+y)*40+17+x);
+   if(t>=MF_LIFT_OPEN && t<=MF_LIFT_BOARD)assert(cell==1200+y*6+x);
+  }
+ }
+ check_pack_read(CASINO_BYTES);
+ assert(mf_parallax_set_casino(palette) && world_stair==2 && !combat_dir && !blanked);
+ assert(!memcmp(world_packed,received+512,CASINO_BYTES-512));
+ assert(!munmap(room,bytes));
+ puts("PASS penthouse sector read, tile words and sliding door maps");
 #endif
 }

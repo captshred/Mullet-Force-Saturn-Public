@@ -303,6 +303,8 @@ def protected_changes(base):
 
 
 STAIRWELL_DELTA = {
+    "tools/casino_palette.py", "tools/pack-penthouse.py", "assets/casino/PENT.BIN", "assets/casino/LIFT.TON",
+    *(f"docs/secret-casino/phase4b5/{name}" for name in ("Lobby.png","Mockup.png","README.md")),
     *(f"docs/secret-casino/phase4b4/{name}.png" for name in
       ("Panorama", "Extension", "Bar-seam", "Bar-seam-3x", "Mockup-doorway", "Mockup-fight")),
     "src/stairwell_input.h", "docs/stairwell-hardware-phase1a/README.md",

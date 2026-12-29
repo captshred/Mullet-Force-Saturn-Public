@@ -970,8 +970,68 @@ static void casino_play(int coop)
     }
     for(int t=0;t<120;t++)mf_game_step_coop(&g,both,none);
     assert(g.casino_fade==54 && g.ticks==frozen && g.casino_kos==14);
+    mf_game before=g;
+    mf_penthouse_enter(&g);
+    assert(g.casino && g.penthouse && !g.camera && g.casino_kos==14 && !g.pent_kos);
+    assert(g.score==before.score && !memcmp(g.fuel,before.fuel,sizeof g.fuel));
+    for(int i=0;i<2;i++){
+        assert(g.players[i].active==before.players[i].active);
+        assert(g.players[i].health==before.players[i].health);
+    }
+    for(int t=54;t;t--){
+        assert(g.casino_fade==t && !g.pent_spawned);
+        mf_game_step_coop(&g,both,both);
+    }
+    int last=-72,peak=0;
+    for(int t=0;t<1600 && !g.lift;t++){
+        int n=g.pent_spawned;
+        for(int j=0;j<=coop;j++)g.players[j].invulnerable=60;
+        mf_game_step_coop(&g,none,none);
+        int count=mf_enemy_count(&g);
+        assert(!g.camera && count<=2+coop && g.casino_kos==14);
+        if(count>peak)peak=count;
+        if(n!=g.pent_spawned){
+            assert(g.pent_spawned==n+1 && t-last>=72);
+            last=t;
+            int edge=0;
+            for(int i=0;i<3;i++)if(g.enemies[i].grace>=35 && g.enemies[i].hp){
+                assert(g.enemy_class[i]==MF_ENEMY_SLIC_VIC);
+                int x=g.enemies[i].x/256;
+                assert(x<0 || x>320);
+                ++edge;
+            }
+            assert(edge==1);
+        }
+        if(count || g.pent_kos<6)assert(!g.lift);
+        if(t>220 && !(t%80))for(int i=0;i<3;i++){
+            mf_enemy *e=&g.enemies[i];
+            if(!e->hp || e->x<0 || e->x>320*256)continue;
+            while(e->hp)fire_damage(&g,e,1,0);
+            if(g.pent_kos==6)e->timer=89;
+            break;
+        }
+    }
+    assert(g.lift==1 && g.pent_spawned==6 && g.pent_kos==6 && peak==2+coop);
+    for(int i=0;i<=coop;i++)g.players[i].y=220*256;
+    for(int t=0;t<80;t++)mf_game_step_coop(&g,none,none);
+    assert(g.lift==MF_LIFT_OPEN);
+    g.players[0].x=150*256;g.players[0].y=190*256;
+    if(coop){
+        mf_game_step_coop(&g,none,none);
+        assert(g.lift==MF_LIFT_OPEN);
+        mf_game alternate=g;
+        mf_game_step_inputs(&alternate,none,none,1);
+        assert(alternate.lift>MF_LIFT_OPEN);
+        alternate=g;alternate.players[1].health=0;
+        mf_game_step_coop(&alternate,none,none);
+        assert(alternate.lift>MF_LIFT_OPEN);
+        g.players[1].x=174*256;g.players[1].y=190*256;
+    }
+    for(int t=0;t<200;t++)mf_game_step_coop(&g,none,none);
+    assert(g.lift==MF_LIFT_END && !g.paused);
     mf_game_step_coop(&g,none,(unsigned[]){MF_START,0});
-    assert(g.paused && g.casino_fade==54);
+    assert(g.paused);
+    printf("PASS penthouse %dP carry, six staggered Vics, KO lock, boarding and rooftop hold\n",coop+1);
     for(int i=0;i<6;i++){
         mf_section_init(&g,MF_SECTION_OPENING);
         assert(!g.casino && !g.in_arcade);
@@ -2065,10 +2125,77 @@ static void dance_floor_warp(void)
 }
 #endif
 
+#if MF_ARCADE_HYBRID && MF_DASH_ENABLED
+static void vertical_runs(void)
+{
+    for(int area=0;area<5;area++)for(int j=0;j<2;j++)for(int sign=-1;sign<=1;sign+=2){
+        mf_game g;
+        boot(&g,1);
+        if(!area)mf_section_init(&g,MF_SECTION_OPENING);
+        if(area==2)mf_stairwell_enter(&g);
+        if(area>=3)mf_casino_enter(&g);
+        if(area==4)mf_penthouse_enter(&g);
+        mf_player *p=&g.players[j];
+        p->x=150*256;p->y=211*256;
+        unsigned key=sign<0?MF_UP:MF_DOWN;
+        int facing=p->facing;
+        dash_input(&g,j,0,0,1,1);
+        for(int t=0;t<20;t++){
+            dash_input(&g,j,key,key,1,1);
+            assert(!g.dash[j].dir);
+        }
+        dash_input(&g,j,0,0,1,1);
+        dash_input(&g,j,key,key,1,1);
+        assert(!g.dash[j].dir);
+        dash_input(&g,j,0,0,1,1);
+        dash_input(&g,j,key,key,1,1);
+        assert(g.dash[j].dir==2*sign && !g.dash[1-j].dir);
+        int speed=390*MF_DASH_SPEED_NUM/MF_DASH_SPEED_DEN;
+        int y=p->y;
+        player_step(&g,j,key,0);
+        assert(p->facing==facing);
+        if(area!=2)assert(p->y-y==sign*(speed*3/4));
+        if(area==4){
+            int x=p->x;y=p->y;
+            dash_input(&g,j,key|MF_RIGHT,MF_RIGHT,1,1);
+            player_step(&g,j,key|MF_RIGHT,MF_RIGHT);
+            assert(p->x-x==speed*181/256 && p->y-y==sign*(speed*181/256*3/4));
+            for(int t=0;t<60;t++)player_step(&g,j,key,0);
+            assert(p->y==(sign>0?229:186)*256);
+        }
+        mf_game other=g;
+        dash_input(&other,j,0,0,1,1);assert(!other.dash[j].dir);
+        other=g;other.players[j].hurt=5;
+        dash_input(&other,j,key,0,1,1);assert(!other.dash[j].dir);
+        dash_input(&g,j,sign>0?MF_UP:MF_DOWN,0,1,1);
+        assert(!g.dash[j].dir);
+    }
+    /* Exercise the production controller path including bat classification. */
+    for(int gap=MF_DASH_TAP_TICKS;gap<=MF_DASH_TAP_TICKS+1;gap++){
+        mf_game g;
+        boot(&g,1);mf_casino_enter(&g);mf_penthouse_enter(&g);
+        unsigned keys[2]={MF_UP,MF_DOWN},idle[2]={0};
+        for(int t=0;t<56;t++)mf_game_step_inputs(&g,idle,idle,3);
+        mf_game_step_inputs(&g,keys,keys,3);
+        for(int t=1;t<gap;t++)mf_game_step_inputs(&g,idle,idle,3);
+        mf_game_step_inputs(&g,keys,keys,3);
+        int run=gap==MF_DASH_TAP_TICKS?2:0;
+        assert(g.dash[0].dir==-run && g.dash[1].dir==run);
+        keys[0]|=MF_A|MF_LEFT;keys[1]|=MF_B;
+        mf_game_step_inputs(&g,keys,(unsigned[]){MF_A|MF_LEFT,MF_B},3);
+        assert(!g.dash[0].dir && !g.running_bat[0].active && !g.running_bat[0].pending);
+        assert(!g.dash[1].dir && g.running_jump[1]==run);
+    }
+    puts("PASS vertical taps, hold, reversal, hurt, speed, diagonal and lane limits across five areas");
+}
+#endif
 int main(void)
 {
     zones(0);zones(1);joining();combat();player_contacts();
 #if MF_ARCADE_HYBRID
+#if MF_DASH_ENABLED
+    vertical_runs();
+#endif
     beach_results();
     casino_mixed();casino_rosters();vic_combat();hank_volley();hank_combat();casino_ambush();casino_play(0);casino_play(1);casino_supplies(0);casino_supplies(1);casino_parity();
     stairwell_transition(0); stairwell_transition(1); stairwell_rear_boundary(); stairwell_traversal(); stairwell_entrances(); stairwell_projection();

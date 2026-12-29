@@ -77,11 +77,20 @@ int SND_StopSeq(int port)
     return SND_RET_SET;
 }
 
+#if MF_ARCADE_HYBRID
+static int lift_notes;
+#endif
 int SND_CtrlDirMidi(int port,int priority,int command,int channel,int note,int velocity)
 {
 #if MF_ARCADE_DEATH_VOCALS
     if(port==DEATH_VOCAL_PORT) {
         assert(!priority && channel>=DEATH_VOCAL_CHANNELS);
+#if MF_ARCADE_HYBRID
+        if(channel>=BALL_HIT_FIRST_CHANNEL){
+            if(command==1){assert(note==60 && velocity==110);++lift_notes;}
+            return SND_RET_SET;
+        }
+#endif
         if(command==1) {
             assert(note==60 && velocity==127);
             if(reject_chug)return 1;
@@ -113,6 +122,8 @@ char *jo_fs_read_file_in_dir(const char *name,const char *dir,int *length)
         *length=name[0]=='D'?MF_DEATH_VOCAL_BYTES:MF_ARCADE_SEQ_BYTES;
 #if MF_ARCADE_HYBRID
         if(name[0]=='S')*length=SNEAKY_BYTES;
+        if(name[0]=='L')*length=6492;
+        if(name[0]=='B')*length=MF_BALL_HIT_TONE_BYTES;
 #endif
         return malloc(*length);
     }
@@ -126,6 +137,9 @@ void jo_free(void *data){free(data);}
 void slDMACopy(void *src,void *dst,unsigned bytes)
 {
 #if MF_ARCADE_DEATH_VOCALS
+#if MF_ARCADE_HYBRID
+    if((unsigned long)dst==0x25a00000u+BALL_HIT_ADDR){assert(src && (bytes==6492 || bytes==MF_BALL_HIT_TONE_BYTES));return;}
+#endif
     if((unsigned long)dst==0x25a00000u+WIN_TONE_ADDR) {
         assert(src==win_score+MF_YOUWIN_TONE_OFFSET && bytes==MF_YOUWIN_TONE_BYTES);
         assert(modes[0]==SND_MD_STOP);
@@ -302,7 +316,9 @@ static void victory_and_chug(void)
     mf_music_update(1,0,0,++t);
     assert(casino_starts==17);
     modes[0]=SND_MD_PLAY;
+    mf_music_beach_hits(1);
     for(int j=0;j<14000;j++)mf_music_update(1,0,0,++t);
+    assert(lift_notes==1);
     assert(casino_starts==17);
     modes[0]=SND_MD_STOP;
     fail_start=1;

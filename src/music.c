@@ -672,6 +672,12 @@ int mf_music_set_arcade(int interior)
 #endif
     int combat_file=interior;
 #if MF_ARCADE_HYBRID
+    /* The volleyball voices are idle throughout the casino and penthouse. */
+    if((interior==CASINO_SCORE)!=(arcade_sequence==CASINO_SCORE)){
+        int bytes=0,lift=interior==CASINO_SCORE;
+        char *fx=jo_fs_read_file_in_dir(lift?"LIFT.TON":"BALLHIT.TON","COMBAT",&bytes);
+        if(!upload_data(fx,bytes,lift?6492:MF_BALL_HIT_TONE_BYTES,BALL_HIT_ADDR))return 0;
+    }
     /* Level 1 song zero occupies the entire sequence region, including
        the victory patch overlay. Keep the separate interior vocal bank. */
     if(interior==CASINO_SCORE){

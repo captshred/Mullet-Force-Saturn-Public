@@ -32,13 +32,24 @@ static void dash_input(mf_game *g,int index,unsigned held,unsigned pressed,int l
 {
     mf_player *p=&g->players[index];mf_dash_state *d=&g->dash[index];
     int punching=MF_FAST_RUNNING_BAT && p->attack && !p->bat && !p->attack_air;
-    unsigned h=held&(MF_LEFT|MF_RIGHT),edge=(pressed&h)&~d->previous;
-    int dir=h==MF_RIGHT?1:h==MF_LEFT?-1:0;
+    unsigned axes=held&(MF_LEFT|MF_RIGHT|MF_UP|MF_DOWN);
+    unsigned h=axes&(MF_LEFT|MF_RIGHT),v=axes&(MF_UP|MF_DOWN);
+    /* Signed axis: 1 horizontal, 2 vertical. Keep the first axis while
+       running. Holding depth between horizontal taps still counts as a
+       horizontal release, as it did before vertical running. */
+    if(!h && abs_i(d->tap_dir)==1 && !(v&~d->previous))v=0;
+    if(!h || (abs_i(d->dir)==2 && v))h=v;
+#if MF_FAST_RUNNING_BAT
+    if(!h || h!=v)pressed&=~MF_A; /* only horizontal runs can arm a running bat */
+#endif
+    unsigned edge=(pressed&h)&~d->previous;
+    int dir=h==MF_RIGHT?1:h==MF_LEFT?-1:h==MF_UP?-2:h==MF_DOWN?2:0;
     unsigned actions=(pressed|p->buffered)&(punching?MF_B:(MF_A|MF_B));
-    d->previous=h;
+    d->previous=axes;
     if(!live || !connected || !p->active || !p->health || p->hurt || (p->attack && !punching) ||
        p->height || p->vz || p->landing || p->torch || (p->charge && !punching) ||
-       h==(MF_LEFT|MF_RIGHT)) {
+       h==(MF_LEFT|MF_RIGHT) || h==(MF_UP|MF_DOWN) ||
+       (h && h==v && (punching || (pressed&MF_A)))) {
         dash_clear(d);return;
     }
     if(actions) {
@@ -54,7 +65,7 @@ static void dash_input(mf_game *g,int index,unsigned held,unsigned pressed,int l
         if(d->dir && d->dir==dir)return;
         dash_clear(d);return;
     }
-    /* Require fresh horizontal neutral after menus, combat, landing or recovery.
+    /* Require fresh neutral after menus, combat, landing or recovery.
        Edges arriving on the transition itself cannot arm a stale first tap. */
     if(!d->ready) {if(!h)d->ready=1;return;}
     /* released==2 is a completed FF held during a punch, not movement dash. */
@@ -198,7 +209,7 @@ enum { ARCADE_MAIN=1, ARCADE_OPEN, ARCADE_EXTENDED, ARCADE_CLEARED,
 static int arcade_right(const mf_game *g)
 {
 #if MF_ARCADE_HYBRID
-    if(g->casino)return MF_CASINO_WIDTH-26;
+    if(g->casino)return g->penthouse?294:MF_CASINO_WIDTH-26;
     if (g->roxie_wave == ARCADE_CLEARED) return MF_HYBRID_END - 26;
 #endif
     return g->roxie_wave==ARCADE_MAIN?ARCADE_GATE:MF_ARCADE_RIGHT;
@@ -595,7 +606,7 @@ static void stage_defeat(mf_game *g,int index,int owner)
 #if MF_ARCADE_HYBRID
     if(g->casino){
         g->enemies[index].timer=MF_HANK_DOWN;
-        ++g->casino_kos;
+        if(g->penthouse)++g->pent_kos;else ++g->casino_kos;
         ++g->stage_kills;
         return;
     }
@@ -1320,6 +1331,7 @@ static __attribute__((noinline,optimize("Os"))) void stairwell_trigger(mf_game *
 
 __attribute__((noinline,optimize("Os"))) void mf_stairwell_enter(mf_game *g)
 {
+    g->penthouse=g->pent_kos=g->pent_spawned=g->pent_wait=g->lift=0;
     g->casino_armed=g->casino_fade=0;
     g->casino=g->casino_loading=0;
     g->stairwell=1;
@@ -1425,6 +1437,62 @@ static __attribute__((noinline,optimize("Os"))) void casino_progress(mf_game *g)
         g->enemies[i]=(mf_enemy){.x=x*256,.y=(n?190+16*i:204)*256,
             .hp=kind==MF_ENEMY_HANK?MF_HANK_HP:MF_ENEMY_MAX_HP,
             .target=-1,.facing=left?1:-1,.state=MF_ENEMY_IDLE,.grace=36};
+    }
+}
+
+void mf_penthouse_enter(mf_game *g)
+{
+    mf_stairwell_enter(g);
+    g->stairwell=0;
+    g->casino=g->penthouse=1;
+    g->casino_fade=MF_CASINO_FADE_TICKS;
+    for(int i=0;i<MF_PLAYERS;i++){
+        g->hud_target[i]=0;
+        g->players[i].x=(130+60*i)*256;
+        g->players[i].y=(204+10*i)*256;
+    }
+    for(int i=0;i<MF_ENEMIES;i++)g->photo[i]=(mf_eugene_shot){0};
+}
+
+static void pent_progress(mf_game *g)
+{
+    int count=mf_enemy_count(g);
+    if(g->pent_wait){--g->pent_wait;return;}
+    if(g->pent_spawned>=MF_PENT_TOTAL || count>=mf_enemy_limit(g))return;
+    for(int i=0;i<MF_ENEMIES;i++){
+        if(g->enemies[i].state!=MF_ENEMY_ABSENT)continue;
+        int left=g->pent_spawned++%2;
+        g->pent_wait=g->pent_spawned==MF_PENT_TOTAL?0:71;
+        g->enemy_class[i]=MF_ENEMY_SLIC_VIC;
+        g->vic_smash[i]=0;
+        g->photo[i]=(mf_eugene_shot){.owner=MF_ENEMIES};
+        for(int p=0;p<MF_PLAYERS;p++)if(g->hud_target[p]==i+1)g->hud_target[p]=0;
+        g->enemies[i]=(mf_enemy){.x=(left?-36:356)*256,.y=(190+16*i)*256,
+            .hp=MF_ENEMY_MAX_HP,.target=-1,.facing=left?1:-1,.state=MF_ENEMY_IDLE,.grace=36};
+        return;
+    }
+}
+
+static void lift_door(mf_game *g)
+{
+    if(g->pent_kos!=MF_PENT_TOTAL || mf_enemy_count(g))return;
+    if(g->lift<MF_LIFT_OPEN){++g->lift;return;}
+    int ready=0;
+    for(int i=0;i<MF_PLAYERS;i++){
+        mf_player *p=&g->players[i];
+        if(!living(p))continue;
+        if(abs_i(p->x/256-160)>32 || p->y>198*256 || p->height || p->hurt ||
+           p->attack || p->torch || p->charge)return;
+        ready=1;
+    }
+    if(ready){
+        for(int i=0;i<MF_PLAYERS;i++){
+#if MF_DASH_ENABLED
+            dash_clear(&g->dash[i]);
+#endif
+            g->players[i].moving=1;
+        }
+        ++g->lift;
     }
 }
 
@@ -3151,7 +3219,7 @@ static void player_step(mf_game *g,int index,unsigned held,unsigned pressed)
             mf_combo_reset(g,index);
 #endif
 #if MF_DASH_ENABLED
-            g->running_jump[index]=g->dash[index].dir!=0;
+            g->running_jump[index]=abs_i(g->dash[index].dir);
             dash_clear(&g->dash[index]);
 #endif
             p->landing=0;p->vz=1510;p->air_bat_used=0;clear_gesture(p);torch_cancel(p);
@@ -3213,6 +3281,7 @@ static void player_step(mf_game *g,int index,unsigned held,unsigned pressed)
     horizontal_speed=speed;
 #if MF_DASH_ENABLED
     if(g->running_jump[index])horizontal_speed=speed*MF_DASH_SPEED_NUM/MF_DASH_SPEED_DEN;
+    if(g->running_jump[index]==2)speed=horizontal_speed;
 #endif
 #if MF_ROXIE_COMBAT
     if(g->in_arcade && g->roxie_slow[index]) {
@@ -3528,7 +3597,7 @@ static void update_camera(mf_game *g)
 #if MF_ARCADE_HYBRID
             if (g->in_arcade && g->roxie_wave == ARCADE_CLEARED)
                 camera_max=MF_HYBRID_END-320;
-            if(g->casino)camera_max=MF_CASINO_CAMERA;
+            if(g->casino)camera_max=g->penthouse?0:MF_CASINO_CAMERA;
 #endif
 #endif
 #endif
@@ -3898,8 +3967,14 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
 #endif
 #if MF_ARCADE_HYBRID
     if(g->casino && g->casino_fade){
-        if(g->casino_fade<MF_CASINO_FADE_TICKS)++g->casino_fade;
-        /* Completed placeholder. Keep Start available for section select. */
+        if(g->penthouse)--g->casino_fade;
+        else if(g->casino_fade<MF_CASINO_FADE_TICKS)++g->casino_fade;
+        return;
+    }
+    if(g->lift>MF_LIFT_OPEN){
+        if(g->lift<MF_LIFT_BOARD)
+            for(int i=0;i<MF_PLAYERS;i++)++g->players[i].walk;
+        if(g->lift<MF_LIFT_END)++g->lift;
         else if(pressed[0]&MF_START)g->paused^=1;
         return;
     }
@@ -3943,7 +4018,7 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
     if(!g->started || g->paused){
         for(i=0;i<MF_PLAYERS;i++){
 #if MF_DASH_ENABLED
-            dash_clear(&g->dash[i]);g->dash[i].previous=held[i]&(MF_LEFT|MF_RIGHT);
+            dash_clear(&g->dash[i]);g->dash[i].previous=held[i];
 #endif
             g->running_bat[i]=(mf_running_bat){0};
             torch_cancel(&g->players[i]);
@@ -3983,7 +4058,7 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
         if(g->heavy[i].direction) {
             g->players[i].previous_directions=held[i]&(MF_LEFT|MF_RIGHT);
 #if MF_DASH_ENABLED
-            g->dash[i].previous=g->players[i].previous_directions;
+            g->dash[i].previous=held[i];
 #endif
             continue;
         }
@@ -3998,9 +4073,8 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
 #endif
 /* JAB END */
 #if MF_FAST_RUNNING_BAT
-        /* Resolve the second direction edge before classifying A. Mask only A:
-           jump, recovery, disconnect and hit-stop retain their dash guards. */
-        dash_input(g,i,held[i],pressed[i]&~MF_A,was_live,(connected&(1u<<i))!=0);
+        /* Resolve the second direction edge before classifying A. */
+        dash_input(g,i,held[i],pressed[i],was_live,(connected&(1u<<i))!=0);
 #endif
 #if MF_RUN_BAT
         {
@@ -4164,7 +4238,7 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
                     return;
                 }
             }else{
-                casino_progress(g);
+                if(g->penthouse)pent_progress(g);else casino_progress(g);
                 for(int j=0;j<MF_ENEMIES;j++)photo_step(g,&g->photo[j]);
                 flame_juice_cans(g);
             }
@@ -4177,7 +4251,8 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
                 enemy_step(g,i);
                 if(g->casino){
                     mf_enemy *e=&g->enemies[i];
-                    e->x=clamp(e->x,16*256,(MF_CASINO_WIDTH-16)*256);
+                    if(g->penthouse)e->x=clamp(e->x,-36*256,356*256);
+                    else e->x=clamp(e->x,16*256,(MF_CASINO_WIDTH-16)*256);
                     e->y=arcade_player_lane(g,e->x,e->y);
                 }
             }
@@ -4271,7 +4346,7 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
 #endif
 #if MF_ARCADE_HYBRID
     if(g->stairwell){stair_camera(g);return;}
-    if(g->casino)casino_door(g);
+    if(g->penthouse)lift_door(g);else if(g->casino)casino_door(g);
 #endif
     update_camera(g);
 }

@@ -216,6 +216,7 @@ typedef struct {
 #if MF_ARCADE_HYBRID
     unsigned char dance_floor_entered, dance_floor_light_tick;
     unsigned char stairwell, stair_fade, casino, casino_loading, casino_due, casino_spawned;
+    unsigned char penthouse,pent_kos,pent_spawned,pent_wait,lift;
     unsigned char casino_roster[MF_CASINO_ORIGINAL],casino_kos,casino_armed,casino_fade,vic_smash[MF_ENEMIES];
     unsigned char hank_wait[MF_ENEMIES];
     mf_eugene_shot photo[MF_ENEMIES]; /* Can outlive the firing pose and owner. */
@@ -278,8 +279,10 @@ enum {
     MF_CASINO_COLUMNS=MF_CASINO_WIDTH/8, MF_CASINO_CAMERA=MF_CASINO_WIDTH-320,
     MF_CASINO_ENTRY=MF_CASINO_WIDTH-40, MF_CASINO_REAR=186,
     MF_CASINO_CAN_X=MF_CASINO_EXTENSION+446, MF_CASINO_CAN_GAP=40,
+    MF_PENT_TOTAL=6, MF_LIFT_OPEN=24, MF_LIFT_BOARD=54, MF_LIFT_ASCEND=78, MF_LIFT_END=150,
     MF_CASINO_DOOR=272, MF_CASINO_FADE_TICKS=54
 };
+void mf_penthouse_enter(mf_game *g);
 void mf_casino_enter(mf_game *g);
 void mf_stairwell_enter(mf_game *g);
 #endif

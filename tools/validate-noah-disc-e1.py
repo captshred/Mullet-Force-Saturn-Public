@@ -145,6 +145,20 @@ def eugene_payloads():
     seam = proof.crop((408,0,728,240))
     assert seam.resize((960,720), Image.Resampling.NEAREST).tobytes() == Image.open(folder/"Bar-seam-3x.png").convert("RGB").tobytes()
     files["COMBAT/CASINO.BIN"] = casino
+    for name, size in (("PENT.BIN", 512+1266*64), ("LIFT.TON", 6492)):
+        payload = (root.parent / "casino" / name).read_bytes()
+        assert len(payload) == size
+        files["COMBAT/"+name] = payload
+    pent = files["COMBAT/PENT.BIN"]
+    colors = struct.unpack_from(">256H", pent)
+    assert colors[0] == 0 and min(colors[1:]) >= 0x8000 and len(set(colors)) == 256
+    assert min(pent[512:]) > 0
+    lobby = Image.new("P", (320,240))
+    lobby.putpalette([(c>>s & 31)*255//31 for c in colors for s in (0,5,10)])
+    for n in range(1200):
+        tile = Image.frombytes("P", (8,8), pent[512+n*64:576+n*64])
+        lobby.paste(tile, (n%40*8,n//40*8))
+    assert lobby.convert("RGB").tobytes() == Image.open(folder.parent/"phase4b5/Lobby.png").convert("RGB").tobytes()
     hank = ARCADE_ASSETS.parents[1] / "docs/secret-casino/tourist/hank"
     poses = ["HANKB", "walk/HANKW1", "walk/HANKW6", "walk/HANKW3",
              *(f"snap/HSNAP{i}" for i in range(1,5)), "snap/HFLASH", "snap/HPHOTO",
