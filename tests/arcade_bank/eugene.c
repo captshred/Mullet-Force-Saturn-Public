@@ -1022,6 +1022,11 @@ static void casino_play(int coop)
         mf_game alternate=g;
         mf_game_step_inputs(&alternate,none,none,1);
         assert(alternate.lift>MF_LIFT_OPEN);
+        alternate=g;
+        alternate.players[0].y=220*256;
+        alternate.players[1].y=190*256;
+        mf_game_step_inputs(&alternate,none,none,2);
+        assert(alternate.lift>MF_LIFT_OPEN);
         alternate=g;alternate.players[1].health=0;
         mf_game_step_coop(&alternate,none,none);
         assert(alternate.lift>MF_LIFT_OPEN);

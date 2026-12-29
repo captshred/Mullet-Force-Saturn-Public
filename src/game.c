@@ -67,7 +67,12 @@ static void dash_input(mf_game *g,int index,unsigned held,unsigned pressed,int l
     }
     /* Require fresh neutral after menus, combat, landing or recovery.
        Edges arriving on the transition itself cannot arm a stale first tap. */
-    if(!d->ready) {if(!h)d->ready=1;return;}
+    if(!d->ready) {
+        /* A held depth direction must not block fresh horizontal taps.
+           previous still filters a held vertical input until release. */
+        if(!(axes&(MF_LEFT|MF_RIGHT)))d->ready=1;
+        return;
+    }
     /* released==2 is a completed FF held during a punch, not movement dash. */
     if(d->released==2){
         if(dir==d->tap_dir){if(!punching){d->dir=dir;d->tap_dir=d->released=0;d->anim=-MF_DASH_ANIM_NUM;}return;}
@@ -1473,14 +1478,14 @@ static void pent_progress(mf_game *g)
     }
 }
 
-static void lift_door(mf_game *g)
+static void lift_door(mf_game *g,unsigned connected)
 {
     if(g->pent_kos!=MF_PENT_TOTAL || mf_enemy_count(g))return;
     if(g->lift<MF_LIFT_OPEN){++g->lift;return;}
     int ready=0;
     for(int i=0;i<MF_PLAYERS;i++){
         mf_player *p=&g->players[i];
-        if(!living(p))continue;
+        if(!(connected&(1u<<i)) || !living(p))continue;
         if(abs_i(p->x/256-160)>32 || p->y>198*256 || p->height || p->hurt ||
            p->attack || p->torch || p->charge)return;
         ready=1;
@@ -3973,7 +3978,7 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
     }
     if(g->lift>MF_LIFT_OPEN){
         if(g->lift<MF_LIFT_BOARD)
-            for(int i=0;i<MF_PLAYERS;i++)++g->players[i].walk;
+            for(i=0;i<MF_PLAYERS;i++)++g->players[i].walk;
         if(g->lift<MF_LIFT_END)++g->lift;
         else if(pressed[0]&MF_START)g->paused^=1;
         return;
@@ -4346,7 +4351,7 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
 #endif
 #if MF_ARCADE_HYBRID
     if(g->stairwell){stair_camera(g);return;}
-    if(g->penthouse)lift_door(g);else if(g->casino)casino_door(g);
+    if(g->penthouse)lift_door(g,connected);else if(g->casino)casino_door(g);
 #endif
     update_camera(g);
 }
