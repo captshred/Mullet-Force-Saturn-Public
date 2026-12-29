@@ -130,6 +130,12 @@ def eugene_payloads():
     assert colors[0] == 0 and min(colors[1:]) >= 0x8000 and len(set(colors)) == 256
     assert sha256(casino).hexdigest() == "e8b43fea5e4265d99c75e36dbb66541f179791d1171cd769bdeee97a7f005982"
     files["COMBAT/CASINO.BIN"] = casino
+    lobby = (root.parent / "casino/LOBBY.BIN").read_bytes()
+    lift = (root.parent / "casino/LIFT.TON").read_bytes()
+    assert len(lobby) == (50*30+14*14+1)*64 and min(lobby)>0
+    assert len(lift) == 6536 <= len(contact)
+    files["COMBAT/LOBBY.BIN"] = lobby
+    files["COMBAT/LIFT.TON"] = lift
     hank = ARCADE_ASSETS.parents[1] / "docs/secret-casino/tourist/hank"
     poses = ["HANKB", "walk/HANKW1", "walk/HANKW6", "walk/HANKW3",
              *(f"snap/HSNAP{i}" for i in range(1,5)), "snap/HFLASH", "snap/HPHOTO",

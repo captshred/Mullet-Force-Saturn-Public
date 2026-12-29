@@ -216,7 +216,7 @@ typedef struct {
 #if MF_ARCADE_HYBRID
     unsigned char dance_floor_entered, dance_floor_light_tick;
     unsigned char stairwell, stair_fade, casino, casino_loading, casino_due, casino_spawned;
-    unsigned char casino_roster[MF_CASINO_TOTAL],casino_kos,vic_smash[MF_ENEMIES];
+    unsigned char lift,casino_roster[MF_CASINO_TOTAL],casino_kos,vic_smash[MF_ENEMIES];
     unsigned char hank_wait[MF_ENEMIES];
     mf_eugene_shot photo[MF_ENEMIES]; /* Can outlive the firing pose and owner. */
     mf_stair_actor stair_actor[MF_PLAYERS], stair_enemy[MF_ENEMIES];
@@ -273,6 +273,8 @@ int mf_enemy_limit(const mf_game *g);
 void mf_game_enter_arcade(mf_game *game);
 #if MF_ARCADE_HYBRID
 int mf_dance_floor_hint(const mf_game *g);
+enum { MF_LOBBY_CAMERA=1520, MF_LIFT_X=1680, MF_LIFT_OPEN=36,
+       MF_LIFT_BOARD=37, MF_LIFT_CLOSE=57, MF_LIFT_ASCEND=93, MF_ROOF_READY=201 };
 enum { MF_CASINO_WIDTH=1440, MF_CASINO_CAMERA=MF_CASINO_WIDTH-320, MF_CASINO_REAR=186, MF_CASINO_CAN_X=446, MF_CASINO_CAN_GAP=40 };
 void mf_casino_enter(mf_game *g);
 void mf_stairwell_enter(mf_game *g);

@@ -45,7 +45,9 @@ static struct { unsigned end; unsigned char phase; } chug[2];
 #if MF_ARCADE_HYBRID
 enum { BALL_HIT_BANK=6, BALL_HIT_FIRST_CHANNEL=5, BALL_HIT_VOICES=3 };
 static struct { unsigned until; unsigned char phase; } ball_voice[BALL_HIT_VOICES];
-static unsigned char ball_pending;
+static unsigned char ball_pending,contact_program;
+enum { LIFT_BYTES=6536 };
+_Static_assert(LIFT_BYTES<=MF_BALL_HIT_TONE_BYTES,"Lift FX bank");
 /* Control 0 owns both arcade and round music. Results borrow control 3
    for You Win after Dance Metal retires. Leave the dry MIDI controls alone. */
 enum { DANCE_IDLE, DANCE_STOP_ARCADE, DANCE_START, DANCE_PLAY };
@@ -672,6 +674,13 @@ int mf_music_set_arcade(int interior)
 #endif
     int combat_file=interior;
 #if MF_ARCADE_HYBRID
+    /* Bank 6 is idle outside the beach. Swap only after voices drain. */
+    if((interior==CASINO_SCORE)!=(arcade_sequence==CASINO_SCORE)){
+        int bytes=0, lift=interior==CASINO_SCORE;
+        char *fx=jo_fs_read_file_in_dir(lift?"LIFT.TON":"BALLHIT.TON","COMBAT",&bytes);
+        if(!upload_data(fx,bytes,lift?LIFT_BYTES:MF_BALL_HIT_TONE_BYTES,BALL_HIT_ADDR))return 0;
+        contact_program=0;
+    }
     /* Level 1 song zero occupies the entire sequence region, including
        the victory patch overlay. Keep the separate interior vocal bank. */
     if(interior==CASINO_SCORE){
@@ -883,6 +892,12 @@ void mf_music_beach_hits(unsigned count)
         ball_pending=count>6u-ball_pending?6:ball_pending+count;
 }
 
+void mf_music_lift(int motor)
+{
+    contact_program=motor;
+    mf_music_beach_hits(1);
+}
+
 /* Only the ball's own voices can be retired to service a burst. The existing
    vocal/chug dispatcher gets the first opportunity to submit MIDI commands. */
 static __attribute__((noinline,optimize("Os"))) int beach_contact_service(unsigned now,int allow)
@@ -920,7 +935,7 @@ static __attribute__((noinline,optimize("Os"))) int beach_contact_service(unsign
         }
         if(phase==VOCAL_BANK && vocal_midi(channel,3,32,BALL_HIT_BANK))
             phase=ball_voice[i].phase=VOCAL_PROGRAM;
-        if(phase==VOCAL_PROGRAM && vocal_midi(channel,4,0,0))
+        if(phase==VOCAL_PROGRAM && vocal_midi(channel,4,contact_program,0))
             phase=ball_voice[i].phase=VOCAL_START;
         if(phase==VOCAL_START && vocal_midi(channel,1,DEATH_VOCAL_NOTE,110)) {
             ball_voice[i].phase=VOCAL_PLAY;

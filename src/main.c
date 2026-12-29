@@ -95,7 +95,7 @@ static void hud_draw(void)
         state.quota = 0;
     }
 #if MF_ARCADE_HYBRID
-    if(game.casino){state.kos=game.casino_kos;state.quota=MF_CASINO_TOTAL;}
+    if(game.casino){state.kos=game.casino_kos;state.quota=game.casino_due>MF_CASINO_TOTAL?MF_CASINO_TOTAL+4:MF_CASINO_TOTAL;}
     if(game.stairwell){state.kos=game.stair_kos;state.quota=game.stair_quota;}
 #endif
     if(game.started && !game.paused && game.stage==MF_STAGE_LEVEL1 &&
@@ -305,7 +305,7 @@ static void dev_camera_input(unsigned held, unsigned pressed)
     if(game.in_arcade)maximum=MF_ARCADE_CAMERA_MAX;
 #if MF_ARCADE_HYBRID
     if (game.stairwell) dev_camera=maximum=game.camera;
-    else if(game.casino)maximum=MF_CASINO_CAMERA;
+    else if(game.casino)maximum=MF_LOBBY_CAMERA;
     else if (game.in_arcade) {
         maximum=MF_HYBRID_END-320;
         if (game.camera_floor == MF_DANCE_CAMERA_MIN && dev_camera < game.camera_floor)
@@ -911,6 +911,8 @@ static int victory_display(void)
     if(game.victory_state==MF_VICTORY_INTERIOR)fade=MF_VICTORY_FADE_TICKS;
 #endif
 #if MF_ARCADE_HYBRID
+    if(game.casino && game.lift>MF_ROOF_READY-32)
+        fade=(game.lift-MF_ROOF_READY+32)*MF_VICTORY_FADE_TICKS/32;
     if(game.stair_fade)fade=game.stair_fade*MF_VICTORY_FADE_TICKS/MF_STAIR_FADE_TICKS;
 #endif
     if(fade!=previous) {
@@ -1077,6 +1079,14 @@ static void draw_game(void)
 #endif
     mf_street_draw(street,street_palette.id,camera);
 #if MF_ARCADE_HYBRID
+    if(game.casino && camera==MF_LOBBY_CAMERA){
+        int t=game.lift, travel=t-MF_LIFT_ASCEND;
+        int gap=t<MF_LIFT_BOARD?t/5:t<MF_LIFT_CLOSE?7:travel<0?-travel/5:0;
+        mf_lift_draw(gap,travel>=0?travel/18:t?0:(game.ticks/32)%2);
+        if(travel>=0)slScrPosNbg1((camera+((travel/3)&1))*65536,0);
+    }
+#endif
+#if MF_ARCADE_HYBRID
     if (game.in_arcade && !game.stairwell && !game.casino && mf_enemy_bank_current() == &mf_arcade_bank_spec) {
         mf_hybrid_draw(camera,game.dance_floor_light_tick);
         if(game.beach.phase==BEACH_INTRO)mf_beach_title(game.beach.intro);
@@ -1242,6 +1252,15 @@ static void draw_game(void)
         if(!p->active)continue;
         x=p->x/256-camera;
         y=actor_screen_y(p->x/256,p->y/256,camera);
+#if MF_ARCADE_HYBRID
+        if(game.casino && game.lift>=MF_LIFT_BOARD){
+            if(game.lift>=MF_LIFT_CLOSE)continue;
+            int remaining=MF_LIFT_CLOSE-game.lift;
+            int seat=game.players[1].active?140+40*j:160;
+            x=seat+(x-seat)*remaining/(MF_LIFT_CLOSE-MF_LIFT_BOARD);
+            y=165+(y-165)*remaining/(MF_LIFT_CLOSE-MF_LIFT_BOARD);
+        }
+#endif
         int actor_depth=depth_key(y,0);
 #if MF_ARCADE_HYBRID
         if(game.stairwell) {
@@ -2045,7 +2064,7 @@ static void update(void)
         if(game.beach.results==1 && mf_music_beach_finale_hold())++game.beach.results;
 #endif
 #if MF_ARCADE_HYBRID
-        int beach_phase=game.beach.phase;
+        int beach_phase=game.beach.phase,previous_lift=game.lift;
 #endif
         MF_PERF_BEGIN(logic_start);
         mf_game_step_inputs(&game,held,pressed,connected);
@@ -2075,6 +2094,10 @@ static void update(void)
 #if MF_ARCADE_HYBRID
         if(beach_phase==BEACH_WAIT && game.beach.phase==BEACH_INTRO)
             mf_music_beach_intro();
+        if(game.casino && previous_lift!=game.lift &&
+           (game.lift==1 || (game.lift>=MF_LIFT_ASCEND && game.lift<MF_ROOF_READY &&
+                            (game.lift-MF_LIFT_ASCEND)%15==0)))
+            mf_music_lift(game.lift!=1);
         mf_music_beach_hits(game.beach.hit_events);
         if(game.beach.results==MF_BEACH_RESULTS_TICKS)mf_music_beach_finale();
 #endif

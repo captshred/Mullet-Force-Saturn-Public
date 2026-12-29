@@ -222,8 +222,9 @@ int main(void) {
  printf("PASS diagonal tile codec, all cameras both ways, current and prior ring guards pinned, VRAM bounds, cold resets and invalid streams. Peak %u tile uploads (%u bytes).\n",sequential_peak,sequential_peak*64);
 #if MF_ARCADE_HYBRID
  check_dj_streaming();
- static unsigned char casino_data[512+180*30*64];
- file("assets/casino/CASINO.BIN",casino_data,sizeof casino_data);
+ static unsigned char casino_data[512+7097*64];
+ file("assets/casino/CASINO.BIN",casino_data,512+5400*64);
+ file("assets/casino/LOBBY.BIN",casino_data+512+5400*64,1697*64);
  background=&casino;
  world_stair=2;
  world_refs=refs;
@@ -232,18 +233,31 @@ int main(void) {
   world_arcade=pass;
   for(unsigned i=0;i<1664;i++)world_upload(i,i);
   world_cache_reset();
-  for(int step=0;step<=2240;step++){
-   int camera=step<1120?1120-step:step-1120;
+  for(int step=0;step<=3040;step++){
+   int camera=step<1520?1520-step:step-1520;
    update(camera);
    for(int col=camera/8;col<=(camera+319)/8;col++)for(int y=0;y<30;y++){
     unsigned entry=((unsigned short *)street_b0)[(col&127)/64*4096+y*64+col%64];
     unsigned slot=(entry&4095)/2;
     assert((entry&0xf001)==0x1000 && slot<1664);
-    const unsigned char *tile=world_packed+64*(180*y+col);
+    const unsigned char *tile=world_packed+64*(col<180?180*y+col:5400+50*y+col-180);
     for(int k=0;k<32;k++)
      assert(((unsigned short *)street_a0)[slot*32+k]==(tile[k*2]<<8|tile[k*2+1]));
    }
   }
+  for(int t=0;t<=14;t++){
+   int gap=t<=7?t:14-t;
+   mf_lift_draw(gap,t%6);
+   for(int y=0;y<14;y++)for(int x=0;x<14;x++){
+    int dst=5400+(7+y)*50+23+x;
+    int src=x>=7-gap && x<7+gap?6900+14*y+x:dst+(x<7?gap:-gap);
+    assert(world_slot[dst]>=0);
+    const unsigned char *tile=world_packed+64*src;
+    for(int k=0;k<32;k++)
+     assert(((unsigned short *)street_a0)[world_slot[dst]*32+k]==(tile[k*2]<<8|tile[k*2+1]));
+   }
+  }
+  mf_lift_draw(0,-1);
  }
  puts("PASS casino visible VRAM words at every camera both ways after two resets");
 #endif

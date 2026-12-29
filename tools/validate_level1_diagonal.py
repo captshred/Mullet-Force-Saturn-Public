@@ -303,6 +303,8 @@ def protected_changes(base):
 
 
 STAIRWELL_DELTA = {
+    ".gitattributes", "tools/pack-lobby.py", "assets/casino/LOBBY.BIN", "assets/casino/LIFT.TON",
+    "docs/secret-casino/lobby.png",
     "src/stairwell_input.h", "docs/stairwell-hardware-phase1a/README.md",
     "docs/stairwell-hardware-phase1a/emulator.png",
     "tools/pack-casino.py", "assets/casino/CASINO.BIN", "docs/secret-casino/native.png",
@@ -336,7 +338,16 @@ def validate_hq_scope():
     if subprocess.run(["git", "cat-file", "-e", APPROVED_HILL], cwd=ROOT, capture_output=True).returncode:
         git("fetch", "--no-tags", "--depth=1", "origin", APPROVED_HILL)
     changed = protected_changes(APPROVED_HILL)
+    # Review audio inherited from the casino branch (105eb0b), outside the disc.
+    previews = {
+        "downloads/Funk-Blast-8x.mp3": "5a56853b2421353e9d9bd58554eab202ac187c70e33c9a17e886e16cd686d852",
+        "downloads/Funk-Blast-Score-Recap.mp3": "0ed52d0f5045633d550279d17db05d639dfbb8f91f0dec87adce29270c45a73b",
+        "downloads/stairwell-phase1f/Sneaky-3min.mp3": "e0da9d6545d70c4148bbc6d6e2a9e56f848b19f694d369a3a7e9fb4fc2fc5d7c",
+    }
+    for path, digest in previews.items():
+        assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest, path
     dance_metal = {
+        *previews,
         "docs/sneaky-phase1f1/README.md",
         "downloads/sneaky-phase1f1/sneaky-bass-plus30-offline-simulation.mp3",
         "downloads/sneaky-phase1f1/sneaky-hall25-lead85-offline-simulation.mp3",

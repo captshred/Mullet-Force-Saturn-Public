@@ -198,7 +198,7 @@ enum { ARCADE_MAIN=1, ARCADE_OPEN, ARCADE_EXTENDED, ARCADE_CLEARED,
 static int arcade_right(const mf_game *g)
 {
 #if MF_ARCADE_HYBRID
-    if(g->casino)return MF_CASINO_WIDTH-26;
+    if(g->casino)return (g->casino_kos>=MF_CASINO_TOTAL?MF_LOBBY_CAMERA+320:MF_CASINO_WIDTH)-26;
     if (g->roxie_wave == ARCADE_CLEARED) return MF_HYBRID_END - 26;
 #endif
     return g->roxie_wave==ARCADE_MAIN?ARCADE_GATE:MF_ARCADE_RIGHT;
@@ -1320,7 +1320,7 @@ static __attribute__((noinline,optimize("Os"))) void stairwell_trigger(mf_game *
 
 __attribute__((noinline,optimize("Os"))) void mf_stairwell_enter(mf_game *g)
 {
-    g->casino=g->casino_loading=0;
+    g->lift=g->casino=g->casino_loading=0;
     g->stairwell=1;
     g->in_arcade=1;
     g->beach.phase=BEACH_DONE;
@@ -1389,17 +1389,28 @@ static __attribute__((noinline,optimize("Os"))) void casino_progress(mf_game *g)
 {
     static const short trigger[]={MF_CASINO_CAMERA,1080,995,865,730,590,445,305,175,65};
     while(g->casino_due<MF_CASINO_TOTAL && g->camera<=trigger[g->casino_due])++g->casino_due;
+    /* Both players must have cleared the left tether before locking the view.
+       Wait for the last KO animation before admitting another complete pair. */
+    if(g->camera==MF_LOBBY_CAMERA && !mf_enemy_count(g)){
+        if(g->casino_kos==MF_CASINO_TOTAL || g->casino_kos==MF_CASINO_TOTAL+2){
+            g->camera_floor=MF_LOBBY_CAMERA;
+            g->casino_due+=2;
+        }else if(g->casino_kos==MF_CASINO_TOTAL+4 && g->lift<MF_LIFT_OPEN)
+            ++g->lift;
+    }
     int room=mf_enemy_limit(g)-mf_enemy_count(g);
     for(int i=0;room>0 && i<MF_ENEMIES && g->casino_spawned<g->casino_due;i++){
         if(g->enemies[i].state!=MF_ENEMY_ABSENT)continue;
         --room;
         for(int p=0;p<MF_PLAYERS;p++)if(g->hud_target[p]==i+1)g->hud_target[p]=0;
         int n=g->casino_spawned++;
-        int kind=g->casino_roster[n];
+        int kind=n<MF_CASINO_TOTAL?g->casino_roster[n]:
+            (n&1?MF_ENEMY_SLIC_VIC:MF_ENEMY_HANK);
         g->enemy_class[i]=kind;
         g->hank_wait[i]=g->vic_smash[i]=0;
         g->photo[i].owner=MF_ENEMIES;
         int left=g->camera>=64 && (g->camera>1056 || n%3!=0);
+        if(n>=MF_CASINO_TOTAL)left=(n==MF_CASINO_TOTAL || n==MF_CASINO_TOTAL+3);
         int x=g->camera+(left?-56:376);
         g->punk[i]=(mf_punk_ai){0};
         g->enemies[i]=(mf_enemy){.x=x*256,.y=(n?190+16*i:204)*256,
@@ -3085,6 +3096,9 @@ static void player_step(mf_game *g,int index,unsigned held,unsigned pressed)
 #endif
 #if MF_EUGENE_COMBAT
         if(g->in_arcade){lo=MF_ARCADE_LEFT;hi=arcade_right(g);}
+#if MF_ARCADE_HYBRID
+        if(g->casino && g->camera_floor==MF_LOBBY_CAMERA)lo=MF_LOBBY_CAMERA+26;
+#endif
 #endif
         --p->hurt;p->x=clamp(p->x+p->knockback,lo*256,hi*256);p->knockback=p->knockback*3/4;
 #if MF_LEVEL1_PROGRESSION
@@ -3490,7 +3504,7 @@ static void update_camera(mf_game *g)
 #if MF_ARCADE_HYBRID
             if (g->in_arcade && g->roxie_wave == ARCADE_CLEARED)
                 camera_max=MF_HYBRID_END-320;
-            if(g->casino)camera_max=MF_CASINO_CAMERA;
+            if(g->casino)camera_max=g->casino_kos>=MF_CASINO_TOTAL?MF_LOBBY_CAMERA:MF_CASINO_CAMERA;
 #endif
 #endif
 #endif
@@ -3910,6 +3924,12 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
         return;
     }
 #if MF_LEVEL1_STAGE_CLEAR
+#if MF_ARCADE_HYBRID
+    if(g->casino && g->lift>=MF_LIFT_BOARD){
+        if(g->lift<MF_ROOF_READY)++g->lift;
+        return;
+    }
+#endif
     if(g->stage!=MF_STAGE_LEVEL1){
 #if MF_VEHICLE_AMBUSH
         g->vehicle_tick=VEHICLE_END+1;
@@ -4118,6 +4138,14 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
                 }
             }else{
                 casino_progress(g);
+                if(g->lift==MF_LIFT_OPEN)for(int j=0;j<MF_PLAYERS;j++){
+                    mf_player *p=&g->players[j];
+                    if(living(p) && !p->height && !p->attack && !p->torch &&
+                       abs_i(p->x/256-MF_LIFT_X)<=36 && p->y<=188*256 && (held[j]&MF_UP)){
+                        g->lift=MF_LIFT_BOARD;
+                        return;
+                    }
+                }
                 for(int j=0;j<MF_ENEMIES;j++)photo_step(g,&g->photo[j]);
                 flame_juice_cans(g);
             }
@@ -4130,7 +4158,9 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
                 enemy_step(g,i);
                 if(g->casino){
                     mf_enemy *e=&g->enemies[i];
-                    e->x=clamp(e->x,16*256,(MF_CASINO_WIDTH-16)*256);
+                    if(g->camera_floor==MF_LOBBY_CAMERA)
+                        e->x=clamp(e->x,(MF_LOBBY_CAMERA-56)*256,(MF_LOBBY_CAMERA+376)*256);
+                    else e->x=clamp(e->x,16*256,(MF_CASINO_WIDTH-16)*256);
                     e->y=arcade_player_lane(g,e->x,e->y);
                 }
             }

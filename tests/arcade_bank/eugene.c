@@ -881,12 +881,43 @@ static void casino_play(int coop)
     }
     assert(vics==5 && hanks==5 && !live_enemies(&g) && g.score==score+10*MF_ENEMY_DEFEAT_SCORE);
     for(int pass=0;pass<2;pass++){
-        for(int t=0;t<1000;t++){
+        for(int t=0;t<1350;t++){
             unsigned k=pass?MF_RIGHT:MF_LEFT;
             mf_game_step_coop(&g,(unsigned[]){k,k},none);
-            assert(!live_enemies(&g) && g.casino_spawned==10);
+            if(g.casino_spawned>10)break;
+            assert(!live_enemies(&g));
         }
+        assert(g.camera==(pass?MF_LOBBY_CAMERA:0));
     }
+    for(int pair=0;pair<2;pair++){
+        assert(g.camera_floor==MF_LOBBY_CAMERA && mf_enemy_count(&g)==2);
+        assert(g.casino_spawned==12+2*pair && !g.lift);
+        for(int i=0;i<2;i++){
+            assert(g.enemy_class[i]==(i?MF_ENEMY_SLIC_VIC:MF_ENEMY_HANK));
+            for(int j=0;j<=coop;j++)
+                assert(abs_i(g.enemies[i].x-g.players[j].x)>64*256);
+        }
+        for(int t=0;t<135;t++)mf_game_step_coop(&g,enter,none);
+        assert(!g.lift);
+        for(int i=0;i<2;i++){
+            mf_enemy *e=&g.enemies[i];
+            assert(e->x>=g.camera*256 && e->x<=(g.camera+320)*256);
+            while(e->hp)fire_damage(&g,e,1,0);
+            assert(e->state==MF_ENEMY_DYING);
+        }
+        for(int t=0;t<100 && !g.lift && g.casino_spawned==12+pair*2;t++)
+            mf_game_step_coop(&g,none,none);
+    }
+    assert(g.casino_kos==14 && g.lift==1 && !mf_enemy_count(&g));
+    for(int t=0;t<50;t++)mf_game_step_coop(&g,none,none);
+    assert(g.lift==MF_LIFT_OPEN);
+    g.players[coop].x=MF_LIFT_X*256;
+    g.players[coop].y=MF_CASINO_REAR*256;
+    mf_game_step_coop(&g,enter,none);
+    assert(g.lift==MF_LIFT_BOARD);
+    for(int t=0;t<200;t++)mf_game_step_coop(&g,both,none);
+    assert(g.lift==MF_ROOF_READY && g.camera==MF_LOBBY_CAMERA);
+    puts("PASS lobby pairs, four KOs, Up, boarding and rooftop handoff");
     for(int i=0;i<6;i++){
         mf_section_init(&g,MF_SECTION_OPENING);
         assert(!g.casino && !g.in_arcade);

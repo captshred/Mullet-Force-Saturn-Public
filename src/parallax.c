@@ -50,7 +50,7 @@ static unsigned short exterior_palette[255];
 static int world_arcade;
 #if MF_ARCADE_HYBRID
 static int world_stair;
-static const world_background casino={.tiles=180*30,.width=1440,.rows=30};
+static const world_background casino={.tiles=230*30,.width=1840,.rows=30};
 #endif
 #endif
 static const world_background *background=&exterior;
@@ -244,7 +244,10 @@ static unsigned world_pattern(int column,int y)
 static unsigned world_render_pattern(int column,int y)
 {
 #if MF_ARCADE_HYBRID
-    if(background==&casino)return y*180+(column<0?0:column>=180?179:column);
+    if(background==&casino){
+        if(column<180)return y*180+(column<0?0:column);
+        return 5400+y*50+(column>=230?49:column-180);
+    }
 #endif
 #if MF_MEGA_ARCADE
     if(world_arcade) {
@@ -522,14 +525,41 @@ int mf_parallax_set_stair(unsigned short *palette)
 
 /* Reuse the panorama arena, pin tables and 43-column streaming window.
    Row-major storage makes a separate source name table unnecessary. */
+/* Only the pinned lobby window is animated. Keep logical tile identities
+   stable so pins, evictions and the original casino never need patching. */
+static int lift_gap,lift_lamp;
+void mf_lift_draw(int gap,int lamp)
+{
+    if(background!=&casino)return;
+    if(gap!=lift_gap){
+        for(int y=0;y<14;y++)for(int x=0;x<14;x++){
+            int dest=5400+(7+y)*50+23+x;
+            int from=x<7?x+gap:x-gap;
+            int src=(x>=7-gap && x<7+gap)?6900+y*14+x:dest+from-x;
+            if(world_slot[dest]>=0)world_upload(world_slot[dest],src);
+        }
+        lift_gap=gap;
+    }
+    if(lamp!=lift_lamp){
+        for(int x=0;x<6;x++){
+            int dest=5400+5*50+27+x;
+            if(world_slot[dest]>=0)world_upload(world_slot[dest],x==lamp?7096:dest);
+        }
+        lift_lamp=lamp;
+    }
+}
+
 int mf_parallax_set_casino(unsigned short *palette)
 {
-    enum { SIZE=512+180*30*64 };
-    _Static_assert(SIZE<=MF_WORLD_RAW_BYTES && 180*30<=MF_INTERSECTION_TILES,"Casino arena");
+    enum { BASE=512+180*30*64, SIZE=BASE+(50*30+14*14+1)*64 };
+    _Static_assert(SIZE<=MF_WORLD_RAW_BYTES && 230*30<=MF_INTERSECTION_TILES,"Casino arena");
     if(world_stair==2)return 1;
     unsigned char *data=(unsigned char *)(MF_WORLD_PACK_LIMIT-SIZE);
     jo_fs_cd("COMBAT");
-    int ok=world_asset_read("CASINO.BIN",data,SIZE);
+    int ok=world_asset_read("CASINO.BIN",data,BASE) &&
+           world_asset_read("LOBBY.BIN",data+BASE,SIZE-BASE);
+    lift_gap=0;
+    lift_lamp=-1;
     jo_fs_cd(JO_PARENT_DIR);
     if(!ok || !world_heap)return 0;
     slTVOff();

@@ -14,6 +14,7 @@ int mf_parallax_load(void);
 int mf_parallax_set_arcade(int interior, unsigned short *palette);
 #endif
 #if MF_ARCADE_HYBRID
+void mf_lift_draw(int gap,int lamp);
 int mf_parallax_set_casino(unsigned short *palette);
 void *mf_stair_workspace(unsigned bytes);
 int mf_parallax_set_stair(unsigned short *palette);
