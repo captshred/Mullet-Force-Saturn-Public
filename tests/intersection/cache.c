@@ -41,8 +41,9 @@ static unsigned char staging[MF_WORLD_PACK_STORAGE], received[MF_WORLD_RAW_BYTES
 static unsigned cd_size=MF_INTERSECTION_PACK_BYTES;
 static unsigned cd_offset, cd_seeks, cd_short_reads, cd_short_budget, cd_bad_size, cd_alloc_fail;
 static int cd_open, cd_allocated;
-enum { PENT_BYTES=512+1266*64, CASINO_BYTES=512+251*30*64 };
+enum { ROOF_BYTES=512+2700*64, PENT_BYTES=512+1266*64, CASINO_BYTES=512+251*30*64 };
 static const char *fixture_name(void) {
+ if(cd_size==ROOF_BYTES)return "ROOF.BIN";
  return cd_size==PENT_BYTES?"PENT.BIN":cd_size==MF_WORLD_RAW_BYTES?"ZSTREET.BIN":cd_size==CASINO_BYTES?"CASINO.BIN":"IXPACK.BIN";
 }
 int GFS_NameToId(Sint8 *name) { assert(!strcmp((const char *)name,fixture_name()));return 1; }
@@ -85,6 +86,7 @@ static void check_pack_read(unsigned bytes) {
  if(cd_size==MF_WORLD_RAW_BYTES)
   file("build/cd/ZSTREET.BIN",packed_heap,cd_size);
  else if(cd_size==CASINO_BYTES)file("assets/casino/CASINO.BIN",packed_heap,cd_size);
+ else if(cd_size==ROOF_BYTES)file("assets/casino/ROOF.BIN",packed_heap,cd_size);
  else if(cd_size==PENT_BYTES)file("assets/casino/PENT.BIN",packed_heap,cd_size);
  else file("assets/level1-intersection/IXPACK.BIN",packed_heap,cd_size);
  cd_short_budget=1;
@@ -312,6 +314,29 @@ int main(void) {
    if(t>=MF_LIFT_OPEN && t<=MF_LIFT_BOARD)assert(cell==1200+y*6+x);
   }
  }
+ check_pack_read(ROOF_BYTES);
+ assert(mf_parallax_set_rooftop(palette) && world_stair==4 && !combat_dir && !blanked);
+ assert(!memcmp(palette,received+2,sizeof palette));
+ assert(!memcmp(world_packed,received+512,ROOF_BYTES-512));
+ unsigned roof_peak=0,roof_pins=0;
+ for(int t=0;t<=800;t++){
+  int cam=t<=400?t:800-t;
+  unsigned before=uploads,pins=0;
+  if(t)update(cam); /* Validate the preloaded first frame too. */
+  for(int n=0;n<2700;n++)pins+=refs[n]!=0;
+  if(pins>roof_pins)roof_pins=pins;
+  if(uploads-before>roof_peak)roof_peak=uploads-before;
+  for(int col=cam/8;col<=(cam+319)/8;col++)for(int y=0;y<30;y++){
+   unsigned name=((unsigned short *)street_b0)[col/64*4096+y*64+col%64];
+   unsigned slot=(name&4095)/2;
+   assert((name&0xf001)==0x1000 && slot<1664);
+   const unsigned char *tile=received+512+(y*90+col)*64;
+   for(int i=0;i<32;i++)
+    assert(((unsigned short *)street_a0)[slot*32+i]==(tile[i*2]<<8|tile[i*2+1]));
+  }
+ }
+ assert(roof_pins<=1320 && roof_peak<=38);
+ printf("PASS rooftop first frame, 401 camera positions both ways, %u pins, %u peak uploads\n",roof_pins,roof_peak);
  check_pack_read(CASINO_BYTES);
  assert(mf_parallax_set_casino(palette) && world_stair==2 && !combat_dir && !blanked);
  assert(!memcmp(world_packed,received+512,CASINO_BYTES-512));

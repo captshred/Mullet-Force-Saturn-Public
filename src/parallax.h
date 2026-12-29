@@ -15,6 +15,7 @@ int mf_parallax_set_arcade(int interior, unsigned short *palette);
 #endif
 #if MF_ARCADE_HYBRID
 int mf_boot_read(const char *name,void *dst,unsigned bytes);
+int mf_parallax_set_rooftop(unsigned short *palette);
 int mf_parallax_set_penthouse(unsigned short *palette);
 void mf_parallax_lift(int tick);
 int mf_parallax_set_casino(unsigned short *palette);

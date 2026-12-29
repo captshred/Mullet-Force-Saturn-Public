@@ -303,6 +303,8 @@ def protected_changes(base):
 
 
 STAIRWELL_DELTA = {
+    "tools/pack-rooftop.py", "assets/casino/ROOF.BIN",
+    "docs/midnight-rooftop/Roof.png", "docs/midnight-rooftop/README.md",
     "tools/casino_palette.py", "tools/pack-penthouse.py", "assets/casino/PENT.BIN", "assets/casino/LIFT.TON",
     *(f"docs/secret-casino/phase4b5/{name}" for name in ("Lobby.png","Mockup.png","README.md")),
     *(f"docs/secret-casino/phase4b4/{name}.png" for name in

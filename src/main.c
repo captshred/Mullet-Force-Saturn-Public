@@ -103,7 +103,8 @@ static void hud_draw(void)
         state.quota = 0;
     }
 #if MF_ARCADE_HYBRID
-    if(game.penthouse){state.kos=game.pent_kos;state.quota=MF_PENT_TOTAL;}
+    if(game.rooftop){state.kos=state.quota=0;}
+    else if(game.penthouse){state.kos=game.pent_kos;state.quota=MF_PENT_TOTAL;}
     else if(game.casino){state.kos=game.casino_kos;state.quota=MF_CASINO_TOTAL;}
     if(game.stairwell){state.kos=game.stair_kos;state.quota=game.stair_quota;}
 #endif
@@ -314,6 +315,7 @@ static void dev_camera_input(unsigned held, unsigned pressed)
     if(game.in_arcade)maximum=MF_ARCADE_CAMERA_MAX;
 #if MF_ARCADE_HYBRID
     if (game.stairwell) dev_camera=maximum=game.camera;
+    else if(game.rooftop)maximum=MF_ROOF_CAMERA;
     else if(game.casino)maximum=game.penthouse?0:MF_CASINO_CAMERA;
     else if (game.in_arcade) {
         maximum=MF_HYBRID_END-320;
@@ -1201,7 +1203,7 @@ static void draw_game(void)
 #if MF_ARCADE_ENEMY_BANK
 #if MF_EUGENE_COMBAT
 #if MF_ARCADE_HYBRID
-    if(game.casino && mf_enemy_bank_current()==&mf_casino_bank_spec){
+    if(game.casino && !game.rooftop && mf_enemy_bank_current()==&mf_casino_bank_spec){
         jo_sprite_restore_sprite_scale();
         jo_sprite_disable_horizontal_flip();
         draw_mullet_juice(&game,camera,drum[0],juice_sprite_id,spark);
@@ -1929,12 +1931,13 @@ static void update(void)
     }
 #endif
 #if MF_ARCADE_HYBRID
-    if(game.casino_fade==MF_CASINO_FADE_TICKS && !game.penthouse){
+    int roof=game.lift==MF_LIFT_END;
+    if(roof || (game.casino_fade==MF_CASINO_FADE_TICKS && !game.penthouse && !game.rooftop)){
         pending[0]=pending[1]=0;
-        if(!mf_parallax_set_penthouse(street_palette.data)){
-            asset_failure(861,"PENTHOUSE",0);return;
+        if(!(roof?mf_parallax_set_rooftop(street_palette.data):mf_parallax_set_penthouse(street_palette.data))){
+            asset_failure(861,roof?"ROOFTOP":"PENTHOUSE",0);return;
         }
-        mf_penthouse_enter(&game);
+        if(roof)mf_rooftop_enter(&game);else mf_penthouse_enter(&game);
         last_vblank=vblanks;
         draw_game();return;
     }

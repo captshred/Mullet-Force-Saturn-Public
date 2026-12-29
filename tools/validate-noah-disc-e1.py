@@ -149,16 +149,22 @@ def eugene_payloads():
         payload = (root.parent / "casino" / name).read_bytes()
         assert len(payload) == size
         files["COMBAT/"+name] = payload
-    pent = files["COMBAT/PENT.BIN"]
-    colors = struct.unpack_from(">256H", pent)
-    assert colors[0] == 0 and min(colors[1:]) >= 0x8000 and len(set(colors)) == 256
-    assert min(pent[512:]) > 0
-    lobby = Image.new("P", (320,240))
-    lobby.putpalette([(c>>s & 31)*255//31 for c in colors for s in (0,5,10)])
-    for n in range(1200):
-        tile = Image.frombytes("P", (8,8), pent[512+n*64:576+n*64])
-        lobby.paste(tile, (n%40*8,n//40*8))
-    assert lobby.convert("RGB").tobytes() == Image.open(folder.parent/"phase4b5/Lobby.png").convert("RGB").tobytes()
+    files["COMBAT/ROOF.BIN"] = (root.parent / "casino/ROOF.BIN").read_bytes()
+    for name, width, path in (
+            ("PENT.BIN", 320, folder.parent/"phase4b5/Lobby.png"),
+            ("ROOF.BIN", 720, folder.parents[1]/"midnight-rooftop/Roof.png")):
+        data = files["COMBAT/"+name]
+        assert len(data) == 512+width*240+(66*64 if name=="PENT.BIN" else 0)
+        colors = struct.unpack_from(">256H", data)
+        assert colors[0] == 0 and min(colors[1:]) >= 0x8000 and len(set(colors)) == 256
+        assert min(data[512:]) > 0
+        frame = Image.new("P", (width,240))
+        frame.putpalette([(c>>s & 31)*255//31 for c in colors for s in (0,5,10)])
+        stride = width//8
+        for n in range(stride*30):
+            tile = Image.frombytes("P", (8,8), data[512+n*64:576+n*64])
+            frame.paste(tile, (n%stride*8,n//stride*8))
+        assert frame.convert("RGB").tobytes() == Image.open(path).convert("RGB").tobytes()
     hank = ARCADE_ASSETS.parents[1] / "docs/secret-casino/tourist/hank"
     poses = ["HANKB", "walk/HANKW1", "walk/HANKW6", "walk/HANKW3",
              *(f"snap/HSNAP{i}" for i in range(1,5)), "snap/HFLASH", "snap/HPHOTO",

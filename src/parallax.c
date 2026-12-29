@@ -50,6 +50,7 @@ static unsigned short exterior_palette[255];
 static int world_arcade;
 #if MF_ARCADE_HYBRID
 static int world_stair;
+static const world_background rooftop={.tiles=MF_ROOF_COLUMNS*30,.width=MF_ROOF_WIDTH,.rows=30};
 static const world_background casino={.tiles=MF_CASINO_COLUMNS*30,.width=MF_CASINO_WIDTH,.rows=30};
 #endif
 #endif
@@ -59,7 +60,7 @@ static int world_camera_y(int camera)
 {
 #if MF_MEGA_ARCADE
 #if MF_ARCADE_HYBRID
-    if(background==&casino)return 0;
+    if(background==&casino || background==&rooftop)return 0;
 #endif
     if(world_arcade)return 0;
 #endif
@@ -253,10 +254,11 @@ static unsigned world_pattern(int column,int y)
 static unsigned world_render_pattern(int column,int y)
 {
 #if MF_ARCADE_HYBRID
-    if(background==&casino){
+    if(background==&casino || background==&rooftop){
+        int stride=background->width/8;
         if(column<0)column=0;
-        if(column>=MF_CASINO_COLUMNS)column=MF_CASINO_COLUMNS-1;
-        return y*MF_CASINO_COLUMNS+column;
+        if(column>=stride)column=stride-1;
+        return y*stride+column;
     }
 #endif
 #if MF_MEGA_ARCADE
@@ -556,25 +558,29 @@ void mf_parallax_lift(int tick)
         slScrPosNbg1(0,((tick/3)&1)*65536);
 }
 
-static int casino_wall(unsigned short *palette,int pent)
+static int casino_wall(unsigned short *palette,int room)
 {
+    int pent=room==3,roof=room==4;
+    int camera=room==2?MF_CASINO_CAMERA:0;
+    _Static_assert(MF_ROOF_COLUMNS*30>=MF_INTERSECTION_CACHE_TILES &&
+                   MF_ROOF_COLUMNS<=MF_CASINO_COLUMNS,"Rooftop cache and staging");
     enum { SIZE=512+MF_CASINO_COLUMNS*30*64 };
     _Static_assert(SIZE<=MF_WORLD_RAW_BYTES && MF_CASINO_COLUMNS*30<=MF_INTERSECTION_TILES,"Casino arena");
-    int size=pent?512+PENT_CELLS*64:SIZE;
-    if(world_stair==2+pent)return 1;
+    int size=pent?512+PENT_CELLS*64:roof?512+MF_ROOF_COLUMNS*30*64:SIZE;
+    if(world_stair==room)return 1;
     unsigned char *data=(unsigned char *)((unsigned long)MF_WORLD_PACK_LIMIT-size);
     jo_fs_cd("COMBAT");
-    int ok=world_asset_read(pent?"PENT.BIN":"CASINO.BIN",data,size);
+    int ok=world_asset_read(roof?"ROOF.BIN":pent?"PENT.BIN":"CASINO.BIN",data,size);
     jo_fs_cd(JO_PARENT_DIR);
     if(!ok || !world_heap)return 0;
     slTVOff();
     if(!world_arcade && !world_stair)
         for(int i=0;i<255;i++)exterior_palette[i]=palette[i];
     jo_palette_to_cram((unsigned short *)data+1,palette,255);
-    background=&casino;
+    background=roof?&rooftop:&casino;
     world_packed=data+512;
     world_refs=(unsigned short *)world_heap;
-    world_stair=2+pent;
+    world_stair=room;
     slPlaneNbg1(PL_SIZE_2x1);
     void *map=(void *)VDP2_VRAM_B0;
     slMapNbg1(map,map,map,map);
@@ -585,16 +591,17 @@ static int casino_wall(unsigned short *palette,int pent)
             ((volatile unsigned short *)map)[64*y+x]=0x1000u|(40*y+x)*2u;
     }else{
         world_cache_reset();
-        world_map_update(MF_CASINO_CAMERA);
+        world_map_update(camera);
     }
-    slScrPosNbg1(pent?0:MF_CASINO_CAMERA*65536,0);
+    slScrPosNbg1(camera*65536,0);
     ok=slScrAutoDisp(NBG0ON|NBG1ON)>=0;
     slTVOn();
     return ok;
 }
 
-int mf_parallax_set_casino(unsigned short *palette){return casino_wall(palette,0);}
-int mf_parallax_set_penthouse(unsigned short *palette){return casino_wall(palette,1);}
+int mf_parallax_set_casino(unsigned short *palette){return casino_wall(palette,2);}
+int mf_parallax_set_penthouse(unsigned short *palette){return casino_wall(palette,3);}
+int mf_parallax_set_rooftop(unsigned short *palette){return casino_wall(palette,4);}
 
 void mf_parallax_stair_draw(int x,int y)
 {
@@ -694,7 +701,7 @@ void mf_parallax_game_draw(int camera)
         world_map_update(camera);
     MF_PERF_END(MF_PERF_STREAM,stream_start);
 #if MF_ARCADE_HYBRID
-    if(background==&casino){
+    if(background==&casino || background==&rooftop){
         slScrPosNbg1(camera*65536,0);
         slScrWindow0(0,0,319,239);
         return;

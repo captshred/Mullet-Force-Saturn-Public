@@ -1034,9 +1034,62 @@ static void casino_play(int coop)
     }
     for(int t=0;t<200;t++)mf_game_step_coop(&g,none,none);
     assert(g.lift==MF_LIFT_END && !g.paused);
+    before=g;
+    mf_rooftop_enter(&g);
+    assert(g.rooftop && !g.penthouse && !g.lift && !g.camera && !g.camera_floor);
+    assert(g.score==before.score && !memcmp(g.fuel,before.fuel,sizeof g.fuel));
+    for(int j=0;j<=coop;j++){
+        assert(g.players[j].health==before.players[j].health && g.players[j].active);
+        assert(g.players[j].x==(coop?118+44*j:140)*256 && g.players[j].y==(198+16*j)*256);
+    }
+    for(int t=54;t;t--){
+        assert(g.casino_fade==t && g.ticks==before.ticks);
+        mf_game_step_coop(&g,both,both);
+    }
+    mf_game_step_coop(&g,none,none);
     mf_game_step_coop(&g,none,(unsigned[]){MF_START,0});
-    assert(g.paused);
-    printf("PASS penthouse %dP carry, six staggered Vics, KO lock, boarding and rooftop hold\n",coop+1);
+    int stopped=g.ticks;
+    for(int t=0;t<60;t++)mf_game_step_coop(&g,both,none);
+    assert(g.paused && g.ticks==stopped && !g.camera);
+    mf_game_step_coop(&g,none,(unsigned[]){MF_START,0});
+    assert(!g.paused);
+    unsigned directions[]={MF_UP,MF_RIGHT,MF_LEFT,MF_DOWN,MF_RIGHT,MF_LEFT};
+    for(int leg=0;leg<6;leg++){
+        unsigned held[2]={directions[leg],directions[leg]};
+        mf_game_step_coop(&g,none,none);
+        mf_game_step_coop(&g,held,held);
+        mf_game_step_coop(&g,none,none);
+        mf_game_step_coop(&g,held,held);
+        int dir=leg==0?-2:leg==3?2:directions[leg]==MF_RIGHT?1:-1;
+        for(int t=0;t<500;t++){
+            int prev=g.camera;
+            mf_game_step_coop(&g,held,none);
+            assert(!mf_enemy_count(&g) && !g.lift && !g.casino_fade && g.rooftop);
+            assert(g.camera>=0 && g.camera<=400 && abs_i(g.camera-prev)<=MF_WORLD_CAMERA_STEP);
+            for(int j=0;j<=coop;j++){
+                mf_player *actor=&g.players[j];
+                int x=actor->x/256,y=actor->y/256;
+                assert(g.dash[j].dir==dir && x>=26 && x<=694 && y<=229);
+                assert(y>=(x<=264?186:x>=488?182:168));
+            }
+        }
+        if(leg==0)assert(g.players[0].y==186*256);
+        if(leg==3)assert(g.players[0].y==229*256);
+        if(dir==1)assert(g.camera==400 && g.players[0].x==694*256);
+        if(dir==-1)assert(!g.camera && g.players[0].x==26*256);
+    }
+    g.players[0].x=360*256;g.camera=200;
+    if(coop)g.players[1].x=396*256;
+    for(int t=0;t<90;t++)mf_game_step_coop(&g,(unsigned[]){MF_UP,MF_UP},none);
+    assert(g.players[0].y==168*256);
+    mf_game_step_coop(&g,none,(unsigned[]){MF_B,0});
+    assert(g.players[0].height);
+    for(int t=0;t<90;t++)mf_game_step_coop(&g,none,none);
+    mf_game_step_coop(&g,(unsigned[]){MF_A,0},(unsigned[]){MF_A,0});
+    assert(g.players[0].attack);
+    for(int t=0;t<3600;t++)mf_game_step_coop(&g,none,none);
+    assert(g.rooftop && !mf_enemy_count(&g) && !g.lift && !g.casino_fade && !g.victory_state);
+    printf("PASS penthouse to rooftop %dP, carry, pause, four runs, equipment, jump, attack and free return\n",coop+1);
     for(int i=0;i<6;i++){
         mf_section_init(&g,MF_SECTION_OPENING);
         assert(!g.casino && !g.in_arcade);

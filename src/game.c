@@ -214,6 +214,7 @@ enum { ARCADE_MAIN=1, ARCADE_OPEN, ARCADE_EXTENDED, ARCADE_CLEARED,
 static int arcade_right(const mf_game *g)
 {
 #if MF_ARCADE_HYBRID
+    if(g->rooftop)return MF_ROOF_WIDTH-26;
     if(g->casino)return g->penthouse?294:MF_CASINO_WIDTH-26;
     if (g->roxie_wave == ARCADE_CLEARED) return MF_HYBRID_END - 26;
 #endif
@@ -230,10 +231,20 @@ static __attribute__((noinline,optimize("Os"))) int arcade_player_rear(int x)
     return rear;
 }
 
+#if MF_ARCADE_HYBRID
+/* Feet clear the lift building through x=248 and the drums/crates from
+   x=512. Sloped shoulders let a runner follow the rear edge either way. */
+static int roof_rear(int x)
+{
+    if(x<320)return 186-clamp((x-264)/2,0,18);
+    return 168+clamp((x-460)/2,0,14);
+}
+#endif
+
 static __attribute__((noinline,optimize("Os"))) int arcade_player_lane(const mf_game *g,int x,int y)
 {
 #if MF_ARCADE_HYBRID
-    if(g->casino)return clamp(y,MF_CASINO_REAR*256,MF_ARCADE_FRONT*256);
+    if(g->casino)return clamp(y,(g->rooftop?roof_rear(x/256):MF_CASINO_REAR)*256,MF_ARCADE_FRONT*256);
 #else
     (void)g;
 #endif
@@ -790,6 +801,10 @@ static void move_player_world(mf_game *g,int index,int delta)
 #if MF_EUGENE_COMBAT
     if(g->in_arcade) {
 #if MF_ARCADE_HYBRID
+        if(g->rooftop){
+            p->y=arcade_player_lane(g,x,p->y);
+            p->x=x;return;
+        }
         int rear=(g->casino?MF_CASINO_REAR:arcade_player_rear(x/256))*256;
 #else
         int rear=arcade_player_rear(x/256)*256;
@@ -1336,7 +1351,7 @@ static __attribute__((noinline,optimize("Os"))) void stairwell_trigger(mf_game *
 
 __attribute__((noinline,optimize("Os"))) void mf_stairwell_enter(mf_game *g)
 {
-    g->penthouse=g->pent_kos=g->pent_spawned=g->pent_wait=g->lift=0;
+    g->rooftop=g->penthouse=g->pent_kos=g->pent_spawned=g->pent_wait=g->lift=0;
     g->casino_armed=g->casino_fade=0;
     g->casino=g->casino_loading=0;
     g->stairwell=1;
@@ -1457,6 +1472,18 @@ void mf_penthouse_enter(mf_game *g)
         g->players[i].y=(204+10*i)*256;
     }
     for(int i=0;i<MF_ENEMIES;i++)g->photo[i]=(mf_eugene_shot){0};
+}
+
+void mf_rooftop_enter(mf_game *g)
+{
+    /* Keep the casino bank and checkpoint, with neither encounter enabled. */
+    mf_penthouse_enter(g);
+    g->penthouse=0;
+    g->rooftop=1;
+    for(int i=0;i<MF_PLAYERS;i++){
+        g->players[i].x=(g->players[1].active?118+44*i:140)*256;
+        g->players[i].y=(198+16*i)*256;
+    }
 }
 
 static void pent_progress(mf_game *g)
@@ -3602,7 +3629,8 @@ static void update_camera(mf_game *g)
 #if MF_ARCADE_HYBRID
             if (g->in_arcade && g->roxie_wave == ARCADE_CLEARED)
                 camera_max=MF_HYBRID_END-320;
-            if(g->casino)camera_max=g->penthouse?0:MF_CASINO_CAMERA;
+            if(g->rooftop)camera_max=MF_ROOF_CAMERA;
+            else if(g->casino)camera_max=g->penthouse?0:MF_CASINO_CAMERA;
 #endif
 #endif
 #endif
@@ -3972,7 +4000,7 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
 #endif
 #if MF_ARCADE_HYBRID
     if(g->casino && g->casino_fade){
-        if(g->penthouse)--g->casino_fade;
+        if(g->penthouse || g->rooftop)--g->casino_fade;
         else if(g->casino_fade<MF_CASINO_FADE_TICKS)++g->casino_fade;
         return;
     }
@@ -3980,7 +4008,6 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
         if(g->lift<MF_LIFT_BOARD)
             for(i=0;i<MF_PLAYERS;i++)++g->players[i].walk;
         if(g->lift<MF_LIFT_END)++g->lift;
-        else if(pressed[0]&MF_START)g->paused^=1;
         return;
     }
     if(g->stair_fade) {
@@ -4242,7 +4269,7 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
                     g->casino_loading=g->stair_fade=1;
                     return;
                 }
-            }else{
+            }else if(!g->rooftop){
                 if(g->penthouse)pent_progress(g);else casino_progress(g);
                 for(int j=0;j<MF_ENEMIES;j++)photo_step(g,&g->photo[j]);
                 flame_juice_cans(g);
@@ -4351,7 +4378,7 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
 #endif
 #if MF_ARCADE_HYBRID
     if(g->stairwell){stair_camera(g);return;}
-    if(g->penthouse)lift_door(g,connected);else if(g->casino)casino_door(g);
+    if(g->penthouse)lift_door(g,connected);else if(g->casino && !g->rooftop)casino_door(g);
 #endif
     update_camera(g);
 }
