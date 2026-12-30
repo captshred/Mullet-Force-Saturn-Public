@@ -1,6 +1,6 @@
-# Brion • Idle breathing review
+# Brion • Idle breathing approved
 
-Standing B is approved. BR102.TGA remains unchanged. This proposed idle uses the same 102 px figure with two clear rows above the crown at rest. The foot anchor is (32,104) on a 64 × 104 canvas. Boots, trousers and belt stay fixed. The retracted pack lifts with the shoulders, the vest expands one pixel and the hands follow the inhale.
+Standing B is approved. BR102.TGA remains unchanged. This approved idle uses the same 102 px figure with two clear rows above the crown at rest. The foot anchor is (32,104) on a 64 × 104 canvas. Boots, trousers and belt stay fixed. The retracted pack lifts with the shoulders, the vest expands one pixel and the hands follow the inhale.
 
 [Breathing at 5×](Breathe.gif) · [Rooftop mockup at 2×](Rooftop.gif) · [Unique poses](Frames.png) · [Native transparent strip](Strip.png)
 
