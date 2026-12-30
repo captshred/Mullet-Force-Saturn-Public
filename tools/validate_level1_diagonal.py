@@ -305,7 +305,7 @@ def protected_changes(base):
 BRION_PREVIEWS = {
     "tools/brion-punch.cjs",
     *(f"docs/brion/punch/{name}" for name in ("README.md", "Punch.gif", "Rooftop.gif", "Frames.png", "Strip.png")),
-    *(f"docs/brion/punch/BP{i:02}.TGA" for i in range(8)),
+    *(f"docs/brion/punch/BP{i:02}.TGA" for i in range(12)),
     "tools/brion-run.cjs",
     *(f"docs/brion/run/{name}" for name in ("README.md", "Run.gif", "Rooftop.gif", "Frames.png", "Strip.png")),
     *(f"docs/brion/run/BN{i:02}.TGA" for i in range(12)),
