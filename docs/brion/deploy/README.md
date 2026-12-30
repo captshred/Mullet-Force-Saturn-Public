@@ -1,4 +1,4 @@
-# Brion • Mechanical deployment and continuous encounter budget
+# Brion • Approved mechanical deployment and continuous encounter budget
 
 [Deployment](Deploy.gif) · [320 × 240 rooftop mockup](Rooftop.gif) · [Native strip](Strip.png) · [Contact sheet](Frames.png) · [Measurements](Measurements.txt)
 
