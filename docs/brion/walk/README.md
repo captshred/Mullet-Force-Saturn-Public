@@ -1,4 +1,4 @@
-# Brion • Heavy walk review
+# Brion • Heavy walk approved
 
 [Walk loop](Walk.gif) · [Rooftop tracking mockup](Rooftop.gif) · [Pose sheet](Frames.png) · [Native strip](Strip.png)
 
