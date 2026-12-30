@@ -1,4 +1,4 @@
-# Brion • Jetpack ignition and launch review
+# Brion • Jetpack ignition and launch approved
 
 [Launch](Launch.gif) · [Rooftop mockup](Rooftop.gif) · [Poses](Frames.png) · [Native strip](Strip.png) · [Costs](Measurements.txt)
 
