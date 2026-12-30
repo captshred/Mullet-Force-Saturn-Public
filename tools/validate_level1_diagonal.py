@@ -302,6 +302,14 @@ def protected_changes(base):
     return {path for path in changed if not path.startswith(DJ_STAGE_REVIEW)}
 
 
+BRION_PREVIEWS = {
+    "tools/pack-brion.cjs", "docs/brion/README.md",
+    *(f"docs/brion/{label}.png" for label in ("Alpha", "Arena", "Compare", "Inspection", "Palette")),
+    *(f"docs/brion/BR{h:03}.TGA" for h in (94, 102, 110)),
+    *(f"docs/brion/{label}{h}.png" for h in (94, 102, 110)
+      for label in ("Native", "Detail", "Scale", "Roof")),
+}
+
 STAIRWELL_DELTA = {
     "tools/pack-rooftop.py", "assets/casino/ROOF.BIN",
     "docs/midnight-rooftop/Roof.png", "docs/midnight-rooftop/README.md",
@@ -506,6 +514,7 @@ def validate_hq_scope():
         | ARCADE_HYBRID_PHASE1A_DELTA | ARCADE_DEATH_VOCALS_PHASE1A_DELTA | DANCE_FLOOR_PHASE3A_DELTA | DANCE_FLOOR_PHASE3B_DELTA | BRUCE_VICTORY_CHUG_DELTA
     )
     scope.update(TITLE_DELTA)
+    scope.update(BRION_PREVIEWS)
     assert changed <= scope, changed - scope
     return scope
 
@@ -557,6 +566,7 @@ def validate(medium_guitar=False, mix_pass1=False, stage_only=False):
     changed = protected_changes(BASE)
     scope = PHASE_DELTA | extra_scope | DJ_STAGE_INSTALL | DJ_STAGE_TOOLING
     scope.update(TITLE_DELTA)
+    scope.update(BRION_PREVIEWS)
     assert changed <= scope, changed - scope
 
     validate_hq_scope()
