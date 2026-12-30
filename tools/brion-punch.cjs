@@ -47,14 +47,15 @@ function pack(source){
     const lower=joint(ex,ey,B+17)
     // Keep the rear fist beside the cheek, tucking inward on extension.
     const sway=[0,1,2,3,2,0,-2,-3,-3,-2,-1,0][i]
-    const rear=joint(94+shift+sway,32+drop+sway*0.5,-81+sway*2)
+    const rear=joint(92+shift+sway,33+drop+sway*0.5,-86+sway*2)
     for(let j=0;j<2*H;j++)for(let k=0;k<2*W;k++){
       const y=134+(j/2-H)/.84,x=58+(k/2-48)/.84
       const weight=Math.min(1,(134-y)/62)
       const v=y-drop*weight,u=x-shift*weight
       let p
       const [rx,ry]=rear(x,y)
-      if(rx<15&&Math.abs(ry)<12&&(rx>=-21||(rx+21)**2+ry**2<97))p=pixel(243+rx,44+ry)
+      // Reflect across the forearm axis so the thumb faces the cheek.
+      if(rx<15&&Math.abs(ry)<12&&(rx>=-21||(rx+21)**2+ry**2<97))p=pixel(243+rx,44-ry)
       if((u-83)**2/81+(v-54)**2/260<1)p=p||pixel(220+(v-54)*.55,45-(u-83))
       if(v>=79){
         if(u<116)p=pixel(u,v)||p
