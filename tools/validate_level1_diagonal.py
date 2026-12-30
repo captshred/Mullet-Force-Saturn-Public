@@ -303,6 +303,9 @@ def protected_changes(base):
 
 
 BRION_PREVIEWS = {
+    "tools/brion-grab.cjs",
+    *(f"docs/brion/grab/{name}" for name in ("README.md", "Memory.md", "poses.csv", "audit.py", "Grab.gif", "IdleGrab.gif", "Rooftop.gif", "Frames.png", "Strip.png")),
+    *(f"docs/brion/grab/BG{i:02}.{ext}" for i in range(12) for ext in ("TGA", "png")),
     "tools/brion-punch.cjs",
     *(f"docs/brion/punch/{name}" for name in ("README.md", "Punch.gif", "IdlePunch.gif", "Rooftop.gif", "Frames.png", "Strip.png")),
     *(f"docs/brion/punch/BP{i:02}.{ext}" for i in range(6) for ext in ("TGA", "png")),
