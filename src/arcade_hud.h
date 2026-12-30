@@ -32,6 +32,9 @@ typedef struct {
 typedef struct {
     mf_hud_player player[2];
     unsigned target[2], target_hp[2], boss_hp, go;
+#if MF_ARCADE_HYBRID
+    unsigned brion;
+#endif
     unsigned chuck_active, score, kos, quota; /* Quota zero uses the cumulative KO display. */
 } mf_hud_view;
 

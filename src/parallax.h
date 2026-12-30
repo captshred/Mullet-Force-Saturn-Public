@@ -19,6 +19,7 @@ int mf_parallax_set_rooftop(unsigned short *palette);
 int mf_parallax_set_penthouse(unsigned short *palette);
 void mf_parallax_lift(int tick);
 int mf_parallax_set_casino(unsigned short *palette);
+void *mf_roof_workspace(void);
 void *mf_stair_workspace(unsigned bytes);
 int mf_parallax_set_stair(unsigned short *palette);
 void mf_parallax_stair_draw(int x,int y);

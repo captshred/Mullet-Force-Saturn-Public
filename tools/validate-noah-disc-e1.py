@@ -150,6 +150,10 @@ def eugene_payloads():
         assert len(payload) == size
         files["COMBAT/"+name] = payload
     files["COMBAT/ROOF.BIN"] = (root.parent / "casino/ROOF.BIN").read_bytes()
+    for name, size in (("BRION.BIN",460216),("BRPIN.BIN",123872)):
+        data=(root.parent/"casino"/name).read_bytes()
+        assert len(data)==size
+        files["COMBAT/"+name]=data
     for name, width, path in (
             ("PENT.BIN", 320, folder.parent/"phase4b5/Lobby.png"),
             ("ROOF.BIN", 720, folder.parents[1]/"midnight-rooftop/Roof.png")):

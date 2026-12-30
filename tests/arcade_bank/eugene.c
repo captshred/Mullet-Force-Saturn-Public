@@ -1061,7 +1061,7 @@ static void casino_play(int coop)
         mf_game_step_coop(&g,none,none);
         mf_game_step_coop(&g,held,held);
         int dir=leg==0?-2:leg==3?2:directions[leg]==MF_RIGHT?1:-1;
-        for(int t=0;t<500;t++){
+        for(int t=0;t<(dir==1?52:500);t++){
             int prev=g.camera;
             mf_game_step_coop(&g,held,none);
             assert(!mf_enemy_count(&g) && !g.lift && !g.casino_fade && g.rooftop);
@@ -1075,7 +1075,7 @@ static void casino_play(int coop)
         }
         if(leg==0)assert(g.players[0].y==186*256);
         if(leg==3)assert(g.players[0].y==229*256);
-        if(dir==1)assert(g.camera==400 && g.players[0].x==694*256);
+        if(dir==1)assert(!g.brion.active && g.players[0].x>140*256);
         if(dir==-1)assert(!g.camera && g.players[0].x==26*256);
     }
     g.players[0].x=360*256;g.camera=200;
@@ -1089,7 +1089,54 @@ static void casino_play(int coop)
     assert(g.players[0].attack);
     for(int t=0;t<3600;t++)mf_game_step_coop(&g,none,none);
     assert(g.rooftop && !mf_enemy_count(&g) && !g.lift && !g.casino_fade && !g.victory_state);
-    printf("PASS penthouse to rooftop %dP, carry, pause, four runs, equipment, jump, attack and free return\n",coop+1);
+    for(int t=0;t<300 && !g.brion.active;t++)
+        mf_game_step_coop(&g,(unsigned[]){MF_RIGHT,MF_RIGHT},none);
+    mf_bruce *boss=&g.brion;
+    assert(boss->active && boss->health==MF_BRUCE_MAX_HP && g.camera_floor==400);
+    mf_game_step_coop(&g,none,(unsigned[]){MF_START,0});
+    int frozen_pose=boss->timer;
+    mf_game_step_coop(&g,none,none);
+    assert(g.paused && boss->timer==frozen_pose);
+    mf_game_step_coop(&g,none,(unsigned[]){MF_START,0});
+    unsigned seen=0;
+    for(int t=0;t<350;t++){
+        mf_game_step_coop(&g,(unsigned[]){MF_LEFT,MF_LEFT},none);
+        assert(g.camera==400 && g.players[0].x>=426*256);
+        assert(brion_pose(boss)<128);
+        seen|=1u<<boss->state;
+        if(boss->state==BN_HOVER)assert(!brion_open(boss));
+        if(boss->state==BN_IMPACT)assert(boss->x==boss->land_x);
+    }
+    for(int st=BN_DEPLOY;st<=BN_FOLD;st++)assert(seen&(1u<<st));
+    mf_player *hero=&g.players[0];
+    hero->health=MF_PLAYER_MAX_HEALTH;
+    hero->invulnerable=hero->hurt=hero->height=0;
+    g.god_mode=0;
+    boss->x=hero->x+40*256;boss->y=hero->y;boss->facing=-1;
+    brion_enter(boss,BN_PUNCH);boss->timer=21;
+    brion_step(&g);
+    assert(hero->health==MF_PLAYER_MAX_HEALTH);
+    brion_step(&g);
+    assert(hero->health<MF_PLAYER_MAX_HEALTH);
+    hero->hurt=hero->bat=hero->attack_air=hero->hit_mask=0;
+    hero->attack=8;hero->facing=1;
+    boss->invulnerable=0;
+    player_hits(&g,hero);
+    assert(boss->health==MF_BRUCE_MAX_HP-1 && boss->state==BN_HURT);
+    brion_receive(boss,3,1,1);
+    assert(!brion_open(boss) && boss->state==BN_DOWN);
+    for(int t=0;t<76;t++)brion_step(&g);
+    assert(boss->state==BN_APPROACH && boss->invulnerable);
+    boss->health=1;boss->invulnerable=hero->hit_mask=0;
+    boss->x=hero->x+40*256;
+    player_hits(&g,hero);
+    assert(!boss->health && boss->state==BN_DOWN);
+    for(int t=0;t<350;t++){
+        mf_game_step_coop(&g,none,none);
+        seen|=1u<<boss->state;
+    }
+    assert((seen&(1u<<BN_ESCAPE)) && boss->state==BN_BLACK && g.casino_fade==54 && !g.victory_state);
+    printf("PASS rooftop %dP arrival, traversal, lock, pause, dive, punch, knockdown and escape\n",coop+1);
     for(int i=0;i<6;i++){
         mf_section_init(&g,MF_SECTION_OPENING);
         assert(!g.casino && !g.in_arcade);

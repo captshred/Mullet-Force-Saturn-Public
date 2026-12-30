@@ -216,6 +216,7 @@ typedef struct {
 #if MF_ARCADE_HYBRID
     unsigned char dance_floor_entered, dance_floor_light_tick;
     unsigned char stairwell, stair_fade, casino, casino_loading, casino_due, casino_spawned;
+    mf_bruce brion;
     unsigned char rooftop,penthouse,pent_kos,pent_spawned,pent_wait,lift;
     unsigned char casino_roster[MF_CASINO_ORIGINAL],casino_kos,casino_armed,casino_fade,vic_smash[MF_ENEMIES];
     unsigned char hank_wait[MF_ENEMIES];

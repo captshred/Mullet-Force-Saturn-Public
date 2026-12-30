@@ -1476,10 +1476,11 @@ void mf_penthouse_enter(mf_game *g)
 
 void mf_rooftop_enter(mf_game *g)
 {
-    /* Keep the casino bank and checkpoint, with neither encounter enabled. */
+    /* The casino checkpoint remains the restart point. */
     mf_penthouse_enter(g);
     g->penthouse=0;
     g->rooftop=1;
+    g->brion=(mf_bruce){0};
     for(int i=0;i<MF_PLAYERS;i++){
         g->players[i].x=(g->players[1].active?118+44*i:140)*256;
         g->players[i].y=(198+16*i)*256;
@@ -3082,6 +3083,9 @@ int mf_encounter_restart(mf_game *g)
 #endif
 
 #if MF_BRUCE_RUNTIME && MF_VEHICLE_AMBUSH
+#if MF_ARCADE_HYBRID
+#include "brion_step.h"
+#endif
 static void bruce_damage_sound(mf_game *g,int before,int strong)
 {
     int after=g->bruce.health;
@@ -3111,6 +3115,15 @@ static void torch_hits(mf_game *g,mf_player *p)
     if(p->torch_tick)return;
     p->torch_tick=MF_TORCH_DAMAGE_TICKS;
 #if MF_BRUCE_RUNTIME
+#if MF_ARCADE_HYBRID
+    if(g->rooftop){
+        if(brion_open(&g->brion) && mf_torch_hits(p,bruce_hurtbox(&g->brion))){
+            brion_receive(&g->brion,MF_TORCH_DAMAGE,0,p->facing);
+            g->events|=MF_IMPACT;
+        }
+        return;
+    }
+#endif
     if(mf_bruce_vulnerable(&g->bruce) && mf_torch_hits(p,bruce_hurtbox(&g->bruce))) {
 #if MF_VEHICLE_AMBUSH
         int before=g->bruce.health;
@@ -3423,17 +3436,30 @@ static void player_hits(mf_game *g,mf_player *p)
     {
         const unsigned bruce_bit=1u<<(MF_DRUMS+MF_ENEMIES);
         mf_bruce *bruce=&g->bruce;
-        if(mf_bruce_vulnerable(bruce) && !(p->hit_mask&bruce_bit) &&
+#if MF_ARCADE_HYBRID
+        if(g->rooftop)bruce=&g->brion;
+        if((g->rooftop?brion_open(bruce):mf_bruce_vulnerable(bruce)) &&
+#else
+        if(mf_bruce_vulnerable(bruce) &&
+#endif
+           !(p->hit_mask&bruce_bit) &&
            (bruce->x-p->x)*p->facing>0 &&
            mf_boxes_overlap(mf_player_attackbox(p),bruce_hurtbox(bruce))) {
 #if MF_VEHICLE_AMBUSH
             int before=bruce->health;
 #endif
             p->hit_mask|=bruce_bit;
+#if MF_ARCADE_HYBRID
+            if(g->rooftop)brion_receive(bruce,p->bat?3:(p->attack_air?2:1),p->bat!=0,p->facing);
+            else
+#endif
             mf_bruce_receive(bruce,p->bat?3:(p->attack_air?2:1),p->bat!=0,p->facing);
             hit_sound(g,(int)(p-g->players),bruce->health,0);
             heavy_hit_sound(g,p,bruce->health);
 #if MF_VEHICLE_AMBUSH
+#if MF_ARCADE_HYBRID
+            if(!g->rooftop)
+#endif
             bruce_damage_sound(g,before,p->bat || p->attack_air
 #if MF_PUNCH_COMBO
                 || g->combo[p-g->players].phase==2
@@ -3999,6 +4025,10 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
     }
 #endif
 #if MF_ARCADE_HYBRID
+    if(g->rooftop && g->brion.state==BN_BLACK){
+        if(g->casino_fade<MF_CASINO_FADE_TICKS)++g->casino_fade;
+        return;
+    }
     if(g->casino && g->casino_fade){
         if(g->penthouse || g->rooftop)--g->casino_fade;
         else if(g->casino_fade<MF_CASINO_FADE_TICKS)++g->casino_fade;
@@ -4279,6 +4309,7 @@ void mf_game_step_inputs(mf_game *g,const unsigned held[2],const unsigned presse
                 if(mf_torch_active(&g->players[i]))emitting|=1u<<i;
                 torch_hits(g,&g->players[i]);
             }
+            if(g->rooftop)brion_step(g);
             for(i=0;i<MF_ENEMIES;i++)if(g->enemies[i].state!=MF_ENEMY_ABSENT){
                 enemy_step(g,i);
                 if(g->casino){

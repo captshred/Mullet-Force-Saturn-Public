@@ -103,7 +103,7 @@ static void hud_draw(void)
         state.quota = 0;
     }
 #if MF_ARCADE_HYBRID
-    if(game.rooftop){state.kos=state.quota=0;}
+    if(game.rooftop){state.kos=state.quota=0;state.brion=1;state.boss_hp=game.brion.health;}
     else if(game.penthouse){state.kos=game.pent_kos;state.quota=MF_PENT_TOTAL;}
     else if(game.casino){state.kos=game.casino_kos;state.quota=MF_CASINO_TOTAL;}
     if(game.stairwell){state.kos=game.stair_kos;state.quota=game.stair_quota;}
@@ -1060,6 +1060,9 @@ static void draw_hank(const mf_enemy *e,int x,int y)
     hank_sprite(pose,x,y,z);
 }
 #endif
+#if MF_ARCADE_HYBRID
+#include "brion_draw.h"
+#endif
 static void draw_game(void)
 {
     MF_PERF_BEGIN(render_start);
@@ -1203,6 +1206,8 @@ static void draw_game(void)
 #if MF_ARCADE_ENEMY_BANK
 #if MF_EUGENE_COMBAT
 #if MF_ARCADE_HYBRID
+    if(game.rooftop && game.brion.active && mf_enemy_bank_current()==&brion_bank)
+        brion_draw(&game.brion,game.brion.x/256-camera,game.brion.y/256);
     if(game.casino && !game.rooftop && mf_enemy_bank_current()==&mf_casino_bank_spec){
         jo_sprite_restore_sprite_scale();
         jo_sprite_disable_horizontal_flip();
@@ -1934,6 +1939,10 @@ static void update(void)
     int roof=game.lift==MF_LIFT_END;
     if(roof || (game.casino_fade==MF_CASINO_FADE_TICKS && !game.penthouse && !game.rooftop)){
         pending[0]=pending[1]=0;
+        if(roof && mf_enemy_bank_current()!=&brion_bank){
+            if(!mf_enemy_bank_checkpoint(&brion_bank,now))asset_failure(864,"BRION",0);
+            return;
+        }
         if(!(roof?mf_parallax_set_rooftop(street_palette.data):mf_parallax_set_penthouse(street_palette.data))){
             asset_failure(861,roof?"ROOFTOP":"PENTHOUSE",0);return;
         }

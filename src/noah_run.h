@@ -16,7 +16,8 @@
 #if MF_NOAH_CACHE_ADDRESS + MF_NOAH_CACHE_BYTES > MF_WORLD_SLOT_ADDRESS
 #error Noah RUN cache overlaps the panorama source-slot table
 #endif
-static unsigned int noah_dma[MF_NOAH_FRAME_MAX / 4];
+/* Stage one fenced band at a time. The largest is Chuck, 64 x 33 RGB pixels. */
+static unsigned int noah_dma[4224 / 4];
 static int noah_ids[2][2][MF_NOAH_PARTS];
 static unsigned char noah_front[2], noah_cached[2][2];
 
@@ -51,8 +52,11 @@ static int noah_load(int *last)
         }
         for (int slot = 0; slot < 2; ++slot) {
             unsigned char *pixels = (unsigned char *)noah_dma;
-            memcpy(pixels, noah_source(actor, slot), expected);
+            unsigned char *src = noah_source(actor, slot);
             for (int part = 0; part < MF_NOAH_PARTS; ++part) {
+                unsigned bytes=noah_band_bytes(actor,part);
+                if(bytes>sizeof(noah_dma))return 0;
+                memcpy(pixels,src,bytes);
                 jo_img image;
                 image.width = noah_bands[actor][part].width;
                 image.height = noah_bands[actor][part].height;
@@ -60,7 +64,8 @@ static int noah_load(int *last)
                 int id = jo_sprite_add(&image);
                 if (id < 0) return 0;
                 noah_ids[actor][slot][part] = *last = id;
-                pixels += noah_band_bytes(actor, part);
+                slDMAWait();
+                src += bytes;
             }
             slDMAWait();
             noah_cached[actor][slot] = slot;
@@ -83,13 +88,14 @@ static void noah_draw(int actor, int frame, int center, int ground, int directio
             JO_VDP1_PTMR = 0;
             if (JO_VDP1_EDSR & 2u) {
                 unsigned char *pixels = (unsigned char *)noah_dma;
-                memcpy(pixels, noah_source(actor, frame),
-                       actor ? MF_NOAH_CHUCK_BYTES : MF_NOAH_BUCK_BYTES);
+                unsigned char *src = noah_source(actor,frame);
                 for (int part = 0; part < MF_NOAH_PARTS; ++part) {
                     int id = noah_ids[actor][spare][part];
                     unsigned bytes = noah_band_bytes(actor, part);
+                    memcpy(pixels,src,bytes);
                     slDMACopy(pixels, jo_sprite_get_raw_data(id), bytes);
-                    pixels += bytes;
+                    slDMAWait();
+                    src += bytes;
                 }
                 slDMAWait();
                 noah_cached[actor][spare] = frame;

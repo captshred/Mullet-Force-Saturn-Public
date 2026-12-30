@@ -601,6 +601,11 @@ static int casino_wall(unsigned short *palette,int room)
 
 int mf_parallax_set_casino(unsigned short *palette){return casino_wall(palette,2);}
 int mf_parallax_set_penthouse(unsigned short *palette){return casino_wall(palette,3);}
+void *mf_roof_workspace(void)
+{
+    _Static_assert(6144+40960<=MF_WORLD_BACKGROUND_HEAP && MF_ROOF_COLUMNS*60<=6144,"roof scratch");
+    return world_heap && (world_stair==3 || world_stair==4)?world_heap+6144:JO_NULL;
+}
 int mf_parallax_set_rooftop(unsigned short *palette){return casino_wall(palette,4);}
 
 void mf_parallax_stair_draw(int x,int y)

@@ -302,6 +302,10 @@ def protected_changes(base):
     return {path for path in changed if not path.startswith(DJ_STAGE_REVIEW)}
 
 
+BRION_RUNTIME = {"src/brion.h", "src/brion_draw.h", "src/brion_decode.h", "src/brion_step.h",
+                 "src/noah_run.h", "tools/pack-brion.py", "tools/test-brion.py", "tests/brion_decode.c",
+                 "assets/casino/BRION.BIN", "assets/casino/BRPIN.BIN", "docs/brion/rooftop-boss.md"}
+
 BRION_PREVIEWS = {
     "tools/brion-knockdown.cjs",
     *(f"docs/brion/knockdown/{name}" for name in ("README.md", "Knockdown.gif", "Rooftop.gif", "Frames.png", "Strip.png", "Measurements.txt", "BRDOWN.BIN")),
@@ -557,6 +561,7 @@ def validate_hq_scope():
     )
     scope.update(TITLE_DELTA)
     scope.update(BRION_PREVIEWS)
+    scope.update(BRION_RUNTIME)
     assert changed <= scope, changed - scope
     return scope
 
@@ -609,6 +614,7 @@ def validate(medium_guitar=False, mix_pass1=False, stage_only=False):
     scope = PHASE_DELTA | extra_scope | DJ_STAGE_INSTALL | DJ_STAGE_TOOLING
     scope.update(TITLE_DELTA)
     scope.update(BRION_PREVIEWS)
+    scope.update(BRION_RUNTIME)
     assert changed <= scope, changed - scope
 
     validate_hq_scope()

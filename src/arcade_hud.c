@@ -227,6 +227,13 @@ void mf_hud_prepare(mf_hud_cache *cache, const mf_hud_view *view)
     if(view->go)memcpy(cache->combat_next,go_tiles,sizeof(go_tiles));
     if(view->boss_hp) {
         memcpy(cache->combat_next+77,target_labels[2],5);
+#if MF_ARCADE_HYBRID
+        if(view->brion){
+            cache->combat_next[79]=HUD_TILE_COUNT+3;
+            cache->combat_next[80]=HUD_TILE_COUNT+1;
+            cache->combat_next[81]=HUD_TILE_COUNT+8;
+        }
+#endif
         combat_bar(cache->combat_next+5,5,26,2,view->boss_hp,75);
     } else {
         for(unsigned p=0;p<2;++p)
