@@ -2,7 +2,7 @@
 
 [Isolated punch](Punch.gif) · [Rooftop mockup](Rooftop.gif) · [Frames](Frames.png) · [Native strip](Strip.png)
 
-The front shoulder drives a two-joint punch with fixed segment lengths. The rear fist stays low at the same anchor and the torso moves in front of it. The 1.29 s loop includes 0.48 s of guard. The rooftop is a host mockup with GIF color reduction.
+The front shoulder drives a two-joint punch with fixed segment lengths. The rear fist guards the cheek, following the torso and tucking inward during extension. The 1.29 s loop includes 0.48 s of guard. The rooftop is a host mockup with GIF color reduction.
 
 Run node tools/brion-punch.cjs with ImageMagick 7 from the repository root to check the approved palette, edge clearance and ground contact and regenerate previews. Pass the private brionfullsprite.png to repack.
 
