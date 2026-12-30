@@ -1,4 +1,6 @@
-# Brion • Mechanical wing retraction review
+# Brion • Mechanical wing retraction provisionally approved
+
+Deferred polish requested by the owner. Check the apparent size difference between the folded deployment stance and standing B. Both original sprites remain unchanged.
 
 [Retraction](Retract.gif) · [Rooftop](Rooftop.gif) · [Recovery through idle](Sequence.gif) · [Frames](Frames.png) · [Native strip](Strip.png) · [Timing](Timing.json)
 

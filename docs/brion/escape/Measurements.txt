@@ -1,0 +1,11 @@
+docs/brion/escape/BE00.TGA 168 101 16992 7743
+docs/brion/escape/BE01.TGA 144 88 12672 5966
+docs/brion/escape/BE02.TGA 88 52 4576 2187
+docs/brion/escape/BE03.TGA 40 30 1216 660
+{
+  total: 35456,
+  peak: 16992,
+  packed: 16556,
+  projection: 370525,
+  free: 113571
+}
