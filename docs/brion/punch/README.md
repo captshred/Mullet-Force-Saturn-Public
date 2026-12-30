@@ -1,4 +1,4 @@
-# Brion heavy punch • Six-pose review
+# Brion heavy punch • Six-pose approved
 
 [Frames](Frames.png) · [Transparent strip](Strip.png) · [Punch](Punch.gif) · [Idle transition](IdlePunch.gif) · [320 × 240 rooftop mockup](Rooftop.gif)
 

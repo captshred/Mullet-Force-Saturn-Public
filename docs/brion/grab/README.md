@@ -1,4 +1,6 @@
-# Brion • Grab review
+# Brion • Grab archive
+
+Excluded from the encounter and runtime budget. The original preview and historical audit are retained. See the [single-load plan](../deploy/README.md).
 
 [Isolated](Grab.gif) · [Idle transition](IdleGrab.gif) · [Rooftop mockup](Rooftop.gif) · [Numbered poses](Frames.png)
 

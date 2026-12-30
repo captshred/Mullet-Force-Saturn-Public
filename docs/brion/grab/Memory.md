@@ -1,3 +1,5 @@
+> Historical audit only. The phase loading plan is superseded by the [single-load plan](../deploy/README.md).
+
 # Brion • Saturn residency decision
 
 Audit of 7d3c9ea5529d31adc27f48668d354ea84746ecfa. Keep the six approved punch drawings and every walk and run pose. Continue authoring at full quality. **Conditional fit for a phase cache. No evidence yet for stall-free streaming on hardware.** No game or engine changes.
