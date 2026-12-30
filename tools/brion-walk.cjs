@@ -95,6 +95,20 @@ function pack(source){
       const a=(y*W+x)*4
       if(p[a+3]>=110)t[786+(H-1-y)*W+x]=index(p[a],p[a+1],p[a+2])
     }
+    // In the mid-swing drawing, tuck the far fist four pixels higher
+    // behind the belly. Keep the contact drawing (fists already level).
+    if(pose===1){
+      const old=Buffer.from(t),at=(x,y)=>786+(H-1-y)*W+x
+      const edge=[63,63,63,63,63,62,62,62,61,60,60,60,60,60,61,61,61,60,60]
+      for(let row=0;row<edge.length;row++){
+        const y=47-up+row
+        for(let x=edge[row];x<=68;x++){
+          if(row+4<edge.length)t[at(x,y)]=old[at(x,y+4)]
+          else if(i===3 && x<63 && row>=16)t[at(x,y)]=old[at(x,y+3)]
+          else t[at(x,y)]=0
+        }
+      }
+    }
     fs.writeFileSync(name(i),t)
   }
 }
