@@ -57,13 +57,7 @@ function pack(source){
         else if(v>52 && v<75)upper=run(cx-8,v)
       }
       let color
-      if(swing && v>46 && v<89){
-        const rx=rel+[0,-24,-13,-5][swing]
-        if(rx< -15-(v-46)*0.5 && rx> -56){
-          const far=sample(840+rx,v-5)
-          if(far)color=far.map((c,k)=>k===3?c:c*0.74)
-        }
-      }
+      // The far arm stays occluded on the backswing.
       // Independent thigh, cuff and boot tracks, back leg first.
       for(const near of [false,true]){
         const phase=(i+(near?0:6))%12
