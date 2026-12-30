@@ -1,0 +1,53 @@
+{
+  "fps": 60,
+  "poses": [
+    {
+      "id": "BD11",
+      "ticks": 12
+    },
+    {
+      "id": "BD10",
+      "ticks": 3
+    },
+    {
+      "id": "BD09",
+      "ticks": 3
+    },
+    {
+      "id": "BD08",
+      "ticks": 4
+    },
+    {
+      "id": "BD07",
+      "ticks": 3
+    },
+    {
+      "id": "BD06",
+      "ticks": 3
+    },
+    {
+      "id": "BD05",
+      "ticks": 4
+    },
+    {
+      "id": "BD04",
+      "ticks": 4
+    },
+    {
+      "id": "BD03",
+      "ticks": 4
+    },
+    {
+      "id": "BD02",
+      "ticks": 5
+    },
+    {
+      "id": "BD01",
+      "ticks": 5
+    },
+    {
+      "id": "BD00",
+      "ticks": 10
+    }
+  ]
+}
