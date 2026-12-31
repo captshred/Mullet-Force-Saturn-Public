@@ -34,7 +34,7 @@ static unsigned ball_starts, ball_stops, ball_channels, ball_banks;
 static unsigned impact_at[2], impact_starts, impact_stops, vocal_at[2];
 static int verify_mix;
 static unsigned finale_starts, arcade_starts, dance_starts, music_stops;
-static unsigned modes[8];
+static unsigned modes[8],expect_lift;
 static int delayed_stop, reject_dance;
 
 int SND_SetSeqVl(int port,int volume,int fade)
@@ -115,7 +115,7 @@ int SND_CtrlDirMidi(int port,int priority,int command,int channel,int a,int b)
             ball_channels|=bit;
             ++ball_starts;
             break;
-        case 3: assert(a==32 && b==BALL_HIT_BANK); ++ball_banks; break;
+        case 3: assert(a==32 && b==(expect_lift?LIFT_BANK:BALL_HIT_BANK)); ++ball_banks; break;
         case 4: assert(!a && !b); break;
         default: assert(0);
         }
@@ -281,5 +281,14 @@ int main(void)
         }
         assert(dance_starts==count+1 && dance==DANCE_PLAY && modes[0]==SND_MD_PLAY);
     }
+    unsigned banks=ball_banks;
+    mf_music_beach_hits(1);
+    beach_contact_service(900,1);
+    assert(ball_banks==banks+1);
+    expect_lift=1;
+    mf_music_lift();
+    beach_contact_service(901,1);
+    assert(ball_banks==banks+2);
+    puts("PASS casino photo pop and dedicated elevator tone");
     puts("PASS two roof resets, all ports silent, Dance Metal retry and single accepted start");
 }

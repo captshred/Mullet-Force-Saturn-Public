@@ -6,6 +6,7 @@ int mf_music_roof_silence(unsigned now);
 void mf_music_brion(void);
 int mf_music_interior(unsigned now,int casino);
 void mf_music_beach_intro(void);
+void mf_music_lift(void);
 void mf_music_beach_hits(unsigned count);
 void mf_music_beach_finale(void);
 int mf_music_beach_finale_hold(void);

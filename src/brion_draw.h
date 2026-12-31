@@ -97,7 +97,7 @@ static void brion_draw(const mf_bruce *b,int x,int y)
 {
     if(b->state==BN_BLACK)return;
     int z=depth_key(y,0),pose=brion_pose(b);
-    draw_shadow(x,y,b->height);
+    if(b->height<140 && b->state!=BN_ESCAPE)draw_shadow(x,y,b->height);
     jo_sprite_restore_sprite_scale();
     jo_sprite_disable_horizontal_flip();
     jo_sprite_set_palette(mf_vic_colors()->id);
@@ -108,4 +108,15 @@ static void brion_draw(const mf_bruce *b,int x,int y)
             brion_part(16+b->timer/4,x+side*(32+b->timer*2),y,z-1,side);
     }
     brion_part(pose,x,y-b->height,z,b->facing);
+    if(b->state==BN_PASS && bn_last==94){
+        /* BV11 nozzle (80,68) relative to pivot (104,72). Rotate the
+           pinned vertical jet into its wake, over the baked exhaust. */
+        int f=(b->timer/2)%4;
+        int a=(x-160-24*b->facing)*65536;
+        int end=a-b->facing*(64+f*7)*65536;
+        int mid=(y-b->height-124)*65536;
+        int r=(9+f)*65536;
+        const jo_pos2D_fixed quad[4]={{a,mid-r},{a,mid+r},{end,mid+r},{end,mid-r}};
+        jo_sprite_draw_4p_fixed(BN_FIRST+12+f,quad,(z-1)*65536,true);
+    }
 }

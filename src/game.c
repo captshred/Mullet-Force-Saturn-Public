@@ -2912,6 +2912,7 @@ static const mf_section_definition sections[MF_SECTION_COUNT] = {
     {"DANCE FLOOR", 0, 0, 0},
     {"STAIRWELL", 0, 0, 0},
     {"SECRET CASINO", 0, MF_CASINO_ENTRY, MF_CASINO_CAMERA},
+    {"ELEVATOR LOBBY", 0, 130, 0},
 #endif
 #endif
 };
@@ -2933,6 +2934,7 @@ mf_section mf_section_current(const mf_game *g, mf_section previous)
 #if MF_MEGA_ARCADE
     if (g->in_arcade) {
 #if MF_EUGENE_COMBAT && MF_ARCADE_HYBRID
+        if (g->penthouse || g->rooftop) return MF_SECTION_LOBBY;
         if (g->casino) return MF_SECTION_CASINO;
         if (g->stairwell) return MF_SECTION_STAIRWELL;
         if (g->camera_floor == MF_DANCE_CAMERA_MIN) return MF_SECTION_DANCE_FLOOR;
@@ -2986,6 +2988,11 @@ __attribute__((optimize("Os"))) void mf_section_init(mf_game *g, mf_section sect
     g->debug = debug;
 #if MF_MEGA_ARCADE
 #if MF_ARCADE_HYBRID && MF_EUGENE_COMBAT
+    if(section==MF_SECTION_LOBBY){
+        if(coop)recover_player(g,1,1);
+        mf_penthouse_enter(g);
+        return;
+    }
     if(section==MF_SECTION_CASINO){
         g->spawn_rng^=casino_seed;
         if(coop)recover_player(g,1,1);
@@ -3101,6 +3108,10 @@ static void bruce_damage_sound(mf_game *g,int before,int strong)
 #endif
 static mf_hitbox bruce_hurtbox(const mf_bruce *bruce)
 {
+#if MF_ARCADE_HYBRID
+    if(bruce->state==BN_PASS && !bruce->ready)
+        return hurtbox(bruce->x/256+20*bruce->facing,bruce->y/256,bruce->height-26,34,10,52);
+#endif
     return hurtbox(bruce->x/256,bruce->y/256,bruce->height,25,10,80);
 }
 #endif

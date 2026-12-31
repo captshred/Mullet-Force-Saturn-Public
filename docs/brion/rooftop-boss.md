@@ -17,3 +17,9 @@ The three pinned hurt poses take 19,104 bytes. They replace 30,112 pinned bytes 
 At blackout, drain all eight ports through the section reset. Keep the casino audio lease with automatic song restart disabled. Entrance requests the boot-resident COMBAT/DANCELP.SEQ and DANCELD.TON via the existing Dance Metal transport. The rooftop leases Eugene's ink for the five name glyphs. BI00 pixel (8,17) gives RGB555 0xCA12. Standard HUD upload restores the original tiles and palette on bank retirement.
 
 Reproduce with node tools/brion-hurt.cjs, python3 tools/pack-brion.py and python3 tools/test-brion.py. Use the eugene-combat-phase-b workflow. Verify sound timing, readability and DMA performance on Saturn.
+
+## Double flyby
+
+After the shared hover a single random bit selects smash (24 damage) or two passes (12 each). Each pass locks a living hero's lane before entry. Move in depth to evade. A bat in reach cancels deployment through retraction. Lethal damage takes priority.
+
+Both directions use BV11 with pinned JF00–03 exhaust cycling every two ticks. The Brion bank, texture slots and definition counts are unchanged. The developer Elevator Lobby warp still requires clearing the room and boarding normally.

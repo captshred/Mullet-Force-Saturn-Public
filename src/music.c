@@ -44,8 +44,8 @@ static unsigned char chug_pending, arcade_exit_prepared;
 static struct { unsigned end; unsigned char phase; } chug[2];
 #if MF_ARCADE_HYBRID
 enum { BALL_HIT_BANK=6, BALL_HIT_FIRST_CHANNEL=5, BALL_HIT_VOICES=3 };
-static struct { unsigned until; unsigned char phase; } ball_voice[BALL_HIT_VOICES];
-static unsigned char ball_pending;
+static struct { unsigned until; unsigned char phase,bank; } ball_voice[BALL_HIT_VOICES];
+static unsigned char ball_pending,lift_pending;
 /* Control 0 owns both arcade and round music. Results borrow control 3
    for You Win after Dance Metal retires. Leave the dry MIDI controls alone. */
 enum { DANCE_IDLE, DANCE_STOP_ARCADE, DANCE_START, DANCE_PLAY };
@@ -205,6 +205,8 @@ enum { STAIR_SCORE=2, CASINO_SCORE=3, SNEAKY_VOLUME=108, SNEAKY_TONE_BANK=8,
        SNEAKY_BYTES=8592+SNEAKY_TONE_BYTES };
 _Static_assert(MF_STAGE_SEQ_ADDR+SNEAKY_BYTES<=WIN_TONE_ADDR && !(SNEAKY_BYTES&3),
                "Stair score must fit below the victory descriptors");
+enum { LIFT_BANK=9, LIFT_BYTES=6492, LIFT_ADDR=CAR_TON_ADDR+MF_DEATH_VOCAL_BYTES };
+_Static_assert(LIFT_ADDR+LIFT_BYTES<=CAR_TON_ADDR+MF_BRUCE_TON_BYTES,"Lift tone lease");
 enum { BALL_HIT_ADDR=CHUG_ADDR+MF_CHUG_BYTES,
        FINALE_ADDR=BALL_HIT_ADDR+MF_BALL_HIT_TONE_BYTES };
 _Static_assert(MF_DANCE_SEQ_ADDR>=0x1c580u &&
@@ -447,7 +449,7 @@ int mf_music_init(void)
     /* Preserve all six stock map entries. One more describes the standalone
        vehicle bank. Padding covers the SDK's word-sized initialization copy. */
 #if MF_ARCADE_HYBRID
-    unsigned int extended_map[64]={0};
+    unsigned int extended_map[72]={0};
 #elif MF_ARCADE_DEATH_VOCALS
     unsigned int extended_map[44]={0};
 #else
@@ -477,6 +479,8 @@ int mf_music_init(void)
         0x80,0,MF_DANCE_SEQ_BYTES>>8,MF_DANCE_SEQ_BYTES&255,
         MF_DANCE_LEAD_BANK,MF_DANCE_LEAD_ADDR>>16,(MF_DANCE_LEAD_ADDR>>8)&255,MF_DANCE_LEAD_ADDR&255,
         0x80,0,MF_DANCE_LEAD_BYTES>>8,MF_DANCE_LEAD_BYTES&255,
+        LIFT_BANK,LIFT_ADDR>>16,(LIFT_ADDR>>8)&255,LIFT_ADDR&255,
+        0x80,0,LIFT_BYTES>>8,LIFT_BYTES&255,
         SNEAKY_TONE_BANK,SNEAKY_TONE_ADDR>>16,(SNEAKY_TONE_ADDR>>8)&255,SNEAKY_TONE_ADDR&255,
         0x80,0,SNEAKY_TONE_BYTES>>8,SNEAKY_TONE_BYTES&255,
 #endif
@@ -672,11 +676,12 @@ int mf_music_set_arcade(int interior)
 #endif
     int combat_file=interior;
 #if MF_ARCADE_HYBRID
-    /* The volleyball voices are idle throughout the casino and penthouse. */
-    if((interior==CASINO_SCORE)!=(arcade_sequence==CASINO_SCORE)){
-        int bytes=0,lift=interior==CASINO_SCORE;
-        char *fx=jo_fs_read_file_in_dir(lift?"LIFT.TON":"BALLHIT.TON","COMBAT",&bytes);
-        if(!upload_data(fx,bytes,lift?6492:MF_BALL_HIT_TONE_BYTES,BALL_HIT_ADDR))return 0;
+    /* Death vocals occupy only the start of Bruce's retired tone lease.
+       Keep bank 6 intact for Hank and load the lift into its own tail. */
+    if(interior==CASINO_SCORE){
+        int bytes=0;
+        char *fx=jo_fs_read_file_in_dir("LIFT.TON","COMBAT",&bytes);
+        if(!upload_data(fx,bytes,LIFT_BYTES,LIFT_ADDR))return 0;
     }
     /* Level 1 song zero occupies the entire sequence region, including
        the victory patch overlay. Keep the separate interior vocal bank. */
@@ -898,6 +903,11 @@ static __attribute__((noinline,optimize("Os"))) void finale_service(unsigned now
         finale=FINALE_DONE;
 }
 
+void mf_music_lift(void)
+{
+    if(ready && arcade_sequence==CASINO_SCORE)lift_pending=1;
+}
+
 void mf_music_beach_hits(unsigned count)
 {
     if(ready && arcade_sequence && count)
@@ -909,7 +919,7 @@ void mf_music_beach_hits(unsigned count)
 static __attribute__((noinline,optimize("Os"))) int beach_contact_service(unsigned now,int allow)
 {
     int oldest=-1, stopped=1;
-    if(!allow)ball_pending=0;
+    if(!allow)lift_pending=ball_pending=0;
     for(int i=0;i<BALL_HIT_VOICES;i++) {
         unsigned channel=BALL_HIT_FIRST_CHANNEL+i;
         unsigned phase=ball_voice[i].phase;
@@ -930,8 +940,10 @@ static __attribute__((noinline,optimize("Os"))) int beach_contact_service(unsign
         }
         if(!allow) { ball_voice[i].phase=VOCAL_FREE; continue; }
         if(phase==VOCAL_RELEASE)phase=ball_voice[i].phase=VOCAL_FREE;
-        if(phase==VOCAL_FREE && ball_pending) {
-            --ball_pending;
+        if(phase==VOCAL_FREE && (lift_pending || ball_pending)) {
+            ball_voice[i].bank=lift_pending?LIFT_BANK:BALL_HIT_BANK;
+            if(lift_pending)lift_pending=0;
+            else --ball_pending;
             phase=ball_voice[i].phase=VOCAL_BANK;
         }
         if(phase==VOCAL_FREE)continue;
@@ -939,7 +951,7 @@ static __attribute__((noinline,optimize("Os"))) int beach_contact_service(unsign
             if(SND_SetSeqVl(DEATH_VOCAL_PORT,DEATH_VOCAL_VOLUME,0)!=SND_RET_SET)return 0;
             vocal_volume_ready=1;
         }
-        if(phase==VOCAL_BANK && vocal_midi(channel,3,32,BALL_HIT_BANK))
+        if(phase==VOCAL_BANK && vocal_midi(channel,3,32,ball_voice[i].bank))
             phase=ball_voice[i].phase=VOCAL_PROGRAM;
         if(phase==VOCAL_PROGRAM && vocal_midi(channel,4,0,0))
             phase=ball_voice[i].phase=VOCAL_START;
@@ -948,7 +960,7 @@ static __attribute__((noinline,optimize("Os"))) int beach_contact_service(unsign
             ball_voice[i].until=now+MF_BALL_HIT_TICKS;
         }
     }
-    if(allow && ball_pending && oldest>=0) {
+    if(allow && (lift_pending || ball_pending) && oldest>=0) {
         for(int i=0;i<BALL_HIT_VOICES;i++)if(ball_voice[i].phase!=VOCAL_PLAY)return stopped;
         if(vocal_midi(BALL_HIT_FIRST_CHANNEL+oldest,0,DEATH_VOCAL_NOTE,0)) {
             ball_voice[oldest].phase=VOCAL_RELEASE;

@@ -138,7 +138,8 @@ void slDMACopy(void *src,void *dst,unsigned bytes)
 {
 #if MF_ARCADE_DEATH_VOCALS
 #if MF_ARCADE_HYBRID
-    if((unsigned long)dst==0x25a00000u+BALL_HIT_ADDR){assert(src && (bytes==6492 || bytes==MF_BALL_HIT_TONE_BYTES));return;}
+    if((unsigned long)dst==0x25a00000u+LIFT_ADDR){assert(src && bytes==6492);return;}
+    if((unsigned long)dst==0x25a00000u+BALL_HIT_ADDR){assert(src && bytes==MF_BALL_HIT_TONE_BYTES);return;}
 #endif
     if((unsigned long)dst==0x25a00000u+WIN_TONE_ADDR) {
         assert(src==win_score+MF_YOUWIN_TONE_OFFSET && bytes==MF_YOUWIN_TONE_BYTES);

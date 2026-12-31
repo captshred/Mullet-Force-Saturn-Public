@@ -8,12 +8,18 @@ static void brion_enter(mf_bruce *b,int state)
 
 static int brion_open(const mf_bruce *b)
 {
-    return b->active && b->health && !b->invulnerable && b->height<=16 && b->state!=BN_HURT;
+    return b->active && b->health && !b->invulnerable && b->state!=BN_HURT &&
+           (b->state!=BN_PASS || (b->x>372*256 && b->x<748*256));
 }
 
 static void brion_receive(mf_bruce *b,int damage,int bat,int dir)
 {
     b->health=clamp(b->health-damage,0,MF_BRUCE_MAX_HP);
+    /* Keep applying confirmed damage, but only a bat breaks flight. */
+    if(b->health && !bat && b->state>=BN_DEPLOY && b->state<=BN_FOLD){
+        b->invulnerable=4;
+        return;
+    }
     b->invulnerable=12;
     b->height=0;
     int heavy=!b->health || bat || ++b->pressure_hits>=MF_BRUCE_PRESSURE_HITS;
@@ -74,18 +80,57 @@ approach:
         if(t==48){brion_enter(b,BN_LAUNCH);g->events|=MF_TORCH_IGNITE;}
         break;
     case BN_LAUNCH:
+        if(!b->health)b->x+=clamp(560*256-b->x,-768,768);
         if(t>20)b->height=(t-20)*3;
         if(t==48)brion_enter(b,b->health?BN_HOVER:BN_ESCAPE);
         break;
     case BN_HOVER:
         b->height=84+abs_i(t%24-12)/3;
         if(t==48){
+            g->spawn_rng=g->spawn_rng*1664525u+1013904223u;
+            if(g->spawn_rng>>31){
+                brion_enter(b,BN_RISE);
+                break;
+            }
             b->height=138; /* Dive masters pivot at the torso rather than the feet. */
             b->start_x=b->x;b->slam_start_y=b->y;
             b->land_x=p->x;b->slam_land_y=p->y;
             b->facing=dx<0?-1:1;
             brion_enter(b,BN_DIVE);
         }
+        break;
+    case BN_RISE:
+        b->height=88+6*t;
+        if(t==36){
+            b->facing=-1;
+            b->x=848*256;
+            b->y=p->y;
+            b->height=66;
+            brion_enter(b,BN_PASS);
+        }
+        return;
+    case BN_PASS:
+        /* Both endpoints clear even the longest exhaust. Lock depth while
+           hidden, then move 576 pixels including the two offscreen margins. */
+        if(t<=18)return;
+        b->x+=b->facing*16*256;
+        if(t==54){
+            if(b->facing<0){
+                b->facing=1;
+                b->y=p->y;
+                brion_enter(b,BN_PASS);
+            }else{
+                b->x=560*256;
+                b->height=304;
+                b->facing=p->x<b->x?-1:1;
+                brion_enter(b,BN_RETURN);
+            }
+            return;
+        }
+        break;
+    case BN_RETURN:
+        b->height=t<36?304-6*t:clamp(88-4*(t-36),0,88);
+        if(t==72)brion_enter(b,BN_FOLD);
         break;
     case BN_DIVE:{
         int k=clamp(t-12,0,24);
@@ -106,24 +151,31 @@ approach:
         }
         break;
     case BN_ESCAPE:
-        b->height+=5;
-        if(t==48)brion_enter(b,BN_BLACK);
+        b->height=b->y/256-112+t/2;
+        if(t==36+MF_CASINO_FADE_TICKS){
+            g->casino_fade=MF_CASINO_FADE_TICKS;
+            brion_enter(b,BN_BLACK);
+        }
         break;
     }
-    if(b->state!=BN_APPROACH || b->x<426*256)b->x=clamp(b->x,426*256,694*256);
-    b->y=arcade_player_lane(g,b->x,b->y);
+    if(b->state!=BN_PASS){
+        if(b->state!=BN_APPROACH || b->x<426*256)b->x=clamp(b->x,426*256,694*256);
+        b->y=arcade_player_lane(g,b->x,b->y);
+    }
     if(!b->health)return;
     for(int i=0;i<2;i++){
         p=&g->players[i];
         if(!living(p)||p->invulnerable||(b->hit_players&(1<<i)))continue;
         int x=(p->x-b->x)/256*b->facing,y=abs_i(p->y-b->y)/256,h=p->height/256;
         int damage=0;
+        /* Sweep the forward contact volume from last tick to this one. */
+        if(b->state==BN_PASS && x>=-32 && x<=60 && y<=12 && h<b->height+20)damage=12;
         if(b->state==BN_IMPACT && b->timer<4 && x*x+4*y*y<=52*52 && h<18)damage=24;
         if(y<=12 && b->state==BN_PUNCH && brion_pose(b)==9 && x>=0 && x<=76 && h<52)damage=24;
         if(y<=12 && b->state==BN_CHARGE && t>=12 && t<40 && x>=-16 && x<=52 && h<44)damage=18;
         if(damage){
             b->hit_players|=1<<i;
-            player_take_hit(g,i,damage,p->x<b->x?-1:1);
+            player_take_hit(g,i,damage,b->state==BN_PASS?b->facing:(p->x<b->x?-1:1));
         }
     }
 }

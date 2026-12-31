@@ -855,6 +855,51 @@ static void casino_ambush(void)
     puts("PASS casino four threshold crossings, offscreen entry, disconnect and living-only exit");
 }
 
+static void aerial_check(mf_game g)
+{
+    mf_bruce *b=&g.brion;
+    g.god_mode=0;
+    g.spawn_rng=1000;
+    b->invulnerable=0;
+    brion_enter(b,BN_HOVER);
+    b->timer=47;
+    brion_step(&g);
+    assert(b->state==BN_RISE);
+    for(int t=0;t<36;t++)brion_step(&g);
+    for(int dir=-1;dir<=1;dir+=2){
+        assert(b->state==BN_PASS && b->facing==dir && !brion_open(b));
+        int lane=b->y;
+        for(int j=0;j<2;j++){
+            mf_player *p=&g.players[j];
+            p->x=560*256;
+            p->y=lane+(j?((lane>205*256?-24:24)*256):0);
+            p->health=MF_PLAYER_MAX_HEALTH;
+            p->height=p->invulnerable=p->hurt=0;
+        }
+        for(int t=0;t<54;t++){
+            assert(brion_pose(b)==94 && b->y==lane && b->height==66);
+            assert(b->x==(560+dir*(-288+16*clamp(t-18,0,36)))*256);
+            brion_step(&g);
+        }
+        assert(g.players[0].health==MF_PLAYER_MAX_HEALTH-12);
+        assert(g.players[1].health==MF_PLAYER_MAX_HEALTH);
+    }
+    assert(b->state==BN_RETURN && b->height==304);
+    for(int i=0;i<120;i++)brion_step(&g);
+    assert(b->state==BN_APPROACH && !b->height);
+    for(int st=BN_DEPLOY;st<=BN_FOLD;st++){
+        b->state=st;b->health=75;b->timer=4;
+        brion_receive(b,1,0,1);
+        assert(b->health==74 && b->state==st && b->timer==4);
+        brion_receive(b,3,1,1);
+        assert(b->health==71 && b->state==BN_HURT && !b->height && !b->hit_players);
+        b->state=st;
+        brion_receive(b,71,0,1);
+        assert(!b->health && b->state==BN_HURT);
+    }
+    puts("PASS locked flyby lanes, both swept passes, evasion, return and aerial interruption");
+}
+
 static void casino_play(int coop)
 {
     mf_game g;
@@ -1110,6 +1155,8 @@ static void casino_play(int coop)
     for(int t=0;t<300 && !g.brion.active;t++)
         mf_game_step_coop(&g,(unsigned[]){MF_RIGHT,MF_RIGHT},none);
     mf_bruce *boss=&g.brion;
+    aerial_check(g);
+    g.spawn_rng=1;
     assert(boss->active && boss->health==MF_BRUCE_MAX_HP && g.camera_floor==400);
     mf_game_step_coop(&g,none,(unsigned[]){MF_START,0});
     int frozen_pose=boss->timer;
@@ -1117,15 +1164,16 @@ static void casino_play(int coop)
     assert(g.paused && boss->timer==frozen_pose);
     mf_game_step_coop(&g,none,(unsigned[]){MF_START,0});
     unsigned seen=0;
+
     for(int t=0;t<350;t++){
         mf_game_step_coop(&g,(unsigned[]){MF_LEFT,MF_LEFT},none);
         assert(g.camera==400 && g.players[0].x>=426*256);
         assert(brion_pose(boss)<123);
         seen|=1u<<boss->state;
-        if(boss->state==BN_HOVER)assert(!brion_open(boss));
+        if(boss->state==BN_HOVER)assert(boss->height>=84);
         if(boss->state==BN_IMPACT)assert(boss->x==boss->land_x);
     }
-    for(int st=BN_DEPLOY;st<=BN_FOLD;st++)assert(seen&(1u<<st));
+    assert(seen&(1u<<BN_DIVE)); assert(seen&(1u<<BN_FOLD));
     mf_player *hero=&g.players[0];
     hero->health=MF_PLAYER_MAX_HEALTH;
     hero->invulnerable=hero->hurt=hero->height=0;
@@ -1171,6 +1219,11 @@ static void casino_play(int coop)
         mf_section_init(&g,MF_SECTION_CASINO);
         assert(g.casino && !g.casino_armed && !g.casino_fade && !g.stairwell && g.camera==1688 && g.players[1].active==coop);
     }
+    mf_section_init(&g,MF_SECTION_LOBBY);
+    assert(g.penthouse && !g.rooftop && !g.lift && !g.camera && g.players[1].active==coop);
+    assert(g.players[0].x==130*256 && (!coop || g.players[1].x==190*256));
+    for(int t=0;t<60;t++)mf_game_step_coop(&g,none,none);
+    assert(g.pent_spawned && mf_enemy_count(&g));
     printf("PASS casino %dP door, fade, carry, 14 KOs (8 Vic + 6 Hank), exit approach and hold, free scroll, warps and restart\n",coop+1);
 }
 

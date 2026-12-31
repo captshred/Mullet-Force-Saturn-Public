@@ -10,6 +10,9 @@
 #include "art_data.h"
 #include "build-info.h"
 #include "bruce.h"
+#if MF_ARCADE_HYBRID
+#include "brion.h"
+#endif
 #if MF_LEVEL1_PROGRESSION
 #include "bruce_victory_config.h"
 #endif
@@ -200,6 +203,7 @@ static void dev_draw_menu(void)
         jo_clear_screen_line(21);
         jo_clear_screen_line(22);
         jo_clear_screen_line(23);
+        jo_clear_screen_line(24);
 #endif
         return;
     }
@@ -216,7 +220,7 @@ static void dev_draw_menu(void)
         return;
     }
 #if MF_ARCADE_HYBRID && MF_EUGENE_COMBAT
-    for(row=21;row<=23;row++)jo_clear_screen_line(row);
+    for(row=21;row<=24;row++)jo_clear_screen_line(row);
 #endif
     jo_print(5, 11, dev_selecting ? "SECTION SELECT" : "DEVELOPER MENU");
     count = dev_selecting ? MF_SECTION_COUNT : DEV_MENU_COUNT;
@@ -927,6 +931,8 @@ static int victory_display(void)
 #if MF_ARCADE_HYBRID
     if(game.casino && game.casino_fade && !game.paused)
         fade=(game.casino_fade*MF_VICTORY_FADE_TICKS)/MF_CASINO_FADE_TICKS;
+    if(game.rooftop && game.brion.state==BN_ESCAPE && game.brion.timer>36 && !game.paused)
+        fade=(game.brion.timer-36)*MF_VICTORY_FADE_TICKS/MF_CASINO_FADE_TICKS;
     if(game.lift>MF_LIFT_ASCEND && !game.paused)
         fade=(game.lift-MF_LIFT_ASCEND)*MF_VICTORY_FADE_TICKS/(MF_LIFT_END-MF_LIFT_ASCEND);
     if(game.stair_fade)fade=game.stair_fade*MF_VICTORY_FADE_TICKS/MF_STAIR_FADE_TICKS;
@@ -1610,7 +1616,7 @@ static void draw_game(void)
 static int interior_load(unsigned now,int casino)
 {
     arcade_background=2;
-    if(!(casino?mf_parallax_set_casino(street_palette.data):mf_parallax_set_stair(street_palette.data))){
+    if(!(casino==2?mf_parallax_set_penthouse(street_palette.data):casino?mf_parallax_set_casino(street_palette.data):mf_parallax_set_stair(street_palette.data))){
         asset_failure(861,casino?"CASINO WALL":"STAIRWELL WALL",0);
         return -1;
     }
@@ -1692,7 +1698,7 @@ static void update(void)
         if(!mf_section_is_arcade((mf_section)dev_target)) {
             const mf_enemy_bank_spec *target=dev_target>=MF_SECTION_BRUCE?&mf_bruce_bank_spec:&mf_ricky_bank_spec;
 #if MF_ARCADE_HYBRID
-            if(dev_target==MF_SECTION_CASINO)target=&mf_casino_bank_spec;
+            if(dev_target>=MF_SECTION_CASINO)target=&mf_casino_bank_spec;
             if(dev_target==MF_SECTION_STAIRWELL)target=&mf_stair_bank_spec;
 #endif
             if(mf_enemy_bank_diagnostics()->state==MF_BANK_DRAIN)mf_enemy_bank_service(now);
@@ -1712,22 +1718,22 @@ static void update(void)
         }
 #endif
 #if MF_ARCADE_HYBRID
-        if(dev_target==MF_SECTION_STAIRWELL || dev_target==MF_SECTION_CASINO) {
-            int status=interior_load(now,dev_target==MF_SECTION_CASINO);
+        if(dev_target>=MF_SECTION_STAIRWELL) {
+            int status=interior_load(now,dev_target-MF_SECTION_STAIRWELL);
             if(status<0){
                 dev_target=-1;
                 return;
             }
             if(!status)return;
         }
-        if(dev_target==MF_SECTION_STAIRWELL || dev_target==MF_SECTION_CASINO || mf_music_section_reset(now, dev_target == MF_SECTION_APRON)){
+        if(dev_target>=MF_SECTION_STAIRWELL || mf_music_section_reset(now, dev_target == MF_SECTION_APRON)){
 #else
         if (mf_music_section_reset(now, dev_target == MF_SECTION_APRON)) {
 #endif
             current_section = (mf_section)dev_target;
 #if MF_MEGA_ARCADE
 #if MF_ARCADE_HYBRID
-            if(current_section!=MF_SECTION_STAIRWELL && current_section!=MF_SECTION_CASINO)
+            if(current_section<MF_SECTION_STAIRWELL)
 #endif
             if(!mf_section_is_arcade(current_section) && arcade_background) {
                 if(!mf_parallax_set_arcade(0,street_palette.data) || !mf_music_set_arcade(0)) {
@@ -2121,7 +2127,8 @@ static void update(void)
         if(game.rooftop && game.brion.active)mf_music_brion();
         if(beach_phase==BEACH_WAIT && game.beach.phase==BEACH_INTRO)
             mf_music_beach_intro();
-        mf_music_beach_hits(!prior_lift && game.lift?1:game.beach.hit_events);
+        if(!prior_lift && game.lift)mf_music_lift();
+        else mf_music_beach_hits(game.beach.hit_events);
         if(game.beach.results==MF_BEACH_RESULTS_TICKS)mf_music_beach_finale();
 #endif
         mf_music_juice_pickups(game.juice_pickups);
