@@ -21,7 +21,8 @@ static int brion_install(jo_palette *unused)
     if(arcade_hud_map)mf_hud_brion_ink((volatile uint16_t *)MF_HUD_PATTERN_BASE,(volatile uint16_t *)JO_VDP2_CRAM);
     if(!bn_page)return 0;
     jo_fs_cd("COMBAT");
-    int ok=mf_boot_read("BRPIN.BIN",BN_CACHE,BN_BODY+BN_PIN);
+    int ok=mf_boot_read("BRPIN.BIN",BN_CACHE,BN_BODY+BN_PIN+MF_JET_BYTES);
+    if(ok)mf_music_jet_install(BN_CACHE+BN_BODY+BN_PIN);
     jo_fs_cd(JO_PARENT_DIR);
     if(!ok)return 0;
     jo_palette_to_cram((unsigned short *)BN_CACHE+1,mf_vic_colors()->data,255);
@@ -56,6 +57,22 @@ static const mf_enemy_bank_spec brion_bank={
     MF_ENEMY_BANK_CASINO,27,BN_PIN+3*BN_SLOT+32,brion_install,brion_reset,brion_validate
 };
 
+static int jet_length(const mf_bruce *b){return 64+6*((b->timer/3)%4);}
+static int brion_powered(const mf_bruce *b)
+{
+    int pose=brion_pose(b);
+    if(!((pose>=63 && pose<=94) || pose>=119))return 0;
+    const unsigned char *f=BN_CACHE+512+12*pose;
+    int x=b->x/256-MF_ROOF_CAMERA-(b->facing<0?f[4]-f[6]:f[6])-1;
+    int y=b->y/256-b->height-f[7]-!(f[5]&1);
+    /* On exit the live exhaust can extend past the cropped body. */
+    if(b->state==BN_PASS){
+        int tail=b->x/256-MF_ROOF_CAMERA-b->facing*(40+jet_length(b));
+        return b->facing>0 ? x+f[4]>0 && tail<320 : x<320 && tail>0;
+    }
+    return x<320 && x+f[4]>0 && y<240 && y+f[5]>0;
+}
+
 static int brion_upload(int pose)
 {
     if(pose<23)return BN_FIRST+pose;
@@ -69,6 +86,12 @@ static int brion_upload(int pose)
             bn_key=base;
         }
         if(base!=pose && !brion_decode(BN_CACHE,pose,bn_page,key))return -1;
+        /* BV11 includes the lower exhaust. Only strip its silhouette
+           in the decoded pass page, leaving the smash key and source intact. */
+        if(pose==94 && game.brion.state==BN_PASS){
+            static const unsigned char edge[]={47,47,47,47,48,48,49,50,51,52,54,55,57,59,61,62,61,59,57,55,53,52,49,44,42,41,40};
+            for(unsigned j=0;j<sizeof(edge);j++)memset(bn_page+(35+j)*152,0,edge[j]);
+        }
         JO_VDP1_PTMR=0;
         if(JO_VDP1_EDSR&2u){
             bn_front=(bn_front+1)%3;
@@ -107,18 +130,32 @@ static void brion_draw(const mf_bruce *b,int x,int y)
         if(b->state==BN_IMPACT && b->timer<16)
             brion_part(16+b->timer/4,x+side*(32+b->timer*2),y,z-1,side);
     }
+    if(b->state==BN_BATTED){
+        if(b->facing<0)jo_sprite_enable_horizontal_flip();
+        /* Rotate the 72x102 hurt crop about its center. Positive screen
+           angles roll clockwise on a rightward home run. */
+        static const short sine[]={0,98,181,237,256,237,181,98,0,-98,-181,-237,-256,-237,-181,-98};
+        int a=(-(b->timer-1)*b->facing)&15;
+        int c=sine[(a+4)&15]*256,s=sine[a]*256;
+        int cx=(x-160)*65536,cy=(y-170)*65536;
+        jo_pos2D_fixed corners[4];
+        for(int i=0;i<4;i++){
+            int dx=i==1 || i==2?36:-36,dy=i<2?-51:51;
+            corners[i]=(jo_pos2D_fixed){cx+c*dx-s*dy,cy+s*dx+c*dy};
+        }
+        jo_sprite_draw_4p_fixed(BN_FIRST+20,corners,z*65536,true);
+        jo_sprite_disable_horizontal_flip();
+        return;
+    }
     brion_part(pose,x,y-b->height,z,b->facing);
     if(b->state==BN_PASS && bn_last==94){
-        /* BV11 pivot (104,72). The far outlet under the wing at
-           (64,54) projects above the near exhaust at (82,71). */
+        /* Upper wing outlet (64,54) relative to the BV11 pivot (104,72). */
         int f=(b->timer/3)%4;
-        for(int near=0;near<2;near++){
-            int a=(x-160-(near?22:40)*b->facing)*65536;
-            int end=a-b->facing*(near?64:52)*65536;
-            int mid=(y-b->height-120-(near?1:18))*65536;
-            int r=(near?10:7)*65536;
-            const jo_pos2D_fixed quad[4]={{a,mid-r},{a,mid+r},{end,mid+r},{end,mid-r}};
-            jo_sprite_draw_4p_fixed(BN_FIRST+12+f,quad,(z-1)*65536,true);
-        }
+        int a=(x-160-40*b->facing)*65536;
+        int end=a-b->facing*jet_length(b)*65536;
+        int mid=(y-b->height-138)*65536;
+        int r=(10+f)*65536;
+        const jo_pos2D_fixed quad[4]={{a,mid-r},{a,mid+r},{end,mid+r},{end,mid-r}};
+        jo_sprite_draw_4p_fixed(BN_FIRST+12+f,quad,(z-1)*65536,true);
     }
 }

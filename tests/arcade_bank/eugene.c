@@ -882,6 +882,7 @@ static void flyby_contact(mf_game g,int hero,int dir,enum flyby_case mode)
         for(int t=0;t<60 && b->state==BN_BATTED;t++){
             assert(brion_pose(b)==20 && !b->hit_players);
             if((560*256-b->x)*dir>=224*256)off++;
+            else if(b->timer>1)assert((560*256-b->x)*dir==64*256+(b->timer-1)*96*256/5);
             mf_game_step_coop(&g,none,none);
         }
         assert(off>=18 && b->state==BN_RUN_BACK);
@@ -893,7 +894,7 @@ static void flyby_contact(mf_game g,int hero,int dir,enum flyby_case mode)
         return;
     }
     jump[hero]=MF_B;
-    int press=mode==GROUNDED?-1:mode==LATE_JUMP?15:2;
+    int press=mode==GROUNDED?-1:mode==LATE_JUMP?20:6;
     for(int t=0;t<50;t++)
         mf_game_step_coop(&g,none,t==press?jump:none);
     assert(p->health==MF_PLAYER_MAX_HEALTH-(mode==CLEAR_JUMP?0:12));
@@ -923,9 +924,10 @@ static void aerial_check(mf_game g)
             p->health=MF_PLAYER_MAX_HEALTH;
             p->height=p->invulnerable=p->hurt=0;
         }
-        for(int t=0;t<66;t++){
+        for(int t=0;t<75;t++){
             assert(brion_pose(b)==94 && b->y==lane && b->height==40);
-            assert(b->x==(560+dir*(-288+12*clamp(t-18,0,48)))*256);
+            int ticks=clamp(t-18,0,57);
+            assert(b->x==560*256+dir*(-288*256+ticks*51*256/5));
             brion_step(&g);
         }
         assert(g.players[0].health==MF_PLAYER_MAX_HEALTH-12);
@@ -1271,6 +1273,11 @@ static void casino_play(int coop)
     assert(g.players[0].x==130*256 && (!coop || g.players[1].x==190*256));
     for(int t=0;t<60;t++)mf_game_step_coop(&g,none,none);
     assert(g.pent_spawned && mf_enemy_count(&g));
+    mf_section_init(&g,MF_SECTION_ROOF);
+    assert(g.rooftop && g.camera==400 && !g.brion.active && g.players[1].active==coop);
+    mf_game_step_coop(&g,none,none);
+    for(int t=0;t<60 && !g.brion.active;t++)mf_game_step_coop(&g,none,none);
+    assert(g.brion.active && g.brion.health==MF_BRUCE_MAX_HP && g.brion.state==BN_APPROACH);
     printf("PASS casino %dP door, fade, carry, 14 KOs (8 Vic + 6 Hank), exit approach and hold, free scroll, warps and restart\n",coop+1);
 }
 

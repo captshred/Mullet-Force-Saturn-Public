@@ -555,6 +555,7 @@ if [[ ${MF_NOAH_RUN:-0} == 1 ]]; then
             cp assets/eugene/EUGENE[01].BIN assets/arcade-death-vocals/DEATHVOX.TON \
               assets/arcade-dance-floor/{ARHYBRID,DJWALL,DJSTAGE,DJSHINE,NEONBALL,VPOSE}.BIN build/cd/COMBAT/
             cp assets/arcade-dance-floor/BALLHIT.TON assets/stairwell/{STARMAT,STARWAL}.BIN assets/casino/{CASINO.BIN,PENT.BIN,LIFT.TON,ROOF.BIN,BRION.BIN,BRPIN.BIN} build/cd/COMBAT/
+            python3 -c 'import runpy; open("build/cd/COMBAT/BRPIN.BIN","ab").write(runpy.run_path("tools/pack-brion.py")["jet_tone"]())'
             for index in "${!vic_frames[@]}"; do
                 cp "${vic_frames[index]}" "build/cd/COMBAT/$(printf 'SV%02d.TGA' "$index")"
             done

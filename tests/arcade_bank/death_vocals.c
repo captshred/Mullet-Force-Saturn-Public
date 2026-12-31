@@ -34,13 +34,14 @@ static unsigned ball_starts, ball_stops, ball_channels, ball_banks;
 static unsigned impact_at[2], impact_starts, impact_stops, vocal_at[2];
 static int verify_mix;
 static unsigned finale_starts, arcade_starts, dance_starts, music_stops;
-static unsigned modes[8],expect_lift;
+static unsigned modes[8],expect_lift,jet_on,jet_starts;
 static int delayed_stop, reject_dance;
 
 int SND_SetSeqVl(int port,int volume,int fade)
 {
     assert(!fade);
     if (port==7) {
+        if(volume==80)return SND_RET_SET;
         assert(volume==105);
         ++volume_writes;
     } else if(port==FINALE_PORT)assert(volume==MF_YOUWIN_VOLUME);
@@ -102,6 +103,13 @@ int SND_CtrlDirMidi(int port,int priority,int command,int channel,int a,int b)
 {
     static int program[DEATH_VOCAL_CHANNELS];
     assert(port==7 && priority==0 && channel>=0);
+    if(channel==JET_CHANNEL){
+        if(command==3)assert(a==32 && b==2);
+        else if(command==4)assert(a==3);
+        else if(command==1){assert(!jet_on && a==61 && b==127);jet_on=1;jet_starts++;}
+        else {assert(!command && a==61 && jet_on);jet_on=0;}
+        return SND_RET_SET;
+    }
     if(channel>=BALL_HIT_FIRST_CHANNEL && channel<BALL_HIT_FIRST_CHANNEL+BALL_HIT_VOICES) {
         unsigned bit=1u<<channel;
         switch(command) {
@@ -276,11 +284,25 @@ int main(void)
         unsigned count=dance_starts;
         reject_dance=1;
         for(int i=0;i<80;i++){
-            mf_music_brion();
+            mf_music_brion(1,0);
             mf_music_update(1,i==30,0,++now);
         }
         assert(dance_starts==count+1 && dance==DANCE_PLAY && modes[0]==SND_MD_PLAY);
     }
+    mf_music_brion(1,1);
+    mf_music_brion(1,1);
+    assert(jet_starts==1 && jet_on);
+    mf_music_brion(1,0);
+    assert(!jet_on);
+    mf_music_brion(1,1);
+    mf_music_brion(0,0);
+    assert(!jet_on && modes[0]==SND_MD_STOP);
+    mf_music_brion(0,1);
+    assert(jet_on && jet_starts==3 && modes[0]==SND_MD_STOP);
+    mf_music_update(1,1,0,805);
+    assert(!jet_on);
+    arcade_sequence=CASINO_SCORE;
+    puts("PASS jet sustain, offscreen stop, lethal cutoff, powered escape and pause");
     unsigned banks=ball_banks;
     mf_music_beach_hits(1);
     beach_contact_service(900,1);

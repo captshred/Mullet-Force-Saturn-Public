@@ -3,7 +3,9 @@
 #if MF_ARCADE_HYBRID
 /* Loader poll: -1 read failure, 0 waiting for driver, 1 playing. */
 int mf_music_roof_silence(unsigned now);
-void mf_music_brion(void);
+#define MF_JET_BYTES 25872
+void mf_music_jet_install(void *tone);
+void mf_music_brion(int alive,int powered);
 int mf_music_interior(unsigned now,int casino);
 void mf_music_beach_intro(void);
 void mf_music_lift(void);

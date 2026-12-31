@@ -153,6 +153,9 @@ def eugene_payloads():
     for name, size in (("BRION.BIN",430704),("BRPIN.BIN",112804)):
         data=(root.parent/"casino"/name).read_bytes()
         assert len(data)==size
+        if name=="BRPIN.BIN":
+            import runpy
+            data+=runpy.run_path("tools/pack-brion.py")["jet_tone"]()
         files["COMBAT/"+name]=data
     for name, width, path in (
             ("PENT.BIN", 320, folder.parent/"phase4b5/Lobby.png"),

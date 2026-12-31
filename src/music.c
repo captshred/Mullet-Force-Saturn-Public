@@ -627,6 +627,10 @@ static int start_music(int song)
 
 #if MF_MEGA_ARCADE
 static int arcade_sequence;
+#if MF_ARCADE_HYBRID
+enum { ROOF_SCORE=4, JET_CHANNEL=10, JET_NOTE=61 };
+static unsigned char jet_phase;
+#endif
 static unsigned music_stop_tick;
 #if MF_ARCADE_DEATH_VOCALS
 void mf_music_enemy_defeats(unsigned requests)
@@ -694,7 +698,7 @@ int mf_music_set_arcade(int interior)
                         jo_fs_read_file("STAGE.SEQ",&seq_bytes);
 #if MF_ARCADE_HYBRID
     /* Both interiors share the vocal lease and victory descriptors. */
-    if(interior && arcade_sequence && !win_loaded) {
+    if(interior && arcade_sequence && arcade_sequence!=ROOF_SCORE && !win_loaded) {
         if(!upload_data(score,seq_bytes,seq_size,MF_STAGE_SEQ_ADDR))return 0;
         if(arcade_sequence==CASINO_SCORE)upload_win_tone();
         arcade_sequence=interior;
@@ -826,15 +830,42 @@ static void win_service(unsigned now,unsigned elapsed,int paused,int protected)
    the normal stage and casino restart paths disarmed until section reset. */
 int mf_music_roof_silence(unsigned now)
 {
-    if(music_state==MUSIC_ROOF)return 1;
+    if(music_state==MUSIC_ROOF && dance==DANCE_IDLE && !jet_phase)return 1;
     if(!mf_music_section_reset(now,0))return 0;
     music_state=MUSIC_ROOF;
+    arcade_sequence=ROOF_SCORE;
+    bruce_tone_owner=TONE_ARCADE;
     return 1;
 }
 
-void mf_music_brion(void)
+void mf_music_jet_install(void *tone)
 {
-    if(ready && music_state==MUSIC_ROOF && dance==DANCE_IDLE)dance=DANCE_START;
+    _Static_assert(MF_JET_BYTES<=MF_BRUCE_TON_BYTES,"roof bank 2 lease");
+    slDMACopy(tone,(void *)(0x25a00000u+CAR_TON_ADDR),MF_JET_BYTES);
+    slDMAWait();
+}
+
+/* Direct MIDI on the retired interior vocal port. Retry rejected commands
+   without replaying accepted note-ons. */
+static void jet_sound(int on)
+{
+    if(!on){
+        if(jet_phase!=4 || vocal_midi(JET_CHANNEL,0,JET_NOTE,0))jet_phase=0;
+        return;
+    }
+    if(!jet_phase && SND_SetSeqVl(7,80,0)==SND_RET_SET)jet_phase=1;
+    if(jet_phase==1 && vocal_midi(JET_CHANNEL,3,32,DEATH_VOCAL_BANK))jet_phase=2;
+    if(jet_phase==2 && vocal_midi(JET_CHANNEL,4,3,0))jet_phase=3;
+    if(jet_phase==3 && vocal_midi(JET_CHANNEL,1,JET_NOTE,127))jet_phase=4;
+}
+
+void mf_music_brion(int alive,int powered)
+{
+    if(!ready || music_state!=MUSIC_ROOF)return;
+    if(!alive){
+        if(dance!=DANCE_PLAY || SND_StopSeq(0)==SND_RET_SET)dance=DANCE_IDLE;
+    }else if(dance==DANCE_IDLE)dance=DANCE_START;
+    jet_sound(powered);
 }
 
 void mf_music_beach_intro(void)
@@ -1068,7 +1099,8 @@ int mf_music_section_reset(unsigned now, int post_bruce)
 #if MF_ARCADE_DEATH_VOCALS
     if (!vocal_reset()) return 0;
 #if MF_ARCADE_HYBRID
-    if(!beach_contact_service(now,0))return 0;
+    jet_sound(0);
+    if(jet_phase || !beach_contact_service(now,0))return 0;
 #endif
     for(unsigned i=0;i<2;i++) {
         if(chug[i].phase==VOCAL_PLAY && !vocal_midi(DEATH_VOCAL_CHANNELS+i,0,DEATH_VOCAL_NOTE,0))
@@ -1163,6 +1195,7 @@ void mf_music_update(int started,int paused,int events,unsigned int now)
                      started && paused);
 #endif
 #if MF_ARCADE_HYBRID
+    if(!started || paused || protected)jet_sound(0);
     if(!started || paused || protected || !arcade_sequence)beach_contact_service(now,0);
 #endif
     if(protected)events&=MF_TORCH_HISS;

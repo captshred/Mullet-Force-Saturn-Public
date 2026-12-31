@@ -60,6 +60,7 @@ ifeq ($(MF_EUGENE_COMBAT),1)
 CCFLAGS += -DMF_ARCADE_HYBRID=1 -DMF_ARCADE_DEATH_VOCALS=1 -Dsprintf=siprintf
 # Only the boot sprite consumers use the temporary sequential cache.
 main.o animation_preview.o gallery.o ricky_animation.o: CCFLAGS += -Djo_sprite_add_tga=mf_boot_sprite
+gallery.o input.o: CCFLAGS += -Os
 main.o arcade_hybrid.o stairwell_materials.o: CCFLAGS += -Os
 # Keep the mixed arcade renderer and HUD below the SGL high-WRAM boundary.
 roxie.o arcade_hud.o music.o wingsuit_runtime.o wingsuit.o player_animation.o: CCFLAGS += -Os

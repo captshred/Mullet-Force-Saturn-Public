@@ -24,8 +24,12 @@ After the shared hover a single random bit selects smash (24 damage) or two pass
 
 Both directions use BV11 with pinned JF00–03 exhaust. The Brion bank, texture slots and definition counts are unchanged. The developer Elevator Lobby warp still requires clearing the room and boarding normally.
 
-### Low pass and bat counter
+### Low pass and spinning counter
 
-Both passes travel 576 pixels in 48 moving ticks at 12 px/tick, following 18 hidden ticks. BV11 sits 40 pixels above the lane, with the lowest fist about 5 pixels clear. Contact tops out at 53 pixels. Normal jumps peak near 63 pixels and the player hurtbox starts 4 pixels above the feet. The upper wing is cosmetic. The two outlets use the hover JF00–03 cadence of three ticks per pose, superseding the previous two-tick pulse.
+The Rooftop Boss warp enters at the arena boundary and uses the normal fade and approach. Each pass waits 18 hidden ticks, then crosses at 10.2 pixels per tick. The 40-pixel flight pivot and 53-pixel contact ceiling still allow a normal jump. BV11 retains its upper wing outlet. Only the temporary flyby decode masks the baked lower exhaust. JF00–03 pulse every three ticks.
 
-Player contact precedes pass damage. A nonlethal bat counter uses the normal three damage, impact freeze and spark. Pose 20 travels backward at 32 px/tick, holds outside the arena for 19 ticks, then the existing run cycle returns at 4 px/tick. No texture or staging allocation changes. The extra jet needs one additional draw command during a pass.
+A bat deals three damage before flight contact. A surviving Brion holds pose 20 through hitstop, then rolls 22.5 degrees per tick around its center at 19.2 pixels per tick. After 19 hidden ticks the normal run cycle returns at four pixels per tick. The four-corner VDP1 transform has no persistent angle or extra textures.
+
+### Rooftop sound
+
+The production disc appends the relocated Level 2 WDEATH.TON program 3 and original 12,832 PCM16 samples with guard to BRPIN.BIN. The transient read grows to 138,676 bytes, still below the 430,704-byte stream that replaces it. SCSP bank 2 uses 25,872 of its 27,004 bytes after all previous ports drain. Leaving the roof restores the destination bank. No additional CD requests or combat loads. Direct MIDI on port 7 channel 10 follows visible thrust. The lethal hit stops music port 0 independently so the escape can still use propulsion.

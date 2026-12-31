@@ -204,6 +204,7 @@ static void dev_draw_menu(void)
         jo_clear_screen_line(22);
         jo_clear_screen_line(23);
         jo_clear_screen_line(24);
+        jo_clear_screen_line(25);
 #endif
         return;
     }
@@ -220,7 +221,7 @@ static void dev_draw_menu(void)
         return;
     }
 #if MF_ARCADE_HYBRID && MF_EUGENE_COMBAT
-    for(row=21;row<=24;row++)jo_clear_screen_line(row);
+    for(row=21;row<=25;row++)jo_clear_screen_line(row);
 #endif
     jo_print(5, 11, dev_selecting ? "SECTION SELECT" : "DEVELOPER MENU");
     count = dev_selecting ? MF_SECTION_COUNT : DEV_MENU_COUNT;
@@ -1699,6 +1700,15 @@ static void update(void)
             const mf_enemy_bank_spec *target=dev_target>=MF_SECTION_BRUCE?&mf_bruce_bank_spec:&mf_ricky_bank_spec;
 #if MF_ARCADE_HYBRID
             if(dev_target>=MF_SECTION_CASINO)target=&mf_casino_bank_spec;
+            if(dev_target==MF_SECTION_ROOF){
+                if(!mf_music_roof_silence(now))return;
+                /* The bank installer borrows scratch from the rooftop heap. */
+                if(!mf_parallax_set_rooftop(street_palette.data)){
+                    asset_failure(861,"ROOFTOP",0);dev_target=-1;return;
+                }
+                arcade_background=2;
+                target=&brion_bank;
+            }
             if(dev_target==MF_SECTION_STAIRWELL)target=&mf_stair_bank_spec;
 #endif
             if(mf_enemy_bank_diagnostics()->state==MF_BANK_DRAIN)mf_enemy_bank_service(now);
@@ -1718,7 +1728,7 @@ static void update(void)
         }
 #endif
 #if MF_ARCADE_HYBRID
-        if(dev_target>=MF_SECTION_STAIRWELL) {
+        if(dev_target>=MF_SECTION_STAIRWELL && dev_target!=MF_SECTION_ROOF) {
             int status=interior_load(now,dev_target-MF_SECTION_STAIRWELL);
             if(status<0){
                 dev_target=-1;
@@ -2124,7 +2134,8 @@ static void update(void)
 #if MF_ARCADE_DEATH_VOCALS
         mf_music_enemy_defeats(game.enemy_death_vocals);
 #if MF_ARCADE_HYBRID
-        if(game.rooftop && game.brion.active)mf_music_brion();
+        if(game.rooftop && game.brion.active)
+            mf_music_brion(game.brion.health,!game.paused && brion_powered(&game.brion));
         if(beach_phase==BEACH_WAIT && game.beach.phase==BEACH_INTRO)
             mf_music_beach_intro();
         if(!prior_lift && game.lift)mf_music_lift();

@@ -4,6 +4,16 @@ import struct
 from collections import defaultdict
 root=Path('docs/brion')
 pal=(root/'BR102.TGA').read_bytes()[18:786]
+def jet_tone():
+    # Level 2 program 3, including its loop flag, envelope and original PCM16.
+    src=Path("assets/wingsuit/WDEATH.TON").read_bytes()
+    header=bytearray(src[:204])
+    assert header[172:176]==bytes.fromhex("0021ea04") and len(src)==125444+12832*2+4
+    header[173:176]=(0x200000|204).to_bytes(3,"big")
+    # Unused programs must never reference samples beyond the smaller lease.
+    header[8:14]=header[14:16]*3
+    return header+src[125444:]  # retain the four-byte cyclic guard
+
 def encode(data,key):
     # Literal packets (1..128), copies (4..131) from output or group key.
     d=defaultdict(list)

@@ -2913,6 +2913,7 @@ static const mf_section_definition sections[MF_SECTION_COUNT] = {
     {"STAIRWELL", 0, 0, 0},
     {"SECRET CASINO", 0, MF_CASINO_ENTRY, MF_CASINO_CAMERA},
     {"ELEVATOR LOBBY", 0, 130, 0},
+    {"ROOFTOP BOSS", 0, 520, MF_ROOF_CAMERA},
 #endif
 #endif
 };
@@ -2934,7 +2935,8 @@ mf_section mf_section_current(const mf_game *g, mf_section previous)
 #if MF_MEGA_ARCADE
     if (g->in_arcade) {
 #if MF_EUGENE_COMBAT && MF_ARCADE_HYBRID
-        if (g->penthouse || g->rooftop) return MF_SECTION_LOBBY;
+        if (g->rooftop) return MF_SECTION_ROOF;
+        if (g->penthouse) return MF_SECTION_LOBBY;
         if (g->casino) return MF_SECTION_CASINO;
         if (g->stairwell) return MF_SECTION_STAIRWELL;
         if (g->camera_floor == MF_DANCE_CAMERA_MIN) return MF_SECTION_DANCE_FLOOR;
@@ -2988,6 +2990,13 @@ __attribute__((optimize("Os"))) void mf_section_init(mf_game *g, mf_section sect
     g->debug = debug;
 #if MF_MEGA_ARCADE
 #if MF_ARCADE_HYBRID && MF_EUGENE_COMBAT
+    if(section==MF_SECTION_ROOF){
+        if(coop)recover_player(g,1,1);
+        mf_rooftop_enter(g);
+        g->camera=g->camera_floor=MF_ROOF_CAMERA;
+        for(int i=0;i<2;i++)g->players[i].x+=(MF_ROOF_CAMERA-18)*256;
+        return;
+    }
     if(section==MF_SECTION_LOBBY){
         if(coop)recover_player(g,1,1);
         mf_penthouse_enter(g);

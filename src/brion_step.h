@@ -118,10 +118,12 @@ approach:
         /* Both endpoints clear even the longest exhaust. Lock depth while
            hidden, then move 576 pixels including the two offscreen margins. */
         if(t<=BN_WAIT)return;
-        b->x+=b->facing*BN_SPEED*256;
+        /* 10.2 pixels per tick, rounded only at fixed-point precision. */
+        b->x+=b->facing*(2611+((t-BN_WAIT)%5==0));
         if(t==BN_PASS_END){
             if(b->facing<0){
                 b->facing=1;
+                b->x=272*256;
                 b->y=p->y;
                 brion_enter(b,BN_PASS);
             }else{
@@ -138,9 +140,9 @@ approach:
            from the moment the hurt sprite fully clears the arena. */
         if(t==1)return;
         if((560*256-b->x)*b->facing<224*256){
-            b->x-=b->facing*32*256;
-            b->timer=1;
-        }else if(t==20)brion_enter(b,BN_RUN_BACK);
+            b->x-=b->facing*(4915+((t-1)%5==0)); /* 19.2 px/tick */
+            b->cooldown=19;
+        }else if(!b->cooldown)brion_enter(b,BN_RUN_BACK);
         return;
     case BN_RUN_BACK:
         b->x+=b->facing*4*256;
@@ -190,7 +192,7 @@ approach:
         int x=(p->x-b->x)/256*b->facing,y=abs_i(p->y-b->y)/256,h=p->height/256;
         int damage=0;
         /* Sweep the forward contact volume from last tick to this one. */
-        if(b->state==BN_PASS && x>=-16-BN_SPEED && x<=60 && y<=12 && h+4<=b->height+13)damage=12;
+        if(b->state==BN_PASS && x>=-16-11 && x<=60 && y<=12 && h+4<=b->height+13)damage=12;
         if(b->state==BN_IMPACT && b->timer<4 && x*x+4*y*y<=52*52 && h<18)damage=24;
         if(y<=12 && b->state==BN_PUNCH && brion_pose(b)==9 && x>=0 && x<=76 && h<52)damage=24;
         if(y<=12 && b->state==BN_CHARGE && t>=12 && t<40 && x>=-16 && x<=52 && h<44)damage=18;

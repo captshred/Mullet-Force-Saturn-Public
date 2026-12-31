@@ -3,7 +3,7 @@
 enum { BN_APPROACH, BN_PUNCH, BN_CHARGE, BN_DEPLOY, BN_LAUNCH, BN_HOVER,
        BN_RISE, BN_PASS, BN_RETURN, BN_DIVE, BN_IMPACT, BN_LAND, BN_FOLD, BN_HURT, BN_ESCAPE, BN_BLACK,
        BN_BATTED, BN_RUN_BACK };
-enum { BN_FLIGHT_HEIGHT=40, BN_SPEED=12, BN_WAIT=18, BN_PASS_END=BN_WAIT+576/BN_SPEED };
+enum { BN_FLIGHT_HEIGHT=40, BN_WAIT=18, BN_PASS_END=BN_WAIT+57 };
 /* Animation directory indices in BRION.BIN. Height is in screen pixels. */
 static inline int brion_pose(const mf_bruce *b)
 {
