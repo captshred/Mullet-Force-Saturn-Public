@@ -124,6 +124,24 @@ static void player_contacts(void)
     mf_hud_view view={.target={5,0},.target_hp={MF_EUGENE_HP,0}};
     mf_hud_prepare(&cache,&view);
     assert(cache.combat_next[6]==121 && cache.combat_next[11]==121);
+#if MF_ARCADE_HYBRID
+    uint16_t original[4096];
+    memcpy(original,tiles,sizeof tiles);
+    mf_hud_brion_ink(tiles,colors);
+    assert(colors[MF_HUD_EUGENE_INK]==0xca12);
+    mf_hud_cache roof={0};
+    mf_hud_view boss_view={.boss_hp=MF_BRUCE_MAX_HP,.brion=1};
+    mf_hud_prepare(&roof,&boss_view);
+    assert(!memcmp(roof.combat_next+77,(uint8_t[]){102,103,119,117,124},5));
+    for(int i=0;i<4096;i++){
+        int glyph=0;
+        for(int j=77;j<82;j++)glyph|=roof.combat_next[j]==i/32;
+        if(!glyph)assert(original[i]==tiles[i]);
+        else assert(tiles[i]==((original[i]>>8?0x4000:0)|(original[i]&255?0x40:0)));
+    }
+    mf_hud_upload(tiles,colors);
+    assert(!memcmp(original,tiles,sizeof tiles) && colors[MF_HUD_EUGENE_INK]!=0xca12);
+#endif
 }
 
 static void defeat(mf_game *g,int slot)
@@ -1102,7 +1120,7 @@ static void casino_play(int coop)
     for(int t=0;t<350;t++){
         mf_game_step_coop(&g,(unsigned[]){MF_LEFT,MF_LEFT},none);
         assert(g.camera==400 && g.players[0].x>=426*256);
-        assert(brion_pose(boss)<128);
+        assert(brion_pose(boss)<123);
         seen|=1u<<boss->state;
         if(boss->state==BN_HOVER)assert(!brion_open(boss));
         if(boss->state==BN_IMPACT)assert(boss->x==boss->land_x);
@@ -1124,19 +1142,27 @@ static void casino_play(int coop)
     player_hits(&g,hero);
     assert(boss->health==MF_BRUCE_MAX_HP-1 && boss->state==BN_HURT);
     brion_receive(boss,3,1,1);
-    assert(!brion_open(boss) && boss->state==BN_DOWN);
-    for(int t=0;t<76;t++)brion_step(&g);
+    assert(!brion_open(boss) && boss->state==BN_HURT);
+    for(int t=0;t<28;t++){
+        assert(!boss->height && brion_pose(boss)==(t<6?20:t<20?21:22));
+        brion_step(&g);
+    }
     assert(boss->state==BN_APPROACH && boss->invulnerable);
     boss->health=1;boss->invulnerable=hero->hit_mask=0;
     boss->x=hero->x+40*256;
     player_hits(&g,hero);
-    assert(!boss->health && boss->state==BN_DOWN);
+    assert(!boss->health && boss->state==BN_HURT);
+    for(int t=0;t<54;t++){
+        assert(boss->state==BN_HURT && !boss->height && !brion_open(boss));
+        brion_step(&g);
+    }
+    assert(boss->state==BN_DEPLOY);
     for(int t=0;t<350;t++){
         mf_game_step_coop(&g,none,none);
         seen|=1u<<boss->state;
     }
     assert((seen&(1u<<BN_ESCAPE)) && boss->state==BN_BLACK && g.casino_fade==54 && !g.victory_state);
-    printf("PASS rooftop %dP arrival, traversal, lock, pause, dive, punch, knockdown and escape\n",coop+1);
+    printf("PASS rooftop %dP arrival, traversal, lock, pause, dive, punch, standing stagger and escape\n",coop+1);
     for(int i=0;i<6;i++){
         mf_section_init(&g,MF_SECTION_OPENING);
         assert(!g.casino && !g.in_arcade);

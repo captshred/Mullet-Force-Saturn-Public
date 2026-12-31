@@ -9,4 +9,4 @@ with tempfile.TemporaryDirectory() as temp:
     subprocess.run(['cc','-Isrc','-O2','-Wall','-Wextra','-Werror','-fsanitize=undefined',
                     'tests/brion_decode.c','-o',exe],check=True)
     assert subprocess.check_output([exe])==b''.join(f[-1] for f in frames)
-print('PASS all 128 indexed poses and effects, byte exact')
+print('PASS all 123 indexed poses and effects, byte exact')

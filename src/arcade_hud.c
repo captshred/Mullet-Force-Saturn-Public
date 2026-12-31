@@ -123,6 +123,24 @@ void mf_hud_upload(volatile uint16_t *character_vram, volatile uint16_t *cram)
 #endif
 }
 
+#if MF_ARCADE_HYBRID
+/* While the roof owns the enemy bank these five patterns and Eugene's
+   ink are exclusive to Brion. The standard upload restores them on exit. */
+static const uint8_t brion_letters[]={102,103,HUD_TILE_COUNT+3,HUD_TILE_COUNT+1,HUD_TILE_COUNT+8};
+void mf_hud_brion_ink(volatile uint16_t *patterns,volatile uint16_t *cram)
+{
+    /* BI00.TGA jetpack at (8,17), index 107, RGB (148,132,148). */
+    cram[MF_HUD_EUGENE_INK]=0xca12;
+    for(unsigned i=0;i<5;i++){
+        volatile uint16_t *tile=patterns+32*brion_letters[i];
+        for(unsigned j=0;j<32;j++){
+            unsigned word=tile[j];
+            tile[j]=(word>>8?MF_HUD_EUGENE_INK<<8:0)|(word&255?MF_HUD_EUGENE_INK:0);
+        }
+    }
+}
+#endif
+
 static uint16_t pattern_name(unsigned tile)
 {
     if (tile >= STOCK_GLYPH) return (uint16_t)((tile - STOCK_GLYPH) * 2);
@@ -228,11 +246,7 @@ void mf_hud_prepare(mf_hud_cache *cache, const mf_hud_view *view)
     if(view->boss_hp) {
         memcpy(cache->combat_next+77,target_labels[2],5);
 #if MF_ARCADE_HYBRID
-        if(view->brion){
-            cache->combat_next[79]=HUD_TILE_COUNT+3;
-            cache->combat_next[80]=HUD_TILE_COUNT+1;
-            cache->combat_next[81]=HUD_TILE_COUNT+8;
-        }
+        if(view->brion)memcpy(cache->combat_next+77,brion_letters,5);
 #endif
         combat_bar(cache->combat_next+5,5,26,2,view->boss_hp,75);
     } else {

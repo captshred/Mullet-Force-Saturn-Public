@@ -35,7 +35,7 @@ def encode(data,key):
     flush()
     return out
 
-groups='idle/BI punch/BP launch/JF launch/JS knockdown/BNK walk/BW run/BN deploy/BD launch/BL hover/BH dive/BV impact/BK recovery/BR escape/BE'.split()
+groups='idle/BI punch/BP launch/JF launch/JS hurt/BHT walk/BW run/BN deploy/BD launch/BL hover/BH dive/BV impact/BK recovery/BR escape/BE'.split()
 def build():
     frames=[]
     for group in groups:
@@ -58,7 +58,7 @@ def build():
 if __name__=='__main__':
     frames=build()
     pinned=bytearray()
-    body=bytearray()
+    body=bytearray(1)  # Keep GFS transfer length word aligned.
     toc=bytearray()
     for id,(group,i,w,h,x,y,data) in enumerate(frames):
         if not i or id==23:

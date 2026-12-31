@@ -8,6 +8,9 @@ static unsigned char *bn_page;
 jo_palette *mf_vic_colors(void);
 static void brion_reset(void)
 {
+    if(bn_page && arcade_hud_map)
+        mf_hud_upload((volatile uint16_t *)MF_HUD_PATTERN_BASE,(volatile uint16_t *)JO_VDP2_CRAM);
+    bn_page=0;
     bn_key=bn_last=-1;
     bn_front=0;
 }
@@ -15,6 +18,7 @@ static int brion_install(jo_palette *unused)
 {
     (void)unused;
     bn_page=mf_roof_workspace();
+    if(arcade_hud_map)mf_hud_brion_ink((volatile uint16_t *)MF_HUD_PATTERN_BASE,(volatile uint16_t *)JO_VDP2_CRAM);
     if(!bn_page)return 0;
     jo_fs_cd("COMBAT");
     int ok=mf_boot_read("BRPIN.BIN",BN_CACHE,BN_BODY+BN_PIN);
@@ -98,8 +102,8 @@ static void brion_draw(const mf_bruce *b,int x,int y)
     jo_sprite_disable_horizontal_flip();
     jo_sprite_set_palette(mf_vic_colors()->id);
     for(int side=-1;side<=1;side+=2){
-        if(pose>=68 && pose<=90)
-            brion_part(12+(b->timer/3)%4,x+side*50,y-b->height+(pose>=88?29:-21),z+1,side);
+        if(pose>=63 && pose<=85)
+            brion_part(12+(b->timer/3)%4,x+side*50,y-b->height+(pose>=83?29:-21),z+1,side);
         if(b->state==BN_IMPACT && b->timer<16)
             brion_part(16+b->timer/4,x+side*(32+b->timer*2),y,z-1,side);
     }

@@ -307,6 +307,9 @@ BRION_RUNTIME = {"src/brion.h", "src/brion_draw.h", "src/brion_decode.h", "src/b
                  "assets/casino/BRION.BIN", "assets/casino/BRPIN.BIN", "docs/brion/rooftop-boss.md"}
 
 BRION_PREVIEWS = {
+    "tools/brion-hurt.cjs",
+    *(f"docs/brion/hurt/{name}" for name in ("Hurt.gif","Rooftop.gif","Strip.png")),
+    *(f"docs/brion/hurt/BHT{i:02}.{ext}" for i in range(3) for ext in ("TGA","png")),
     "tools/brion-knockdown.cjs",
     *(f"docs/brion/knockdown/{name}" for name in ("README.md", "Knockdown.gif", "Rooftop.gif", "Frames.png", "Strip.png", "Measurements.txt", "BRDOWN.BIN")),
     *(f"docs/brion/knockdown/BNK{i:02}.{ext}" for i in range(8) for ext in ("TGA", "png")),

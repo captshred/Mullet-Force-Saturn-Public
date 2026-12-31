@@ -16,6 +16,8 @@ void jo_fs_cd(const char *);
 char *jo_fs_read_file_in_dir(const char *,const char *,int *);
 int SND_CtrlDirMidi(int,int,int,int,int,int);
 #include "../../src/music.c"
+char *jo_fs_read_file(const char *name,int *size){(void)name;(void)size;assert(0);return NULL;}
+void jo_free(void *ptr){(void)ptr;assert(0);}
 
 void slDMACopy(void *source,void *destination,unsigned bytes)
 {
@@ -79,7 +81,8 @@ int SND_StopSeq(int port)
         if(!delayed_stop)modes[0]=SND_MD_STOP;
         return SND_RET_SET;
     }
-    assert(port==5);
+    modes[port]=SND_MD_STOP;
+    if(port!=5)return SND_RET_SET;
     ++impact_stops;
     return SND_RET_SET;
 }
@@ -260,4 +263,23 @@ int main(void)
     assert(arcade_starts==1 && music_stops==2 && modes[0]==SND_MD_PLAY);
     puts("PASS one heavy impact for overlapping lethal and heavy-hit flags, with no human vocal");
     puts("PASS resumed Drop Zone keeps its original sequence through stair fade and bank-drain ticks");
+    for(int pass=0;pass<2;pass++){
+        unsigned now=500+pass*200;
+        arcade_sequence=CASINO_SCORE;
+        music_state=MUSIC_CASINO_PLAYING;
+        for(int i=0;i<8;i++)modes[i]=SND_MD_PLAY;
+        for(int i=0;i<30 && !mf_music_roof_silence(now);i++)++now;
+        assert(music_state==MUSIC_ROOF && dance==DANCE_IDLE);
+        for(int i=0;i<8;i++)assert(modes[i]==SND_MD_STOP);
+        for(int i=0;i<40;i++)mf_music_update(1,0,0,++now);
+        assert(modes[0]==SND_MD_STOP);
+        unsigned count=dance_starts;
+        reject_dance=1;
+        for(int i=0;i<80;i++){
+            mf_music_brion();
+            mf_music_update(1,i==30,0,++now);
+        }
+        assert(dance_starts==count+1 && dance==DANCE_PLAY && modes[0]==SND_MD_PLAY);
+    }
+    puts("PASS two roof resets, all ports silent, Dance Metal retry and single accepted start");
 }

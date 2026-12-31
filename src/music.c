@@ -26,7 +26,7 @@ enum {
 #if MF_LEVEL1_PROGRESSION
     , MUSIC_STOPPING_VICTORY, MUSIC_STARTING_VICTORY, MUSIC_VICTORY
 #if MF_MEGA_ARCADE
-    , MUSIC_ARCADE, MUSIC_CASINO_PLAYING
+    , MUSIC_ARCADE, MUSIC_CASINO_PLAYING, MUSIC_ROOF
 #endif
 #endif
 };
@@ -817,6 +817,21 @@ static void win_service(unsigned now,unsigned elapsed,int paused,int protected)
 }
 
 #if MF_ARCADE_HYBRID
+/* The casino tone lease stays intact. Stop every port at black and keep
+   the normal stage and casino restart paths disarmed until section reset. */
+int mf_music_roof_silence(unsigned now)
+{
+    if(music_state==MUSIC_ROOF)return 1;
+    if(!mf_music_section_reset(now,0))return 0;
+    music_state=MUSIC_ROOF;
+    return 1;
+}
+
+void mf_music_brion(void)
+{
+    if(ready && music_state==MUSIC_ROOF && dance==DANCE_IDLE)dance=DANCE_START;
+}
+
 void mf_music_beach_intro(void)
 {
     if(ready && arcade_sequence && music_state==MUSIC_ARCADE &&

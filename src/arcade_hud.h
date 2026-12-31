@@ -51,6 +51,9 @@ typedef struct {
 mf_hud_player mf_hud_player_view(int hp, unsigned max_hp, const mf_flame_fuel *fuel);
 int mf_hud_layout_matches(const volatile uint16_t *sgl_regs, uintptr_t map_origin,
                           uintptr_t map_stride_probe);
+#if MF_ARCADE_HYBRID
+void mf_hud_brion_ink(volatile uint16_t *patterns,volatile uint16_t *cram);
+#endif
 void mf_hud_upload(volatile uint16_t *character_vram, volatile uint16_t *cram);
 void mf_hud_prepare(mf_hud_cache *cache, const mf_hud_view *view);
 unsigned mf_hud_commit(mf_hud_cache *cache, volatile uint16_t *map);

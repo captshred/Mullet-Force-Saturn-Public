@@ -1939,6 +1939,7 @@ static void update(void)
     int roof=game.lift==MF_LIFT_END;
     if(roof || (game.casino_fade==MF_CASINO_FADE_TICKS && !game.penthouse && !game.rooftop)){
         pending[0]=pending[1]=0;
+        if(roof && !mf_music_roof_silence(now))return;
         if(roof && mf_enemy_bank_current()!=&brion_bank){
             if(!mf_enemy_bank_checkpoint(&brion_bank,now))asset_failure(864,"BRION",0);
             return;
@@ -2117,6 +2118,7 @@ static void update(void)
 #if MF_ARCADE_DEATH_VOCALS
         mf_music_enemy_defeats(game.enemy_death_vocals);
 #if MF_ARCADE_HYBRID
+        if(game.rooftop && game.brion.active)mf_music_brion();
         if(beach_phase==BEACH_WAIT && game.beach.phase==BEACH_INTRO)
             mf_music_beach_intro();
         mf_music_beach_hits(!prior_lift && game.lift?1:game.beach.hit_events);

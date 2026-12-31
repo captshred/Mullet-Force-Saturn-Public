@@ -13,7 +13,7 @@ int main(void)
     fclose(f);
     assert(!memcmp(pin,bank,BN_BODY));
     unsigned next=0;
-    for(int i=0;i<128;i++){
+    for(int i=0;i<123;i++){
         const unsigned char *entry=bank+512+i*12;
         unsigned n=entry[4]*entry[5],base=entry[8];
         assert(n<=BN_SLOT && n && !(entry[4]%8));

@@ -8,7 +8,7 @@ static void brion_enter(mf_bruce *b,int state)
 
 static int brion_open(const mf_bruce *b)
 {
-    return b->active && b->health && !b->invulnerable && b->height<=16 && b->state!=BN_DOWN;
+    return b->active && b->health && !b->invulnerable && b->height<=16 && b->state!=BN_HURT;
 }
 
 static void brion_receive(mf_bruce *b,int damage,int bat,int dir)
@@ -16,11 +16,11 @@ static void brion_receive(mf_bruce *b,int damage,int bat,int dir)
     b->health=clamp(b->health-damage,0,MF_BRUCE_MAX_HP);
     b->invulnerable=12;
     b->height=0;
-    if(!b->health || bat || ++b->pressure_hits>=MF_BRUCE_PRESSURE_HITS){
-        b->pressure_hits=0;
-        b->fall_direction=dir;
-        brion_enter(b,BN_DOWN);
-    }else brion_enter(b,BN_HURT);
+    int heavy=!b->health || bat || ++b->pressure_hits>=MF_BRUCE_PRESSURE_HITS;
+    if(heavy)b->pressure_hits=0;
+    b->pressure_window=!b->health?54:heavy?28:11;
+    b->fall_direction=dir;
+    brion_enter(b,BN_HURT);
 }
 
 static void brion_step(mf_game *g)
@@ -97,11 +97,13 @@ approach:
     case BN_IMPACT:if(t==36)brion_enter(b,BN_LAND);break;
     case BN_LAND:if(t==36)brion_enter(b,BN_FOLD);break;
     case BN_FOLD:if(t==48){b->cooldown=45;brion_enter(b,BN_APPROACH);}break;
-    case BN_HURT:if(t==11){b->cooldown=8;brion_enter(b,BN_APPROACH);}break;
-    case BN_DOWN:
-        if(t<22)b->x+=b->fall_direction*384;
-        b->height=t<24?9-abs_i(t-12)*3/4:0;
-        if(t==76){b->invulnerable=60;b->cooldown=10;brion_enter(b,b->health?BN_APPROACH:BN_DEPLOY);}
+    case BN_HURT:
+        if(b->pressure_window>11 && t<=6)b->x+=b->fall_direction*(7-t)*128;
+        if(t==b->pressure_window){
+            if(b->pressure_window>11)b->invulnerable=60;
+            b->cooldown=b->pressure_window>11?10:8;
+            brion_enter(b,b->health?BN_APPROACH:BN_DEPLOY);
+        }
         break;
     case BN_ESCAPE:
         b->height+=5;

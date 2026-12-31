@@ -1,0 +1,19 @@
+# Brion standing hurt • Phase 4B7B
+
+[Three native poses](hurt/Strip.png) · [Heavy stagger](hurt/Hurt.gif) · [Rooftop mockup](hurt/Rooftop.gif)
+
+BI00 supplies every pixel index. Impact tilts the shoulders, stagger compresses the stance, and recovery returns to idle. The boots stay fixed within the sprite. Heavy hits move the whole character back 10.5 pixels. Ordinary, heavy and defeat reactions last 11, 28 and 54 simulation ticks respectively. Defeat leads directly into deployment. The old fall remains in the art archive only.
+
+| Allocation | Previous bytes | Current bytes |
+|---|---:|---:|
+| Resident BRION.BIN |460216|430704|
+| Temporary BRPIN.BIN in same low RAM |123872|112804|
+| Pinned VDP1 suffix |121824|110816|
+| Total VDP1 including shared prefix, three rotating slots and marker |449216|438208|
+| Named low RAM including roof, run cache and slots |737258|707746|
+
+The three pinned hurt poses take 19,104 bytes. They replace 30,112 pinned bytes and five compressed fall poses. 123 entries include 23 pinned poses and effects. The cache has 53,392 bytes free. VDP1 has 20,280 bytes and 87 definitions free (168 of 255 used). Two 20,480-byte scratch pages still share the high RAM world heap. No combat asset reads. No frame reductions to retained attacks or locomotion.
+
+At blackout, drain all eight ports through the section reset. Keep the casino audio lease with automatic song restart disabled. Entrance requests the boot-resident COMBAT/DANCELP.SEQ and DANCELD.TON via the existing Dance Metal transport. The rooftop leases Eugene's ink for the five name glyphs. BI00 pixel (8,17) gives RGB555 0xCA12. Standard HUD upload restores the original tiles and palette on bank retirement.
+
+Reproduce with node tools/brion-hurt.cjs, python3 tools/pack-brion.py and python3 tools/test-brion.py. Use the eugene-combat-phase-b workflow. Verify sound timing, readability and DMA performance on Saturn.
