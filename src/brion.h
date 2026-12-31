@@ -1,7 +1,9 @@
 #ifndef MF_BRION_H
 #define MF_BRION_H
 enum { BN_APPROACH, BN_PUNCH, BN_CHARGE, BN_DEPLOY, BN_LAUNCH, BN_HOVER,
-       BN_RISE, BN_PASS, BN_RETURN, BN_DIVE, BN_IMPACT, BN_LAND, BN_FOLD, BN_HURT, BN_ESCAPE, BN_BLACK };
+       BN_RISE, BN_PASS, BN_RETURN, BN_DIVE, BN_IMPACT, BN_LAND, BN_FOLD, BN_HURT, BN_ESCAPE, BN_BLACK,
+       BN_BATTED, BN_RUN_BACK };
+enum { BN_FLIGHT_HEIGHT=40, BN_SPEED=12, BN_WAIT=18, BN_PASS_END=BN_WAIT+576/BN_SPEED };
 /* Animation directory indices in BRION.BIN. Height is in screen pixels. */
 static inline int brion_pose(const mf_bruce *b)
 {
@@ -20,6 +22,8 @@ static inline int brion_pose(const mf_bruce *b)
     case BN_IMPACT:return 95+t/3;
     case BN_LAND:return 107+t/3;
     case BN_FOLD:return 58-t/4;
+    case BN_BATTED:return 20;
+    case BN_RUN_BACK:return 35+(t/3)%12;
     case BN_HURT:
         if(!b->health)return t<9?20:t<38?21:22;
         if(b->pressure_window==28)return t<6?20:t<20?21:22;

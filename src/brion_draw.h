@@ -109,14 +109,16 @@ static void brion_draw(const mf_bruce *b,int x,int y)
     }
     brion_part(pose,x,y-b->height,z,b->facing);
     if(b->state==BN_PASS && bn_last==94){
-        /* BV11 nozzle (80,68) relative to pivot (104,72). Rotate the
-           pinned vertical jet into its wake, over the baked exhaust. */
-        int f=(b->timer/2)%4;
-        int a=(x-160-24*b->facing)*65536;
-        int end=a-b->facing*(64+f*7)*65536;
-        int mid=(y-b->height-124)*65536;
-        int r=(9+f)*65536;
-        const jo_pos2D_fixed quad[4]={{a,mid-r},{a,mid+r},{end,mid+r},{end,mid-r}};
-        jo_sprite_draw_4p_fixed(BN_FIRST+12+f,quad,(z-1)*65536,true);
+        /* BV11 pivot (104,72). The far outlet under the wing at
+           (64,54) projects above the near exhaust at (82,71). */
+        int f=(b->timer/3)%4;
+        for(int near=0;near<2;near++){
+            int a=(x-160-(near?22:40)*b->facing)*65536;
+            int end=a-b->facing*(near?64:52)*65536;
+            int mid=(y-b->height-120-(near?1:18))*65536;
+            int r=(near?10:7)*65536;
+            const jo_pos2D_fixed quad[4]={{a,mid-r},{a,mid+r},{end,mid+r},{end,mid-r}};
+            jo_sprite_draw_4p_fixed(BN_FIRST+12+f,quad,(z-1)*65536,true);
+        }
     }
 }

@@ -8,7 +8,7 @@ static void brion_enter(mf_bruce *b,int state)
 
 static int brion_open(const mf_bruce *b)
 {
-    return b->active && b->health && !b->invulnerable && b->state!=BN_HURT &&
+    return b->active && b->health && !b->invulnerable && b->state!=BN_HURT && b->state<BN_BATTED &&
            (b->state!=BN_PASS || (b->x>372*256 && b->x<748*256));
 }
 
@@ -22,6 +22,11 @@ static void brion_receive(mf_bruce *b,int damage,int bat,int dir)
     }
     b->invulnerable=12;
     b->height=0;
+    if(b->health && bat && b->state==BN_PASS){
+        b->pressure_hits=0;
+        brion_enter(b,BN_BATTED);
+        return;
+    }
     int heavy=!b->health || bat || ++b->pressure_hits>=MF_BRUCE_PRESSURE_HITS;
     if(heavy)b->pressure_hits=0;
     b->pressure_window=!b->health?54:heavy?28:11;
@@ -105,16 +110,16 @@ approach:
             b->facing=-1;
             b->x=848*256;
             b->y=p->y;
-            b->height=66;
+            b->height=BN_FLIGHT_HEIGHT;
             brion_enter(b,BN_PASS);
         }
         return;
     case BN_PASS:
         /* Both endpoints clear even the longest exhaust. Lock depth while
            hidden, then move 576 pixels including the two offscreen margins. */
-        if(t<=18)return;
-        b->x+=b->facing*16*256;
-        if(t==54){
+        if(t<=BN_WAIT)return;
+        b->x+=b->facing*BN_SPEED*256;
+        if(t==BN_PASS_END){
             if(b->facing<0){
                 b->facing=1;
                 b->y=p->y;
@@ -128,6 +133,22 @@ approach:
             return;
         }
         break;
+    case BN_BATTED:
+        /* Hold the contact frame through global hitstop. Count the pause
+           from the moment the hurt sprite fully clears the arena. */
+        if(t==1)return;
+        if((560*256-b->x)*b->facing<224*256){
+            b->x-=b->facing*32*256;
+            b->timer=1;
+        }else if(t==20)brion_enter(b,BN_RUN_BACK);
+        return;
+    case BN_RUN_BACK:
+        b->x+=b->facing*4*256;
+        if((560*256-b->x)*b->facing<=132*256){
+            b->cooldown=24;
+            brion_enter(b,BN_APPROACH);
+        }
+        return;
     case BN_RETURN:
         b->height=t<36?304-6*t:clamp(88-4*(t-36),0,88);
         if(t==72)brion_enter(b,BN_FOLD);
@@ -169,7 +190,7 @@ approach:
         int x=(p->x-b->x)/256*b->facing,y=abs_i(p->y-b->y)/256,h=p->height/256;
         int damage=0;
         /* Sweep the forward contact volume from last tick to this one. */
-        if(b->state==BN_PASS && x>=-32 && x<=60 && y<=12 && h<b->height+20)damage=12;
+        if(b->state==BN_PASS && x>=-16-BN_SPEED && x<=60 && y<=12 && h+4<=b->height+13)damage=12;
         if(b->state==BN_IMPACT && b->timer<4 && x*x+4*y*y<=52*52 && h<18)damage=24;
         if(y<=12 && b->state==BN_PUNCH && brion_pose(b)==9 && x>=0 && x<=76 && h<52)damage=24;
         if(y<=12 && b->state==BN_CHARGE && t>=12 && t<40 && x>=-16 && x<=52 && h<44)damage=18;

@@ -3110,7 +3110,7 @@ static mf_hitbox bruce_hurtbox(const mf_bruce *bruce)
 {
 #if MF_ARCADE_HYBRID
     if(bruce->state==BN_PASS && !bruce->ready)
-        return hurtbox(bruce->x/256+20*bruce->facing,bruce->y/256,bruce->height-26,34,10,52);
+        return hurtbox(bruce->x/256+22*bruce->facing,bruce->y/256,bruce->height-36,38,4,49);
 #endif
     return hurtbox(bruce->x/256,bruce->y/256,bruce->height,25,10,80);
 }
@@ -3449,7 +3449,11 @@ static void player_hits(mf_game *g,mf_player *p)
         mf_bruce *bruce=&g->bruce;
 #if MF_ARCADE_HYBRID
         if(g->rooftop)bruce=&g->brion;
-        if((g->rooftop?brion_open(bruce):mf_bruce_vulnerable(bruce)) &&
+        /* Player contact runs before flight damage. Include this tick's
+           forward sweep and let a simultaneous co-op bat beat hit immunity. */
+        int counter=g->rooftop && bruce->state==BN_PASS && p->bat &&
+                    bruce->health && bruce->x>372*256 && bruce->x<748*256;
+        if((g->rooftop?(counter || brion_open(bruce)):mf_bruce_vulnerable(bruce)) &&
 #else
         if(mf_bruce_vulnerable(bruce) &&
 #endif

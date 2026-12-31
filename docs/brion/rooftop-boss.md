@@ -22,4 +22,10 @@ Reproduce with node tools/brion-hurt.cjs, python3 tools/pack-brion.py and python
 
 After the shared hover a single random bit selects smash (24 damage) or two passes (12 each). Each pass locks a living hero's lane before entry. Move in depth to evade. A bat in reach cancels deployment through retraction. Lethal damage takes priority.
 
-Both directions use BV11 with pinned JF00–03 exhaust cycling every two ticks. The Brion bank, texture slots and definition counts are unchanged. The developer Elevator Lobby warp still requires clearing the room and boarding normally.
+Both directions use BV11 with pinned JF00–03 exhaust. The Brion bank, texture slots and definition counts are unchanged. The developer Elevator Lobby warp still requires clearing the room and boarding normally.
+
+### Low pass and bat counter
+
+Both passes travel 576 pixels in 48 moving ticks at 12 px/tick, following 18 hidden ticks. BV11 sits 40 pixels above the lane, with the lowest fist about 5 pixels clear. Contact tops out at 53 pixels. Normal jumps peak near 63 pixels and the player hurtbox starts 4 pixels above the feet. The upper wing is cosmetic. The two outlets use the hover JF00–03 cadence of three ticks per pose, superseding the previous two-tick pulse.
+
+Player contact precedes pass damage. A nonlethal bat counter uses the normal three damage, impact freeze and spark. Pose 20 travels backward at 32 px/tick, holds outside the arena for 19 ticks, then the existing run cycle returns at 4 px/tick. No texture or staging allocation changes. The extra jet needs one additional draw command during a pass.

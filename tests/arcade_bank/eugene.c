@@ -855,10 +855,57 @@ static void casino_ambush(void)
     puts("PASS casino four threshold crossings, offscreen entry, disconnect and living-only exit");
 }
 
+enum flyby_case { GROUNDED, CLEAR_JUMP, LATE_JUMP, EARLY_JUMP, COUNTER, LETHAL_BAT };
+static void flyby_contact(mf_game g,int hero,int dir,enum flyby_case mode)
+{
+    mf_bruce *b=&g.brion;
+    mf_player *p=&g.players[hero];
+    unsigned none[2]={0},jump[2]={0};
+    g.god_mode=g.hitstop=0;
+    brion_enter(b,BN_PASS);
+    b->timer=mode==EARLY_JUMP?0:BN_WAIT;b->height=BN_FLIGHT_HEIGHT;b->facing=dir;
+    b->x=(560-dir*(mode>=COUNTER?64:288))*256;
+    b->y=200*256;b->invulnerable=0;
+    b->health=mode==LETHAL_BAT?3:75;
+    g.players[1-hero].x=420*256;
+    p->x=560*256;p->y=b->y;p->facing=-dir;
+    p->height=p->vz=p->hurt=p->invulnerable=p->hit_mask=p->attack=p->bat=0;
+    p->health=MF_PLAYER_MAX_HEALTH;
+    if(mode>=COUNTER){
+        p->bat=1;p->attack=MF_BAT_ACTIVE_FIRST;
+        mf_game_step_coop(&g,none,none);
+        assert(g.hitstop && g.spark && p->health==MF_PLAYER_MAX_HEALTH);
+        assert(g.events&(mode==LETHAL_BAT?MF_COMBAT_CONNECT(hero):MF_COMBAT_NONKILL(hero)));
+        if(mode==LETHAL_BAT){assert(!b->health && b->state==BN_HURT);return;}
+        assert(b->health==72 && b->state==BN_BATTED && !b->height);
+        int off=0;
+        for(int t=0;t<60 && b->state==BN_BATTED;t++){
+            assert(brion_pose(b)==20 && !b->hit_players);
+            if((560*256-b->x)*dir>=224*256)off++;
+            mf_game_step_coop(&g,none,none);
+        }
+        assert(off>=18 && b->state==BN_RUN_BACK);
+        for(int t=0;t<40 && b->state==BN_RUN_BACK;t++){
+            assert(brion_pose(b)>=35 && brion_pose(b)<47);
+            mf_game_step_coop(&g,none,none);
+        }
+        assert(b->state==BN_APPROACH && g.camera==400);
+        return;
+    }
+    jump[hero]=MF_B;
+    int press=mode==GROUNDED?-1:mode==LATE_JUMP?15:2;
+    for(int t=0;t<50;t++)
+        mf_game_step_coop(&g,none,t==press?jump:none);
+    assert(p->health==MF_PLAYER_MAX_HEALTH-(mode==CLEAR_JUMP?0:12));
+}
+
 static void aerial_check(mf_game g)
 {
     mf_bruce *b=&g.brion;
     g.god_mode=0;
+    for(int i=0;i<2;i++)if(living(&g.players[i]))
+        for(int d=-1;d<=1;d+=2)
+            for(int m=GROUNDED;m<=LETHAL_BAT;m++)flyby_contact(g,i,d,m);
     g.spawn_rng=1000;
     b->invulnerable=0;
     brion_enter(b,BN_HOVER);
@@ -876,9 +923,9 @@ static void aerial_check(mf_game g)
             p->health=MF_PLAYER_MAX_HEALTH;
             p->height=p->invulnerable=p->hurt=0;
         }
-        for(int t=0;t<54;t++){
-            assert(brion_pose(b)==94 && b->y==lane && b->height==66);
-            assert(b->x==(560+dir*(-288+16*clamp(t-18,0,36)))*256);
+        for(int t=0;t<66;t++){
+            assert(brion_pose(b)==94 && b->y==lane && b->height==40);
+            assert(b->x==(560+dir*(-288+12*clamp(t-18,0,48)))*256);
             brion_step(&g);
         }
         assert(g.players[0].health==MF_PLAYER_MAX_HEALTH-12);
@@ -892,7 +939,7 @@ static void aerial_check(mf_game g)
         brion_receive(b,1,0,1);
         assert(b->health==74 && b->state==st && b->timer==4);
         brion_receive(b,3,1,1);
-        assert(b->health==71 && b->state==BN_HURT && !b->height && !b->hit_players);
+        assert(b->health==71 && b->state==(st==BN_PASS?BN_BATTED:BN_HURT) && !b->height && !b->hit_players);
         b->state=st;
         brion_receive(b,71,0,1);
         assert(!b->health && b->state==BN_HURT);
