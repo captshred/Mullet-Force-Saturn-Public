@@ -26,9 +26,9 @@ Both directions use BV11 with pinned JF00–03 exhaust. The Brion bank, texture 
 
 ### Low pass and spinning counter
 
-The Rooftop Boss warp enters at the arena boundary and uses the normal fade and approach. Each pass waits 18 hidden ticks, then crosses at 10.2 pixels per tick. The 40-pixel flight pivot and 53-pixel contact ceiling still allow a normal jump. BV11 retains its upper wing outlet. Only the temporary flyby decode masks the baked lower exhaust. JF00–03 pulse every three ticks.
+The Rooftop Boss warp enters at the arena boundary and uses the normal fade and approach. Each pass waits 18 hidden ticks, then crosses at 10.2 pixels per tick. The 40-pixel flight pivot and 27-pixel contact ceiling still allow a normal jump. BV11 retains its upper wing outlet. Only the temporary flyby decode masks the baked lower exhaust. JF00–03 pulse every three ticks.
 
-A bat deals three damage before flight contact. A surviving Brion holds pose 20 through hitstop, then rolls 22.5 degrees per tick around its center at 19.2 pixels per tick. After 19 hidden ticks the normal run cycle returns at four pixels per tick. The four-corner VDP1 transform has no persistent angle or extra textures.
+A bat deals three damage before flight contact. A surviving Brion holds pose 20 through hitstop, then rolls 11.25 degrees per tick around its center at 9.6 pixels per tick. After 19 hidden ticks the normal run cycle returns at four pixels per tick. The four-corner VDP1 transform has no persistent angle or extra textures.
 
 ### Rooftop sound
 

@@ -134,9 +134,10 @@ static void brion_draw(const mf_bruce *b,int x,int y)
         if(b->facing<0)jo_sprite_enable_horizontal_flip();
         /* Rotate the 72x102 hurt crop about its center. Positive screen
            angles roll clockwise on a rightward home run. */
-        static const short sine[]={0,98,181,237,256,237,181,98,0,-98,-181,-237,-256,-237,-181,-98};
-        int a=(-(b->timer-1)*b->facing)&15;
-        int c=sine[(a+4)&15]*256,s=sine[a]*256;
+        static const short sine[]={0,50,98,142,181,213,237,251,256,251,237,213,181,142,98,50,
+                                   0,-50,-98,-142,-181,-213,-237,-251,-256,-251,-237,-213,-181,-142,-98,-50};
+        int a=(-(b->timer-1)*b->facing)&31;
+        int c=sine[(a+8)&31]*256,s=sine[a]*256;
         int cx=(x-160)*65536,cy=(y-170)*65536;
         jo_pos2D_fixed corners[4];
         for(int i=0;i<4;i++){

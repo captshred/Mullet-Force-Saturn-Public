@@ -494,7 +494,7 @@ static void beach_round(void)
         rng=g.beach.rng;
     }
     assert(sides==7 && launches>30 && peak>=2 && peak<=3);
-    assert(g.beach.tick==3600 && !g.beach.hits[0] && !g.beach.hits[1]);
+    assert(g.beach.tick==2700 && !g.beach.hits[0] && !g.beach.hits[1]);
     for(int i=0;i<MF_BEACH_BALLS;i++)assert(!g.beach.balls[i].live);
 
     g.beach=(mf_beach_round){.phase=BEACH_PLAY,.delay=75,
@@ -524,7 +524,7 @@ static void beach_round(void)
     assert(g.beach.hits[0]==3 && g.beach.hits[1]==1 && ball->contacts==3);
     beach_step(&g);
     assert(g.beach.hits[0]==3 && g.beach.hits[1]==1);
-    puts("PASS Dance Party center trigger, frozen intro, side tosses, repeat contacts, split scores and 60-second round");
+    puts("PASS Dance Party center trigger, frozen intro, side tosses, repeat contacts, split scores and 45-second round");
 }
 
 static void beach_results_setup(mf_game *g,int coop)
@@ -539,6 +539,21 @@ static void beach_results_setup(mf_game *g,int coop)
 static void beach_results(void)
 {
     mf_game g;
+    for(int coop=0;coop<=1;coop++){
+        beach_results_setup(&g,coop);
+        g.beach.tick=0;
+        for(int n=0;n<2700;n++){
+            assert(g.beach.phase==BEACH_PLAY && g.beach.tick==n);
+            if(n==1200){
+                g.paused=1;
+                for(int i=0;i<60;i++)mf_game_step(&g,0,0);
+                assert(g.beach.tick==n);
+                g.paused=0;
+            }
+            mf_game_step(&g,0,0);
+        }
+        assert(g.beach.phase==BEACH_DONE && g.beach.results==MF_BEACH_RESULTS_TICKS);
+    }
     static const unsigned cases[][6]={
         /* Co-op, Buck hits, Chuck hits, eligible, losers, Buck starts at. */
         {0,39,0,1,1,100}, {0,40,0,1,1,100}, {0,41,0,1,0,100},
@@ -855,7 +870,7 @@ static void casino_ambush(void)
     puts("PASS casino four threshold crossings, offscreen entry, disconnect and living-only exit");
 }
 
-enum flyby_case { GROUNDED, CLEAR_JUMP, LATE_JUMP, EARLY_JUMP, COUNTER, LETHAL_BAT };
+enum flyby_case { GROUNDED, CLEAR_JUMP, LATER_CLEAR, LATE_JUMP, EARLY_JUMP, COUNTER, LETHAL_BAT };
 static void flyby_contact(mf_game g,int hero,int dir,enum flyby_case mode)
 {
     mf_bruce *b=&g.brion;
@@ -882,10 +897,13 @@ static void flyby_contact(mf_game g,int hero,int dir,enum flyby_case mode)
         for(int t=0;t<60 && b->state==BN_BATTED;t++){
             assert(brion_pose(b)==20 && !b->hit_players);
             if((560*256-b->x)*dir>=224*256)off++;
-            else if(b->timer>1)assert((560*256-b->x)*dir==64*256+(b->timer-1)*96*256/5);
+            else if(b->timer>1)assert((560*256-b->x)*dir==64*256+(b->timer-1)*48*256/5);
             mf_game_step_coop(&g,none,none);
         }
-        assert(off>=18 && b->state==BN_RUN_BACK);
+        /* Half-step 17 clears the boundary. Finish step 18 to match
+           the old endpoint, then retain all 19 recovery ticks. */
+        assert(off==20 && b->state==BN_RUN_BACK);
+        assert((560*256-b->x)*dir==64*256+9*96*256/5);
         for(int t=0;t<40 && b->state==BN_RUN_BACK;t++){
             assert(brion_pose(b)>=35 && brion_pose(b)<47);
             mf_game_step_coop(&g,none,none);
@@ -894,10 +912,10 @@ static void flyby_contact(mf_game g,int hero,int dir,enum flyby_case mode)
         return;
     }
     jump[hero]=MF_B;
-    int press=mode==GROUNDED?-1:mode==LATE_JUMP?20:6;
+    int press=mode==GROUNDED?-1:mode==LATE_JUMP?20:mode==LATER_CLEAR?16:6;
     for(int t=0;t<50;t++)
         mf_game_step_coop(&g,none,t==press?jump:none);
-    assert(p->health==MF_PLAYER_MAX_HEALTH-(mode==CLEAR_JUMP?0:12));
+    assert(p->health==MF_PLAYER_MAX_HEALTH-((mode==CLEAR_JUMP || mode==LATER_CLEAR)?0:12));
 }
 
 static void aerial_check(mf_game g)

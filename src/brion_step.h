@@ -139,8 +139,11 @@ approach:
         /* Hold the contact frame through global hitstop. Count the pause
            from the moment the hurt sprite fully clears the arena. */
         if(t==1)return;
-        if((560*256-b->x)*b->facing<224*256){
-            b->x-=b->facing*(4915+((t-1)%5==0)); /* 19.2 px/tick */
+        /* Complete both halves of the old 19.2 px step before parking.
+           Five 8.8 increments sum to exactly 48 pixels. */
+        if((560*256-b->x)*b->facing<224*256 || ((t&1) && b->cooldown==18)){
+            static const short speed[]={2457,2458,2457,2458,2458};
+            b->x-=b->facing*speed[(t-2)%5];
             b->cooldown=19;
         }else if(!b->cooldown)brion_enter(b,BN_RUN_BACK);
         return;
@@ -191,8 +194,9 @@ approach:
         if(!living(p)||p->invulnerable||(b->hit_players&(1<<i)))continue;
         int x=(p->x-b->x)/256*b->facing,y=abs_i(p->y-b->y)/256,h=p->height/256;
         int damage=0;
-        /* Sweep the forward contact volume from last tick to this one. */
-        if(b->state==BN_PASS && x>=-16-11 && x<=60 && y<=12 && h+4<=b->height+13)damage=12;
+        /* Sweep the same lane and reach. Only the damage ceiling drops
+           from 53 to 27 pixels. Hero hurtboxes begin four pixels above feet. */
+        if(b->state==BN_PASS && x>=-16-11 && x<=60 && y<=12 && h+4<=27)damage=12;
         if(b->state==BN_IMPACT && b->timer<4 && x*x+4*y*y<=52*52 && h<18)damage=24;
         if(y<=12 && b->state==BN_PUNCH && brion_pose(b)==9 && x>=0 && x<=76 && h<52)damage=24;
         if(y<=12 && b->state==BN_CHARGE && t>=12 && t<40 && x>=-16 && x<=52 && h<44)damage=18;
