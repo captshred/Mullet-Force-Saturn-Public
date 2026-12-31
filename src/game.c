@@ -2915,6 +2915,7 @@ static const mf_section_definition sections[MF_SECTION_COUNT] = {
     {"ELEVATOR LOBBY", 0, 130, 0},
     {"ROOFTOP BOSS", 0, 520, MF_ROOF_CAMERA},
     {"BRION CHASE CINEMATIC", 0, 0, 0},
+    {"LEVEL 2 WINGSUIT", 0, 0, 0},
 #endif
 #endif
 };

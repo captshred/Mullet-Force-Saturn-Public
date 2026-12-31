@@ -1,4 +1,4 @@
-# Phase 4C1 playtest
+# Phase 4C2 playtest
 
 Use the combined Eugene combat developer profile. In Section Select choose
 BRION CHASE CINEMATIC, or beat Brion from ROOFTOP BOSS. The existing direct
@@ -6,10 +6,17 @@ Level 2 shortcut bypasses the chase. Either pad can press A to finish typing,
 A again to advance or Start to skip. The existing wingsuit stage initializes
 its own score, lives and weapons with the active co-op flag.
 
+Level 2 has a single start position. P1 Start freezes the stage and opens
+the shared developer menu. Use Restart Section to reload Wingsuit Assault,
+or Section Select for a Level 1 destination, the chase or Level 2. Free Camera
+temporarily pans the view while simulation stays frozen. Refill Lives restores
+three lives per active player. God Mode protects both players. Returning to
+Level 1 reinstalls the stage banks using the original VDP2 reservations.
+
 ## Editing
 
-Edit assets/chase/sequence.json. At 60 Hz the five durations are 240, 150,
-90, 90 and 150 ticks. Camera keys are [tick, x, y] screen offsets. Each line
+Edit assets/chase/sequence.json. At 60 Hz the five durations are 300, 210,
+150, 150 and 210 ticks. Camera keys are [tick, x, y] screen offsets. Each line
 has a string, top Y and style. Pace counts ticks per character. Optional cue
 and cue_tick select a resident sound sequence and its onset. No voice samples
 are loaded. Target 2 uses the existing wingsuit loader, currently the only
@@ -25,9 +32,9 @@ asset with the JSON. The build uses the packed asset directly.
 
 After the rooftop fade, retire enemy and parallax resources, stop stage audio
 and hide scrolling planes. Load COMBAT/CHASE.BIN once into 0x00240000 up to
-0x00300000 exclusive. The 664728 bytes include a 2048-byte big-endian directory,
+0x00300000 exclusive. The 774978 bytes include a 2048-byte big-endian directory,
 2560 bytes of RGB555 palettes, 384000 bytes of images, 11520 bytes of glyphs
-and 264600 bytes of 22050 Hz mono signed PCM. This leaves 121704 bytes in that
+and 374850 bytes of 22050 Hz mono signed PCM. This leaves 11454 bytes in that
 range. The existing file reader uses temporary heap space (~64 KiB).
 PCM streams from memory via the existing SGL channel 0 mechanism.
 

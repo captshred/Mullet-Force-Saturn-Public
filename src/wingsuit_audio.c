@@ -29,6 +29,16 @@ typedef struct { unsigned owner,key,stamp,started,missing_since,other_on,free;in
 static slot_watch watch[32];
 static int ready,clock_set,budget,startup_done,startup_failed,boot_clock;
 static unsigned boot,boot_since,boot_counter,music_prep,music_requested,map_ack_bytes;
+#if MF_ARCADE_HYBRID
+static int music_suspended;
+void mf_ws_music_pause(int paused)
+{
+    /* Retain a pending start if Start was pressed on the first play tick. */
+    if(music_suspended==paused)return;
+    if(music_prep<2 || (paused?SND_PauseSeq(0):SND_ContSeq(0))==SND_RET_SET)
+        music_suspended=paused;
+}
+#endif
 static mf_ws_audio_reader bank_reader;
 enum { BOOT_CPU=1,BOOT_MAP,BOOT_MAP_ACK,
        BOOT_CDDA,BOOT_CDDA_ACK,BOOT_VOLUME,BOOT_VOLUME_ACK,
@@ -102,6 +112,9 @@ int mf_ws_audio_load(mf_ws_audio_reader read,mf_ws_audio_progress notify)
        four-byte lookahead explicitly rather than reading past the MAP file. */
     unsigned int map_storage[(MF_WS_MUSIC_MAP_BYTES+4)/4]={0};
     memset(&mf_ws_startup_capture,0,sizeof(mf_ws_startup_capture));
+#if MF_ARCADE_HYBRID
+    music_suspended=0;
+#endif
     trace_poll_tick=0;
     bank_reader=read;map_ack_bytes=MF_WS_MUSIC_MAP_BYTES;
     memset(&hit,0,sizeof(hit));hit_prep=pending_hits=0;music_prep=music_requested=0;ready=clock_set=startup_done=startup_failed=boot_clock=0;boot=0;pending_shots=pending_explosions=fault=0;
@@ -535,6 +548,9 @@ static void audio_step(unsigned now,unsigned focused)
         else if(music_prep==1){startup_done=1;completed();trace_sample(6);mf_ws_startup_capture.frozen=1;}
     }
     if(startup_done){
+#if MF_ARCADE_HYBRID
+        if(!music_suspended)
+#endif
         if(music_requested && music_prep==1 && budget && SND_StartSeq(0,1,0,0)==SND_RET_SET){--budget;music_prep=2;}
         advance_explosions(now);
         advance_shots(now);

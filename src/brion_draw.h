@@ -65,6 +65,9 @@ static int brion_powered(const mf_bruce *b)
     const unsigned char *f=BN_CACHE+512+12*pose;
     int x=b->x/256-MF_ROOF_CAMERA-(b->facing<0?f[4]-f[6]:f[6])-1;
     int y=b->y/256-b->height-f[7]-!(f[5]&1);
+    /* The escape exhaust is baked into its cropped frame. Keep the
+       same note through the launch/escape boundary until its last row. */
+    if(!b->health && b->state==BN_ESCAPE)return y+f[5]>0;
     /* On exit the live exhaust can extend past the cropped body. */
     if(b->state==BN_PASS){
         int tail=b->x/256-MF_ROOF_CAMERA-b->facing*(40+jet_length(b));

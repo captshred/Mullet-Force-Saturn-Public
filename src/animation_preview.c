@@ -208,6 +208,9 @@ static int load_bank(int full)
 int mf_animation_load(jo_palette *palette,const int idle_ids[2][3])
 {
     int actor,part,rid;
+#if MF_ARCADE_HYBRID
+    ph_loaded=pd_loaded=0;
+#endif
     resource_palette=palette;palette_id=palette->id;last_resource=idle_ids[1][2];texture_bytes=0;
     for(rid=0;rid<MF_REVIEW_RESOURCES;rid++)resource_ids[rid]=-1;
     for(actor=0;actor<2;actor++)for(part=0;part<3;part++)resource_ids[actor*21+part]=idle_ids[actor][part];
@@ -426,7 +429,9 @@ static int cross_ids[2],cross_loaded;
 int mf_cross_load(void)
 {
     unsigned base=end_of(last_resource);int a;
+#if !MF_ARCADE_HYBRID
     if(cross_loaded)return 1;
+#endif
     /* Exactly two remaining definitions; no removal/redefinition of old views. */
     if(base+7040u>0x7fef8u || jo_get_last_sprite_id()+2>=JO_MAX_SPRITE)return 0;
     jo_set_tga_default_palette(resource_palette);

@@ -100,6 +100,9 @@ static int install(const mf_enemy_bank_spec *b,int boot)
 }
 int mf_enemy_bank_boot(const mf_enemy_bank_spec *b,jo_palette *palette)
 {
+#if MF_ARCADE_HYBRID
+    if(info.state==MF_BANK_RETIRED)info=(mf_enemy_bank_info){0};
+#endif
     if(info.state!=MF_BANK_COLD)return 0;
     if(jo_get_last_sprite_id()!=MF_ENEMY_PREFIX_DEFS-1 ||
        end_of(MF_ENEMY_PREFIX_DEFS-1)!=0x10000u+MF_ENEMY_PREFIX_BYTES)return failure(MF_BANK_PREFIX);

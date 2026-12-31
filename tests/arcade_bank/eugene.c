@@ -128,19 +128,33 @@ static void player_contacts(void)
     uint16_t original[4096];
     memcpy(original,tiles,sizeof tiles);
     mf_hud_brion_ink(tiles,colors);
-    assert(colors[MF_HUD_EUGENE_INK]==0xca12);
+    assert(colors[MF_HUD_EUGENE_INK]==0x92d5);
     mf_hud_cache roof={0};
     mf_hud_view boss_view={.boss_hp=MF_BRUCE_MAX_HP,.brion=1};
     mf_hud_prepare(&roof,&boss_view);
-    assert(!memcmp(roof.combat_next+77,(uint8_t[]){102,103,119,117,124},5));
+    assert(!memcmp(roof.combat_next+77,(uint8_t[]){116,117,118,119,120},5));
     for(int i=0;i<4096;i++){
         int glyph=0;
         for(int j=77;j<82;j++)glyph|=roof.combat_next[j]==i/32;
         if(!glyph)assert(original[i]==tiles[i]);
-        else assert(tiles[i]==((original[i]>>8?0x4000:0)|(original[i]&255?0x40:0)));
+        else for(int k=0;k<16;k+=8){
+            unsigned ink=(tiles[i]>>k)&255;
+            assert(!ink || ink==0x40 || ink==0x20);
+        }
+    }
+    /* Read the actual packed name pixels back across cell boundaries. */
+    static const unsigned char name[5][6]={{30,27,30,27,27,30},{30,27,30,28,26,27},
+        {31,12,12,12,12,31},{14,27,27,27,27,14},{27,31,31,27,27,27}};
+    for(unsigned i=0;i<5;i++)for(unsigned y=0;y<6;y++){
+        unsigned row=0;
+        for(unsigned x=1+i*6;x<6+i*6;x++){
+            unsigned pair=tiles[32*roof.combat_next[77+x/8]+4*(y+1)+(x%8)/2];
+            row=(row<<1)|(((pair>>(x%2?0:8))&255)==MF_HUD_EUGENE_INK);
+        }
+        assert(row==name[i][y]);
     }
     mf_hud_upload(tiles,colors);
-    assert(!memcmp(original,tiles,sizeof tiles) && colors[MF_HUD_EUGENE_INK]!=0xca12);
+    assert(!memcmp(original,tiles,sizeof tiles) && colors[MF_HUD_EUGENE_INK]!=0x92d5);
 #endif
 }
 

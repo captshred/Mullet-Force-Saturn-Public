@@ -139,12 +139,23 @@ int mf_street_load(jo_palette *palette,int sprites[5])
     diagnostic.bitmap=(unsigned long)nbg1_bitmap;
     if(nbg1_bitmap) {jo_vdp2_free(nbg1_bitmap);nbg1_bitmap=JO_NULL;}
     diagnostic.step=110;
+#if MF_ARCADE_HYBRID
+    static void *saved_cells,*saved_map;
+    if(!saved_cells)saved_cells=jo_vdp2_malloc(JO_VDP2_RAM_CELL_NBG1,MF_STREET_CELL_BYTES);
+    cells=saved_cells;
+#else
     cells=jo_vdp2_malloc(JO_VDP2_RAM_CELL_NBG1,MF_STREET_CELL_BYTES);
+#endif
     diagnostic.cells=(unsigned long)cells;
     if(!cells){street_failure(110);goto failed;}
     if(cells!=(void *)VDP2_VRAM_A0){street_failure(111);goto failed;}
     diagnostic.step=112;
+#if MF_ARCADE_HYBRID
+    if(!saved_map)saved_map=jo_vdp2_malloc(JO_VDP2_RAM_MAP_NBG1,16384);
+    map=saved_map;
+#else
     map=jo_vdp2_malloc(JO_VDP2_RAM_MAP_NBG1,16384);
+#endif
     diagnostic.map=(unsigned long)map;
     /* Explicit bank bounds: never overwrite SDK text, back color or tables. */
     if(!map){street_failure(112);goto failed;}

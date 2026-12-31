@@ -31,7 +31,7 @@ int mf_gallery_load(int last_rgb_sprite)
     end=texture_end(last_rgb_sprite,2);
     /* Check BEFORE uploading; release SDK allocator does not guard overflow. */
     if(end+MF_GALLERY_BYTES>0x7fef8u) return 0;
-    jo_create_palette(&gallery_palette);
+    if(!gallery_palette.data)jo_create_palette(&gallery_palette);
     if(gallery_palette.id>=8) return 0;
     jo_set_tga_default_palette(&gallery_palette);
     for(actor=0;actor<2;actor++)for(part=0;part<3;part++) {

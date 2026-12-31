@@ -668,8 +668,17 @@ int mf_parallax_load(void)
 #if !MF_ARCADE_HYBRID
     slTVOff();
 #endif
+#if MF_ARCADE_HYBRID
+    background=&exterior;
+    world_stair=world_arcade=0;
+    static void *sky,*names;
+    if(!sky)sky=jo_vdp2_malloc(JO_VDP2_RAM_MAP_NBG1,MF_LIVE_SKY_BYTES);
+    if(!names)names=jo_vdp2_malloc(JO_VDP2_RAM_MAP_NBG1,16384);
+    cells=sky;map=names;
+#else
     cells=jo_vdp2_malloc(JO_VDP2_RAM_MAP_NBG1,MF_LIVE_SKY_BYTES);
     map=jo_vdp2_malloc(JO_VDP2_RAM_MAP_NBG1,16384);
+#endif
     if(cells!=(void *)(VDP2_VRAM_B0+0x4000) || map!=(void *)(VDP2_VRAM_B0+0x4000+MF_LIVE_SKY_BYTES))goto failed;
     if(!live_copy("LCSKY.BIN",cells,MF_LIVE_SKY_BYTES) || !live_copy("LCMAP.BIN",map,16384))goto failed;
     slCharNbg2(COL_TYPE_256,CHAR_SIZE_1x1);slPageNbg2(cells,0,PNB_1WORD|CN_12BIT);

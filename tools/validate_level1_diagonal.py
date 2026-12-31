@@ -302,7 +302,8 @@ def protected_changes(base):
     return {path for path in changed if not path.startswith(DJ_STAGE_REVIEW)}
 
 
-BRION_RUNTIME = {"src/cinematic.h","assets/chase/CHASE.BIN","assets/chase/sequence.json",
+BRION_RUNTIME = {"src/wingsuit_audio.c","src/wingsuit_audio.h","src/wingsuit_runtime.c","src/wingsuit_runtime.h","src/animation_preview.c",
+                 "src/cinematic.h","assets/chase/CHASE.BIN","assets/chase/sequence.json",
                  "tools/pack-chase.py","tools/test-chase.py","docs/brion/chase.md",
                  "src/brion.h", "src/brion_draw.h", "src/brion_decode.h", "src/brion_step.h",
                  "src/noah_run.h", "tools/pack-brion.py", "tools/test-brion.py", "tests/brion_decode.c",

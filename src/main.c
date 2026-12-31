@@ -22,7 +22,9 @@
 #include "dev_stage_skip.h"
 static volatile int stage2_owned;
 #if MF_ARCADE_HYBRID
-static int chase;
+static int chase,flight_fade;
+static void loading_begin(void);
+static void loading_finish(void);
 #endif
 #endif
 #include "arcade_fx.h"
@@ -183,6 +185,9 @@ static unsigned stair_lost,stair_ticks;
 #endif
 static int dev_paused(void)
 {
+#if MF_ARCADE_HYBRID && MF_LEVEL2_WINGSUIT
+    if(stage2_owned)return game.paused;
+#endif
     return game.started && game.paused && game.stage == MF_STAGE_LEVEL1;
 }
 
@@ -209,6 +214,7 @@ static void dev_draw_menu(void)
         jo_clear_screen_line(24);
         jo_clear_screen_line(25);
         jo_clear_screen_line(26);
+        jo_clear_screen_line(27);
 #endif
         return;
     }
@@ -225,17 +231,22 @@ static void dev_draw_menu(void)
         return;
     }
 #if MF_ARCADE_HYBRID && MF_EUGENE_COMBAT
-    for(row=21;row<=26;row++)jo_clear_screen_line(row);
+    for(row=21;row<=27;row++)jo_clear_screen_line(row);
 #endif
     jo_print(5, 11, dev_selecting ? "SECTION SELECT" : "DEVELOPER MENU");
     count = dev_selecting ? MF_SECTION_COUNT : DEV_MENU_COUNT;
     for (row = 0; row < count; ++row)
         jo_printf(5, 12 + row, "%s %s", row == dev_cursor ? ">" : " ",
                   dev_selecting ? mf_section_name((mf_section)row) :
+#if MF_ARCADE_HYBRID && MF_LEVEL2_WINGSUIT
+                  stage2_owned && row==DEV_SKIP?"BRION CHASE CINEMATIC":
+                  stage2_owned && row==DEV_REFILL?"REFILL LIVES":
+#endif
                   row == DEV_GOD && game.god_mode ? "GOD MODE: ON" : dev_options[row]);
 #if MF_MEGA_ARCADE
     jo_print(5, 10, "UP/DOWN  A SELECT  B BACK");
 #if MF_ARCADE_HYBRID
+    if(stage2_owned)return;
     if(game.stairwell && !dev_selecting)
         jo_print(5,21,stair_meter?"C STAIR PERF ON ":"C STAIR PERF OFF");
     if (game.in_arcade && !game.stairwell && !game.casino && !dev_selecting) jo_print(1, 21, "C STRIPS  RIGHT+C CO-OP STRESS");
@@ -255,11 +266,11 @@ static void dev_discard_menu_buttons(const unsigned held[2])
 static void dev_pause_input(unsigned buttons, unsigned held)
 {
 #if MF_ARCADE_HYBRID
-    if(game.stairwell && !dev_selecting && (buttons&MF_C)){
+    if(!stage2_owned && game.stairwell && !dev_selecting && (buttons&MF_C)){
         stair_meter=!stair_meter;
         return;
     }
-    if (game.in_arcade && !game.stairwell && !game.casino && (buttons & MF_C)) {
+    if (!stage2_owned && game.in_arcade && !game.stairwell && !game.casino && (buttons & MF_C)) {
         if (held & MF_RIGHT) {
             if (mf_hybrid_stress(&game)) game.paused=0;
             else jo_print(1, 22, "CLEAR ARCADE WITH BOTH HEROES");
@@ -286,8 +297,21 @@ static void dev_pause_input(unsigned buttons, unsigned held)
     else if (buttons & MF_DOWN) dev_cursor = (dev_cursor + 1) % count;
     if (!(buttons & MF_A)) return;
 #if MF_ARCADE_HYBRID && MF_LEVEL2_WINGSUIT
-    if(dev_selecting && dev_cursor==MF_SECTION_CHASE){
-        chase=1;
+    if(stage2_owned){
+        mf_wingsuit *ws=mf_ws_live();
+        if(dev_selecting)dev_target=dev_cursor;
+        else if(dev_cursor==DEV_RESTART)dev_target=MF_SECTION_FLIGHT;
+        else if(dev_cursor==DEV_SKIP)dev_target=MF_SECTION_CHASE;
+        else if(dev_cursor==DEV_REFILL){
+            for(int i=0;i<2;i++)if(ws->players[i].active)ws->players[i].lives=3;
+        }else if(dev_cursor==DEV_FREE_CAMERA)dev_camera=ws->camera_x/MF_WS_SCALE;
+        else if(dev_cursor==DEV_GOD)game.god_mode^=1;
+        else if(dev_cursor==DEV_RESUME)game.paused=0;
+        else {dev_selecting=1;dev_cursor=MF_SECTION_FLIGHT;}
+        return;
+    }
+    if(dev_selecting && dev_cursor>=MF_SECTION_CHASE){
+        chase=dev_cursor==MF_SECTION_CHASE;
         game.stage=MF_STAGE_LEVEL2_ENTRY;
         game.paused=0;
         dev_selecting=0;
@@ -332,7 +356,8 @@ static void dev_camera_input(unsigned held, unsigned pressed)
 #if MF_MEGA_ARCADE
     if(game.in_arcade)maximum=MF_ARCADE_CAMERA_MAX;
 #if MF_ARCADE_HYBRID
-    if (game.stairwell) dev_camera=maximum=game.camera;
+    if(stage2_owned)maximum=MF_WS_CAMERA_MAX/MF_WS_SCALE;
+    else if (game.stairwell) dev_camera=maximum=game.camera;
     else if(game.rooftop)maximum=MF_ROOF_CAMERA;
     else if(game.casino)maximum=game.penthouse?0:MF_CASINO_CAMERA;
     else if (game.in_arcade) {
@@ -387,6 +412,7 @@ static void asset_failure(int code,const char *name,int index)
 }
 static int create_palette(jo_palette *palette,int code)
 {
+    if(palette->data)return 1;
     palette->id=-1;palette->data=JO_NULL;jo_create_palette(palette);
     if(!palette->data || palette->id<0 || palette->id>=8) {
         asset_failure(code,"PALETTE",0);return 0;
@@ -844,6 +870,10 @@ static void load_assets(void)
 #endif
 #if MF_ENEMY_SPRITE_BANKS
 #if MF_RICKY_ENEMY
+#if MF_ARCADE_HYBRID && MF_LEVEL2_WINGSUIT
+    if(stage2_owned)mf_ricky_restore_palette();
+    else
+#endif
     if(!asset_error && !mf_ricky_palette(&buck_palette,&chuck_palette))asset_failure(734,"RICKY PALETTE",0);
 #if MF_BRUCE_RUNTIME
     mf_bruce_use_palette(&buck_palette);
@@ -1647,6 +1677,77 @@ static int interior_load(unsigned now,int casino)
 
 #if MF_ARCADE_HYBRID && MF_LEVEL2_WINGSUIT
 #include "cinematic.h"
+#if MF_DEV_MODE
+/* Level 2 replaces VDP1, both playfields and the SCSP driver. Reuse the
+   original VDP2 allocations and boot loader before ordinary dev dispatch. */
+static void return_to_level_one(int target,int coop)
+{
+    int god=game.god_mode;
+    jo_set_screen_color_filter_a(JO_ALL_SCROLL_SCREEN,-256,-256,-256);
+    slSynch();slSynch();slSynch();
+    jo_sprite_free_all();
+    arcade_background=0;
+    jo_clear_screen();
+    loading_begin();
+    if(slIntBackCancel())asset_failure(873,"PAD STOP",0);
+    else{
+        load_assets();
+        if(slGetPeripheral())asset_failure(874,"PAD START",0);
+    }
+    if(!asset_error)hud_initialize();
+    mf_game_init(&game);
+    game.started=1;
+    game.god_mode=god;
+    game.players[1].active=coop;
+    mf_section_init(&game,MF_SECTION_OPENING);
+    current_section=MF_SECTION_OPENING;
+    dev_cursor=DEV_RESUME;
+    dev_selecting=dev_menu_visible=0;
+    stage2_owned=0;
+    loading_finish();
+    if(!asset_error){
+        if(target==MF_SECTION_CHASE){
+            chase=1;
+            game.stage=MF_STAGE_LEVEL2_ENTRY;
+        }else dev_target=target;
+    }
+    last_vblank=vblanks;
+}
+
+static void flight_frame(unsigned now)
+{
+    mf_wingsuit *ws=mf_ws_live();
+    unsigned buttons=pending[0],pads[2]={sampled_input[0].held,sampled_input[1].held};
+    int menu=ws && ws->paused;
+    if(menu){
+        pending[0]=pending[1]=0;
+        if(dev_camera>=0)dev_camera_input(pads[0],buttons);
+        else dev_pause_input(buttons,pads[0]);
+        dev_discard_menu_buttons(pads);
+        if(dev_target>=0){
+            int target=dev_target,coop=ws->players[1].active;
+            dev_target=-1;
+            dev_selecting=dev_menu_visible=game.paused=0;
+            dev_cursor=DEV_RESUME;
+            if(target==MF_SECTION_FLIGHT)mf_ws_runtime_begin(coop,&street_palette,now);
+            else return_to_level_one(target,coop);
+            return;
+        }
+        ws->paused=game.paused;
+        if(!game.paused)dev_cursor=dev_selecting=0;
+    }
+    mf_ws_menu(game.god_mode,dev_camera);
+    mf_ws_runtime_frame(sampled_input,pending,now);
+    if(ws){
+        game.paused=ws->paused;
+        if(game.paused){
+            pending[0]=pending[1]=0;
+            dev_discard_menu_buttons(pads);
+        }
+        if(menu || game.paused)dev_draw_menu();
+    }
+}
+#endif
 #endif
 static void update(void)
 {
@@ -1833,12 +1934,16 @@ static void update(void)
 #endif
     #if MF_LEVEL2_WINGSUIT
     if(stage2_owned){
+#if MF_ARCADE_HYBRID && MF_DEV_MODE
+        flight_frame(now);
+#else
         mf_ws_runtime_frame(sampled_input,pending,now);
+#endif
 #if MF_ARCADE_HYBRID
         /* Keep the three-frame stage drain black, then reveal the Level 2 intro. */
-        if(chase && --chase<16){
-            short d=-16*chase;
-            if(chase)jo_set_screen_color_filter_a(JO_ALL_SCROLL_SCREEN,d,d,d);
+        if(flight_fade && --flight_fade<16){
+            short d=-16*flight_fade;
+            if(flight_fade)jo_set_screen_color_filter_a(JO_ALL_SCROLL_SCREEN,d,d,d);
             else jo_disable_all_screen_color_filter();
         }
 #endif
@@ -2095,7 +2200,7 @@ static void update(void)
                 dev_selecting = 0;
                 pending[0] = pending[1] = 0;
             }
-            if (dev_target < 0)
+            if (dev_target < 0 && game.stage==MF_STAGE_LEVEL1)
                 mf_music_update(game.started, game.paused, game.vehicle_dir ? MF_VEHICLE_PASS : 0, now);
             if (game.stage != MF_STAGE_LEVEL2_ENTRY) break;
             held[0] = held[1] = pressed[0] = pressed[1] = 0;
@@ -2171,7 +2276,13 @@ static void update(void)
 #endif
         mf_music_juice_pickups(game.juice_pickups);
 #endif
-        mf_music_update(game.started,game.paused,game.events,now);
+        /* A paused warp must retire its old score without continuing it. */
+#if MF_DEV_MODE && MF_LEVEL2_WINGSUIT
+        int audio_paused=game.paused || (game.stage==MF_STAGE_LEVEL2_ENTRY && menu_was_open);
+#else
+        int audio_paused=game.paused;
+#endif
+        mf_music_update(game.started,audio_paused,game.events,now);
 #if MF_ARCADE_DEATH_VOCALS
         game.victory_audio_done=mf_music_victory_done();
 #endif
@@ -2215,11 +2326,13 @@ static void update(void)
             mf_hud_invalidate(&arcade_hud); /* Level 2 clears and takes over the map. */
             arcade_hud_map = JO_NULL;
 #endif
+            game.paused=0;
             stage2_owned=1;pending[0]=pending[1]=0;
 #if MF_ARCADE_HYBRID
             if(chase){
                 cinematic("CHASE.BIN",MF_CHASE_BYTES);
-                chase=19;
+                chase=0;
+                flight_fade=19;
                 now=vblanks;
             }
 #endif

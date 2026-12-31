@@ -41,7 +41,7 @@ int SND_SetSeqVl(int port,int volume,int fade)
 {
     assert(!fade);
     if (port==7) {
-        if(volume==80)return SND_RET_SET;
+        if(volume==80 || volume==127)return SND_RET_SET;
         assert(volume==105);
         ++volume_writes;
     } else if(port==FINALE_PORT)assert(volume==MF_YOUWIN_VOLUME);
@@ -209,8 +209,10 @@ int main(void)
     mf_music_update(1,0,0,79);
     assert(ball_starts==4 && ball_channels==0xe0 && channel_mask==3);
     mf_music_update(1,1,0,80);
+    assert(modes[0]==SND_MD_PLAY_PS);
     assert(!ball_channels && ball_stops==4 && channel_mask==3);
     mf_music_update(1,0,0,84);
+    assert(modes[0]==SND_MD_PLAY);
     assert(!ball_channels && ball_starts==4 && music_state==MUSIC_ARCADE);
     mf_music_beach_hits(1);
     beach_contact_service(85,1);

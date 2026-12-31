@@ -17,6 +17,11 @@ typedef char restart_field_width_must_match[(sizeof(restart_prompt)==sizeof(rest
 enum { WS_CENTER, WS_LEFT, WS_RIGHT };
 static int phase,drain,title,error;
 static unsigned previous;
+#if MF_ARCADE_HYBRID
+static int free_camera=-1,god_mode;
+mf_wingsuit *mf_ws_live(void){return phase==3?&shooter:0;}
+void mf_ws_menu(int god,int camera){god_mode=god;free_camera=camera;}
+#endif
 static const char *failed_asset,*failed_reason;
 static int failed_expected,failed_actual;
 static int load_failure(const char *asset,const char *reason,int expected,int actual)
@@ -198,6 +203,9 @@ static int load(void)
 }
 void mf_ws_runtime_begin(int coop,jo_palette *background,unsigned now)
 {
+#if MF_ARCADE_HYBRID
+    free_camera=-1;
+#endif
     mf_ws_init(&shooter,coop);background_palette=background;
     player_bank[0]=player_bank[1]=WS_CENTER;
     phase=1;drain=0;title=120;error=0;previous=now;
@@ -267,7 +275,11 @@ static void render(void)
         draw(4,mf_ws_screen_x(&shooter,shooter.turret_shots[i].x)/256-4,shooter.turret_shots[i].y/256-4);
     for(i=0;i<2;i++){
         mf_ws_player *p=&shooter.players[i];int col=i?34:0;
-        if(p->active && p->lives && !p->respawn && (!p->invulnerable || !(shooter.ticks&4))){
+        if(p->active && p->lives && !p->respawn && (
+#if MF_ARCADE_HYBRID
+            god_mode ||
+#endif
+            !p->invulnerable || !(shooter.ticks&4))){
             static const int pose[2][3]={{0,6,7},{1,8,9}};
             draw(pose[i][player_bank[i]],mf_ws_screen_x(&shooter,p->x)/256-16,p->y/256-16);
         }
@@ -360,9 +372,28 @@ void mf_ws_runtime_frame(const mf_input input[2],unsigned pressed[2],unsigned no
         title-=elapsed>6?6:(int)elapsed;
         if(title<=0 && mf_ws_audio_ready()){mf_ws_audio_events(0,0);phase=3;jo_clear_screen();}return;
     }
+#if MF_ARCADE_HYBRID
+    /* Intercept pause before transition edges or banking mutate the stage. */
+    if(!shooter.game_over && (conn&1) && (pressed[0]&MF_START)){
+        shooter.paused=!shooter.paused;
+        pressed[0]=pressed[1]=0;
+    }
+    mf_ws_music_pause(shooter.paused);
+    if(shooter.paused){
+        int saved=shooter.camera_x;
+        if(free_camera>=0)shooter.camera_x=free_camera*MF_WS_SCALE;
+        mf_ws_audio_step(now,0);
+        render();
+        shooter.camera_x=saved;
+        return;
+    }
+#endif
     if(elapsed>6)elapsed=6;
     for(i=0;i<elapsed;i++){
         int j,was_game_over=shooter.game_over,old_x[2]={shooter.players[0].x,shooter.players[1].x};
+#if MF_ARCADE_HYBRID
+        if(god_mode)for(j=0;j<2;j++)shooter.players[j].invulnerable=2;
+#endif
         mf_ws_step(&shooter,held,pressed,conn);mf_ws_audio_events(shooter.deaths,shooter.shots_fired);mf_ws_audio_hits(shooter.hits);pressed[0]=pressed[1]=0;
         for(j=0;j<2;j++)player_bank[j]=bank_after_step(old_x[j],&shooter.players[j],(conn&(1u<<j))?held[j]:0,was_game_over);
     }

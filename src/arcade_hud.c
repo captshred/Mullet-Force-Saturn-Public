@@ -124,18 +124,32 @@ void mf_hud_upload(volatile uint16_t *character_vram, volatile uint16_t *cram)
 }
 
 #if MF_ARCADE_HYBRID
-/* While the roof owns the enemy bank these five patterns and Eugene's
-   ink are exclusive to Brion. The standard upload restores them on exit. */
-static const uint8_t brion_letters[]={102,103,HUD_TILE_COUNT+3,HUD_TILE_COUNT+1,HUD_TILE_COUNT+8};
+/* Dedicated rooftop masks. Do not flatten the anti-aliased Bruce
+   tiles into a single ink or read back patterns during active scanout. */
+static const uint8_t brion_letters[]={116,117,118,119,120};
 void mf_hud_brion_ink(volatile uint16_t *patterns,volatile uint16_t *cram)
 {
-    /* BI00.TGA jetpack at (8,17), index 107, RGB (148,132,148). */
-    cram[MF_HUD_EUGENE_INK]=0xca12;
-    for(unsigned i=0;i<5;i++){
-        volatile uint16_t *tile=patterns+32*brion_letters[i];
-        for(unsigned j=0;j<32;j++){
-            unsigned word=tile[j];
-            tile[j]=(word>>8?MF_HUD_EUGENE_INK<<8:0)|(word&255?MF_HUD_EUGENE_INK:0);
+    static const unsigned char rows[5][6]={
+        {30,27,30,27,27,30},{30,27,30,28,26,27},{31,12,12,12,12,31},
+        {14,27,27,27,27,14},{27,31,31,27,27,27}
+    };
+    /* BI00.TGA pants (23,62), index 132, RGB 173/181/33. */
+    cram[MF_HUD_EUGENE_INK]=0x92d5;
+    /* Six-pixel pitch centers 29 ink columns at x=159 in cells 18..22.
+       Build the outline across tile edges before splitting into VRAM words. */
+    unsigned lines[10]={0};
+    for(unsigned y=0;y<6;y++)
+        for(unsigned i=0;i<5;i++)lines[y+2]|=(unsigned)rows[i][y]<<(26-6*i);
+    for(unsigned y=0;y<8;y++){
+        unsigned adjacent=lines[y]|lines[y+1]|lines[y+2];
+        unsigned outline=adjacent | adjacent>>1 | adjacent<<1;
+        for(unsigned x=0;x<40;x+=2){
+            unsigned word=0;
+            for(unsigned k=x;k<x+2;k++){
+                unsigned bit=k<32?0x80000000u>>k:0;
+                word=(word<<8)|(lines[y+1]&bit?MF_HUD_EUGENE_INK: outline&bit?MF_HUD_PALETTE_FIRST:0);
+            }
+            patterns[32*brion_letters[x/8]+4*y+(x%8)/2]=word;
         }
     }
 }

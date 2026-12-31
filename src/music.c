@@ -34,6 +34,9 @@ enum {
 #include "bruce_victory_config.h"
 #endif
 static int music_state;
+#if MF_MEGA_ARCADE
+static int arcade_sequence;
+#endif
 #if MF_ARCADE_DEATH_VOCALS
 enum { WIN_IDLE, WIN_STOP_BOSS, WIN_WAIT_VOCAL, WIN_QUIET, WIN_PLAY, WIN_DONE };
 enum { WIN_QUIET_VBLANKS=30 };
@@ -560,6 +563,7 @@ int mf_music_init(void)
         slDMACopy(win_score,(void *)(0x25a00000u+FINALE_ADDR),MF_YOUWIN_BYTES);
         slDMAWait();
     }
+    arcade_sequence=0;
     finale=FINALE_IDLE;
     dance=DANCE_IDLE;
     dance_paused=0;
@@ -626,10 +630,10 @@ static int start_music(int song)
 }
 
 #if MF_MEGA_ARCADE
-static int arcade_sequence;
+
 #if MF_ARCADE_HYBRID
 enum { ROOF_SCORE=4, JET_CHANNEL=10, JET_NOTE=61 };
-static unsigned char jet_phase;
+static unsigned char jet_phase,jet_escape;
 #endif
 static unsigned music_stop_tick;
 #if MF_ARCADE_DEATH_VOCALS
@@ -853,7 +857,7 @@ static void jet_sound(int on)
         if(jet_phase!=4 || vocal_midi(JET_CHANNEL,0,JET_NOTE,0))jet_phase=0;
         return;
     }
-    if(!jet_phase && SND_SetSeqVl(7,80,0)==SND_RET_SET)jet_phase=1;
+    if(!jet_phase && SND_SetSeqVl(7,jet_escape?127:80,0)==SND_RET_SET)jet_phase=1;
     if(jet_phase==1 && vocal_midi(JET_CHANNEL,3,32,DEATH_VOCAL_BANK))jet_phase=2;
     if(jet_phase==2 && vocal_midi(JET_CHANNEL,4,3,0))jet_phase=3;
     if(jet_phase==3 && vocal_midi(JET_CHANNEL,1,JET_NOTE,127))jet_phase=4;
@@ -865,6 +869,7 @@ void mf_music_brion(int alive,int powered)
     if(!alive){
         if(dance!=DANCE_PLAY || SND_StopSeq(0)==SND_RET_SET)dance=DANCE_IDLE;
     }else if(dance==DANCE_IDLE)dance=DANCE_START;
+    jet_escape=!alive && powered;
     jet_sound(powered);
 }
 
@@ -1195,7 +1200,7 @@ void mf_music_update(int started,int paused,int events,unsigned int now)
                      started && paused);
 #endif
 #if MF_ARCADE_HYBRID
-    if(!started || paused || protected)jet_sound(0);
+    if(!started || paused || (protected && !jet_escape))jet_sound(0);
     if(!started || paused || protected || !arcade_sequence)beach_contact_service(now,0);
 #endif
     if(protected)events&=MF_TORCH_HISS;
@@ -1219,7 +1224,7 @@ void mf_music_update(int started,int paused,int events,unsigned int now)
     if(win_state!=WIN_IDLE && win_state!=WIN_DONE)win_service(now,elapsed,paused,protected);
     chug_service(now,!paused && !protected && !bruce_encounter && win_state==WIN_IDLE);
 #endif
-    update_music(1,music_events);
+    if(!paused)update_music(1,music_events);
 #if MF_ARCADE_HYBRID
     /* Song zero loops to tick zero. Some drivers stop at its end marker.
        Arm only after PLAY so delayed command acceptance cannot double-start.
@@ -1230,17 +1235,23 @@ void mf_music_update(int started,int paused,int events,unsigned int now)
         int mode=SND_SEQ_STAT_MODE(status);
         if(mode==SND_MD_PLAY && music_state==MUSIC_ARCADE)
             music_state=MUSIC_CASINO_PLAYING;
-        else if(mode==SND_MD_STOP && music_state==MUSIC_CASINO_PLAYING && start_music(0))
+        else if(!paused && mode==SND_MD_STOP && music_state==MUSIC_CASINO_PLAYING && start_music(0))
             music_state=MUSIC_ARCADE;
     }
     if(mf_music_beach_finale_hold())finale_service(now,elapsed,paused);
     else if(dance!=DANCE_IDLE)dance_service(paused);
 #endif
-    /* Hiss is stopped above. Pause/resume owns SFX ports1..6; music control0 keeps running. */
+    /* Dance and victory have dedicated control-0 transports. The ordinary
+       score shares the acknowledged pause mask with the sound effects. */
     if(paused!=paused_state || pause_target>=0) {
         if(pause_target!=paused){pause_target=paused;pause_mask=0;}
-        for(i=1;i<7;i++)if(i!=4 && !(pause_mask&(1u<<i))) {
+        for(i=0;i<7;i++)if(i!=4 && !(pause_mask&(1u<<i))) {
 #if MF_ARCADE_HYBRID
+            if(!i && (dance!=DANCE_IDLE || win_state!=WIN_IDLE ||
+                      mf_music_beach_finale_hold() || music_state==MUSIC_ROOF)){
+                pause_mask|=1;
+                continue;
+            }
             if(i==FINALE_PORT && mf_music_beach_finale_hold()){
                 pause_mask|=1u<<i;
                 continue;
@@ -1254,7 +1265,7 @@ void mf_music_update(int started,int paused,int events,unsigned int now)
 #endif
             if((paused?SND_PauseSeq(i):SND_ContSeq(i))==SND_RET_SET)pause_mask|=1u<<i;
         }
-        if(pause_mask!=0x6e)return;
+        if(pause_mask!=0x6f)return;
         paused_state=paused;pause_mask=0;pause_target=-1;
         /* A collision awaiting a replacement must not become a stale hit on resume. */
         if(paused)for(i=0;i<3;i++)combat[i].pending=-1;
