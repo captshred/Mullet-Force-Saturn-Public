@@ -337,6 +337,7 @@ if [[ ${MF_NOAH_RUN:-0} == 1 ]]; then
     sha256sum assets/noah-run/* assets/mullet-juice/* assets/heavy-knockback/* assets/mega-arcade/* >> build/SOURCE-SHA256SUMS.txt
 fi
 if [[ $eugene_combat == 1 ]]; then
+    sha256sum assets/chase/CHASE.BIN assets/chase/sequence.json tools/pack-chase.py >> build/SOURCE-SHA256SUMS.txt
     vic=docs/secret-casino/slic-vic
     vic_frames=("$vic"/{midpoint/SVC,walk-revised/SVW{1,2,4,3},attacks-revised/V{K{1..4},S1,S2,S3H,S3M},hurt/VH{1,4,5},attacks/V{Trail,Beer,Glass,Flash}}.TGA)
     sha256sum "${vic_frames[@]}" >> build/SOURCE-SHA256SUMS.txt
@@ -552,7 +553,6 @@ if [[ ${MF_NOAH_RUN:-0} == 1 ]]; then
         if [[ $eugene_combat == 1 ]]; then
             cp assets/chase/CHASE.BIN build/cd/COMBAT/
             printf '#define MF_CHASE_BYTES %su\n' "$(stat -c %s assets/chase/CHASE.BIN)" >> build/build-info.h
-            sha256sum assets/chase/CHASE.BIN >> build/SOURCE-SHA256SUMS.txt
             python3 tools/boot_sprites.py
             printf '#define MF_BOOT_BYTES %su\n' "$(stat -c %s build/cd/ZBOOT.BIN)" >> build/build-info.h
             cp assets/eugene/EUGENE[01].BIN assets/arcade-death-vocals/DEATHVOX.TON \
