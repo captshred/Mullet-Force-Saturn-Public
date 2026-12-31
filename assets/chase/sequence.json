@@ -1,0 +1,11 @@
+{
+  "target": 2,
+  "music": "Funk-Blast-Score-Recap.mp3",
+  "shots": [
+    {"file":"01_Buck_pointing.png","ticks":240,"lines":[["BUCK:",190,"name"],["OH HELL NO!",202,"text"],["HE AIN'T GETTING AWAY!",216,"text"]]},
+    {"file":"02_chuck_response.png","ticks":150,"lines":[["CHUCK:",193,"name"],["LET'S GO AFTER HIM!",211,"text"]]},
+    {"file":"03_Buck_deploy.png","ticks":90,"pace":2,"camera":[[0,0,0],[13,0,-2],[15,0,1],[17,0,-1],[19,0,0]],"lines":[["BUCK:",191,"name"],["DEPLOY!",207,"shout"]]},
+    {"file":"04_rooftop_leap.png","ticks":90,"letterbox":true,"camera":[[0,0,2],[18,0,1],[36,0,0],[54,0,-1],[72,0,-2]]},
+    {"file":"05_wingsuit_flight.png","ticks":150,"letterbox":true,"camera":[[0,0,-2],[24,0,-1],[48,0,0],[72,0,1],[96,0,2],[120,0,3]]}
+  ]
+}

@@ -21,6 +21,9 @@
 #include "wingsuit_runtime.h"
 #include "dev_stage_skip.h"
 static volatile int stage2_owned;
+#if MF_ARCADE_HYBRID
+static int chase;
+#endif
 #endif
 #include "arcade_fx.h"
 #include "street.h"
@@ -205,6 +208,7 @@ static void dev_draw_menu(void)
         jo_clear_screen_line(23);
         jo_clear_screen_line(24);
         jo_clear_screen_line(25);
+        jo_clear_screen_line(26);
 #endif
         return;
     }
@@ -221,7 +225,7 @@ static void dev_draw_menu(void)
         return;
     }
 #if MF_ARCADE_HYBRID && MF_EUGENE_COMBAT
-    for(row=21;row<=25;row++)jo_clear_screen_line(row);
+    for(row=21;row<=26;row++)jo_clear_screen_line(row);
 #endif
     jo_print(5, 11, dev_selecting ? "SECTION SELECT" : "DEVELOPER MENU");
     count = dev_selecting ? MF_SECTION_COUNT : DEV_MENU_COUNT;
@@ -281,6 +285,15 @@ static void dev_pause_input(unsigned buttons, unsigned held)
     if (buttons & MF_UP) dev_cursor = (dev_cursor + count - 1) % count;
     else if (buttons & MF_DOWN) dev_cursor = (dev_cursor + 1) % count;
     if (!(buttons & MF_A)) return;
+#if MF_ARCADE_HYBRID && MF_LEVEL2_WINGSUIT
+    if(dev_selecting && dev_cursor==MF_SECTION_CHASE){
+        chase=1;
+        game.stage=MF_STAGE_LEVEL2_ENTRY;
+        game.paused=0;
+        dev_selecting=0;
+        return;
+    }
+#endif
     if (dev_selecting) dev_target = dev_cursor;
     else if (dev_cursor == DEV_RESUME) game.paused = 0;
     else if (dev_cursor == DEV_SELECT) {
@@ -1632,6 +1645,9 @@ static int interior_load(unsigned now,int casino)
 }
 #endif
 
+#if MF_ARCADE_HYBRID && MF_LEVEL2_WINGSUIT
+#include "cinematic.h"
+#endif
 static void update(void)
 {
     unsigned now,steps,i,j,held[2],pressed[2];
@@ -1816,7 +1832,18 @@ static void update(void)
     }
 #endif
     #if MF_LEVEL2_WINGSUIT
-    if(stage2_owned){mf_ws_runtime_frame(sampled_input,pending,now);return;}
+    if(stage2_owned){
+        mf_ws_runtime_frame(sampled_input,pending,now);
+#if MF_ARCADE_HYBRID
+        /* Keep the three-frame stage drain black, then reveal the Level 2 intro. */
+        if(chase && --chase<16){
+            short d=-16*chase;
+            if(chase)jo_set_screen_color_filter_a(JO_ALL_SCROLL_SCREEN,d,d,d);
+            else jo_disable_all_screen_color_filter();
+        }
+#endif
+        return;
+    }
     #endif
     if(asset_error) {
 #if MF_MEGA_ARCADE
@@ -2159,6 +2186,12 @@ static void update(void)
         }
 #endif
 #if MF_LEVEL2_WINGSUIT
+#if MF_ARCADE_HYBRID
+        if(game.rooftop && game.brion.state==BN_BLACK){
+            chase=1;
+            game.stage=MF_STAGE_LEVEL2_ENTRY;
+        }
+#endif
         if(game.stage==MF_STAGE_LEVEL2_ENTRY && !mf_music_protected()
 #if MF_BRUCE_RUNTIME && MF_VEHICLE_AMBUSH
            && mf_music_bruce_exit()
@@ -2183,6 +2216,13 @@ static void update(void)
             arcade_hud_map = JO_NULL;
 #endif
             stage2_owned=1;pending[0]=pending[1]=0;
+#if MF_ARCADE_HYBRID
+            if(chase){
+                cinematic("CHASE.BIN",MF_CHASE_BYTES);
+                chase=19;
+                now=vblanks;
+            }
+#endif
             mf_ws_runtime_begin(game.players[1].active,&street_palette,now);return;
         }
 #endif

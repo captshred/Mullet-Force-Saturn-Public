@@ -550,6 +550,9 @@ if [[ ${MF_NOAH_RUN:-0} == 1 ]]; then
         cp assets/roxie/ROXIE[01].BIN build/cd/COMBAT/
         arcade_bank_args+=(--arcade-enemy-bank)
         if [[ $eugene_combat == 1 ]]; then
+            cp assets/chase/CHASE.BIN build/cd/COMBAT/
+            printf '#define MF_CHASE_BYTES %su\n' "$(stat -c %s assets/chase/CHASE.BIN)" >> build/build-info.h
+            sha256sum assets/chase/CHASE.BIN >> build/SOURCE-SHA256SUMS.txt
             python3 tools/boot_sprites.py
             printf '#define MF_BOOT_BYTES %su\n' "$(stat -c %s build/cd/ZBOOT.BIN)" >> build/build-info.h
             cp assets/eugene/EUGENE[01].BIN assets/arcade-death-vocals/DEATHVOX.TON \
