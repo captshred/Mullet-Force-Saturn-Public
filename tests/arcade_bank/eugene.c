@@ -899,7 +899,7 @@ static void flyby_contact(mf_game g,int hero,int dir,enum flyby_case mode)
     b->timer=mode==EARLY_JUMP?0:BN_WAIT;b->height=BN_FLIGHT_HEIGHT;b->facing=dir;
     b->x=(560-dir*(mode>=COUNTER?64:288))*256;
     b->y=200*256;b->invulnerable=0;
-    b->health=mode==LETHAL_BAT?3:75;
+    b->health=mode==LETHAL_BAT?15:75;
     g.players[1-hero].x=420*256;
     p->x=560*256;p->y=b->y;p->facing=-dir;
     p->height=p->vz=p->hurt=p->invulnerable=p->hit_mask=p->attack=p->bat=0;
@@ -910,7 +910,7 @@ static void flyby_contact(mf_game g,int hero,int dir,enum flyby_case mode)
         assert(g.hitstop && g.spark && p->health==MF_PLAYER_MAX_HEALTH);
         assert(g.events&(mode==LETHAL_BAT?MF_COMBAT_CONNECT(hero):MF_COMBAT_NONKILL(hero)));
         if(mode==LETHAL_BAT){assert(!b->health && b->state==BN_HURT);return;}
-        assert(b->health==72 && b->state==BN_BATTED && !b->height);
+        assert(b->health==60 && b->state==BN_BATTED && !b->height);
         int off=0;
         for(int t=0;t<60 && b->state==BN_BATTED;t++){
             assert(brion_pose(b)==20 && !b->hit_players);
@@ -977,7 +977,7 @@ static void aerial_check(mf_game g)
         brion_receive(b,1,0,1);
         assert(b->health==74 && b->state==st && b->timer==4);
         brion_receive(b,3,1,1);
-        assert(b->health==71 && b->state==(st==BN_PASS?BN_BATTED:BN_HURT) && !b->height && !b->hit_players);
+        assert(b->health==(st==BN_PASS?59:71) && b->state==(st==BN_PASS?BN_BATTED:BN_HURT) && !b->height && !b->hit_players);
         b->state=st;
         brion_receive(b,71,0,1);
         assert(!b->health && b->state==BN_HURT);

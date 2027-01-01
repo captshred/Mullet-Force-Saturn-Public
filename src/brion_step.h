@@ -14,6 +14,7 @@ static int brion_open(const mf_bruce *b)
 
 static void brion_receive(mf_bruce *b,int damage,int bat,int dir)
 {
+    if(bat && b->state==BN_PASS)damage=MF_BRUCE_MAX_HP/5;
     b->health=clamp(b->health-damage,0,MF_BRUCE_MAX_HP);
     /* Keep applying confirmed damage, but only a bat breaks flight. */
     if(b->health && !bat && b->state>=BN_DEPLOY && b->state<=BN_FOLD){
