@@ -12,7 +12,7 @@ enum {
 enum { VOCAL_FREE, VOCAL_BANK, VOCAL_PROGRAM, VOCAL_START, VOCAL_PLAY, VOCAL_RELEASE };
 static const unsigned char vocal_ticks[] = MF_DEATH_VOCAL_TICKS;
 static struct {
-    unsigned char phase, program;
+    unsigned char phase, cue_index;
     unsigned until;
 } vocal_voice[DEATH_VOCAL_CHANNELS];
 static unsigned char vocal_queue[DEATH_VOCAL_QUEUE];
@@ -59,7 +59,7 @@ static void vocal_service(unsigned now, unsigned waiting_impacts, int paused)
             for (i=0;i<DEATH_VOCAL_QUEUE;i++)
                 if (vocal_queue[i] && !(waiting_impacts & (1u<<(vocal_queue[i]&1u)))) break;
             if (i==DEATH_VOCAL_QUEUE) continue;
-            vocal_voice[channel].program=(vocal_queue[i]>>1)-1;
+            vocal_voice[channel].cue_index=(vocal_queue[i]>>1)-1;
             vocal_queue[i]=0;
             phase=vocal_voice[channel].phase=VOCAL_BANK;
         }
@@ -69,11 +69,11 @@ static void vocal_service(unsigned now, unsigned waiting_impacts, int paused)
         }
         if (phase==VOCAL_BANK && vocal_midi(channel,3,32,DEATH_VOCAL_BANK))
             phase=vocal_voice[channel].phase=VOCAL_PROGRAM;
-        if (phase==VOCAL_PROGRAM && vocal_midi(channel,4,vocal_voice[channel].program,0))
+        if (phase==VOCAL_PROGRAM && vocal_midi(channel,4,vocal_voice[channel].cue_index % 2,0))
             phase=vocal_voice[channel].phase=VOCAL_START;
         if (phase==VOCAL_START && vocal_midi(channel,1,DEATH_VOCAL_NOTE,110)) {
             vocal_voice[channel].phase=VOCAL_PLAY;
-            vocal_voice[channel].until=now+vocal_ticks[vocal_voice[channel].program];
+            vocal_voice[channel].until=now+vocal_ticks[vocal_voice[channel].cue_index];
         }
     }
 }

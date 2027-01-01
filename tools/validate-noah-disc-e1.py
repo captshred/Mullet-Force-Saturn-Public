@@ -74,6 +74,15 @@ def eugene_payloads():
     assert manifest["residency"] == "arcade" and manifest["shared_tone_bank"] == 2
     assert manifest["address"] == 478776 and len(tone) <= 27004
     files["COMBAT/DEATHVOX.TON"] = tone
+    casino = json.loads((vocals / "casino.json").read_text())
+    bank = (vocals / "CASVOX.TON").read_bytes()
+    assert len(bank) == casino["bytes"] <= 27004 - 6492 and sha256(bank).hexdigest() == casino["sha256"]
+    files["COMBAT/CASVOX.TON"] = bank
+    for data, meta in ((tone, manifest), (bank, casino)):
+        for sample in meta["samples"]:
+            assert (sample["pcm_rate"], sample["pcm_bits"], sample["pcm_channels"]) == (11025, 8, 1)
+            start = sample["offset"]
+            assert sha256(data[start:start+sample["pcm_frames"]]).hexdigest() == sample["pcm_sha256"]
     from importlib import import_module
     packer = import_module("pack-arcade-dance-floor")
     hybrid = packer.OUTPUT.read_bytes()

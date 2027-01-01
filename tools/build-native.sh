@@ -347,7 +347,7 @@ if [[ $eugene_combat == 1 ]]; then
     sha256sum assets/title/TITLE.BIN docs/title/phase4b1/layers/preview.rgb555 tools/boot_sprites.py >> build/SOURCE-SHA256SUMS.txt
     sha256sum assets/eugene/EUGENE[01].BIN tools/pack-eugene.py \
       assets/bruce-victory/{YOUWIN.SEQ,CHUG.TON,manifest.json} tools/pack-bruce-victory-chug.py \
-      assets/arcade-death-vocals/{DEATHVOX.TON,manifest.json} tools/pack-arcade-death-vocals.py \
+      assets/arcade-death-vocals/{DEATHVOX.TON,manifest.json,CASVOX.TON,casino.json} tools/pack-arcade-death-vocals.py \
       assets/arcade-dance-floor/{ARHYBRID,DANCEWAL,DJWALL,DJSTAGE,DJSHINE,NEONBALL,VPOSE}.BIN tools/pack-arcade-dance-floor.py assets/arcade-dance-floor/BALLHIT.TON tools/pack-beach-contact.py \
       assets/dance-metal/{DANCELP.SEQ,DANCELD.TON} src/dance_metal_data.h tools/dance-metal/phase1b.py \
       assets/music-rebalance/{DANCELP.SEQ,YOUWIN.SEQ} tools/dance-metal/phase1d.py \
@@ -555,7 +555,7 @@ if [[ ${MF_NOAH_RUN:-0} == 1 ]]; then
             printf '#define MF_CHASE_BYTES %su\n' "$(stat -c %s assets/chase/CHASE.BIN)" >> build/build-info.h
             python3 tools/boot_sprites.py
             printf '#define MF_BOOT_BYTES %su\n' "$(stat -c %s build/cd/ZBOOT.BIN)" >> build/build-info.h
-            cp assets/eugene/EUGENE[01].BIN assets/arcade-death-vocals/DEATHVOX.TON \
+            cp assets/eugene/EUGENE[01].BIN assets/arcade-death-vocals/{DEATHVOX.TON,CASVOX.TON} \
               assets/arcade-dance-floor/{ARHYBRID,DJWALL,DJSTAGE,DJSHINE,NEONBALL,VPOSE}.BIN build/cd/COMBAT/
             cp assets/arcade-dance-floor/BALLHIT.TON assets/stairwell/{STARMAT,STARWAL}.BIN assets/casino/{CASINO.BIN,PENT.BIN,LIFT.TON,ROOF.BIN,BRION.BIN,BRPIN.BIN} build/cd/COMBAT/
             python3 -c 'import runpy; open("build/cd/COMBAT/BRPIN.BIN","ab").write(runpy.run_path("tools/pack-brion.py")["jet_tone"]())'

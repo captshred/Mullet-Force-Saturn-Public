@@ -645,6 +645,8 @@ static void casino_mixed(void)
         }
         assert(g.players[0].health==86 && g.players[1].health==(vics==2?92:100));
         while(g.enemies[0].hp)fire_damage(&g,&g.enemies[0],1,0);
+        assert(g.enemy_death_vocals==(MF_DEATH_VOCAL_VIC<<1));
+        assert((g.events&MF_COMBAT_CONNECT(0)) && !(g.events&MF_COMBAT_HUMAN_DEATH(0)));
         assert(g.casino_kos==1 && g.enemies[1].state==MF_ENEMY_ACTIVE && g.photo[2].life);
         for(int i=0;i<3;i++)enemy_step(&g,i);
         assert(g.enemies[0].state==MF_ENEMY_DYING && g.enemies[1].timer==5 && g.enemies[2].timer==5);
@@ -768,6 +770,8 @@ static void hank_volley(void)
     assert(!g.photo[0].life && !g.photo[1].life && g.photo[2].life);
     for(int i=0;i<3;i++){
         while(g.enemies[i].hp)fire_damage(&g,&g.enemies[i],1,0);
+        assert(((g.enemy_death_vocals>>(i*MF_DEATH_VOCAL_SLOT_BITS))&15)==(MF_DEATH_VOCAL_HANK<<1));
+        assert((g.events&MF_COMBAT_CONNECT(0)) && !(g.events&MF_COMBAT_HUMAN_DEATH(0)));
         for(int j=0;j<=i;j++)enemy_step(&g,j);
         assert(g.enemies[i].state==MF_ENEMY_DYING);
         if(i)assert(g.enemies[i].timer==g.enemies[i-1].timer+1);

@@ -1,7 +1,7 @@
 {
   "address": 478776,
-  "bytes": 15516,
-  "sha256": "4649da35e39a735405d734d6f2af1dc1197ff62f42a2f4c27850f5bc8ba8ab1e",
+  "bytes": 14920,
+  "sha256": "10f1838b94a1ef7ef5c5f8e8ab0e7b1e54e3dd58577c8724d5c5e425b10cbeb7",
   "residency": "arcade",
   "shared_tone_bank": 2,
   "rms_reference": {
@@ -14,28 +14,28 @@
   },
   "samples": [
     {
-      "name": "bimbo.wav",
-      "source_sha256": "d5b222b093ddfd24ef1b9097e64562105e0ecb8756471426b5d3d1fd08270e1b",
-      "source_frames": 26543,
+      "source_sha256": "1bea8fe20f689a3a07d939e61b7c4ed5b0eb45c2976c4b316a2fd333d88e904c",
+      "source_frames": 24175,
       "source_channels": 2,
       "source_bits": 8,
       "source_rate": 44100,
-      "trim_start": 166,
+      "trim_start": 179,
       "trim_end": 0,
-      "pcm_sha256": "e4fd8363aec60c8c71278f9699197a9df1ccaed8b2b8d28af0283c170523b572",
-      "pcm_frames": 6595,
+      "pcm_sha256": "42788210e007eb8fb50f0951c4d56f4374dc300449ed5565b376f9071309c9d6",
+      "pcm_frames": 5999,
       "pcm_channels": 1,
       "pcm_bits": 8,
       "pcm_rate": 11025,
-      "peak": 82,
-      "previous_active_rms": 18.4364,
-      "approved_active_rms": 31.7135,
-      "active_rms": 26.9525,
+      "peak": 78,
+      "previous_active_rms": 19.2522,
+      "approved_active_rms": 31.7056,
+      "active_rms": 26.9454,
       "gain_multiplier": 0.85,
       "relative_to_approved_db": -1.413,
-      "relative_to_bruce_db": -1.411,
+      "relative_to_bruce_db": -1.414,
+      "name": "bimbo2.wav",
       "offset": 128,
-      "allocated_bytes": 6600
+      "allocated_bytes": 6004
     },
     {
       "name": "dweeb.wav",
@@ -58,7 +58,7 @@
       "gain_multiplier": 0.85,
       "relative_to_approved_db": -1.41,
       "relative_to_bruce_db": -2.479,
-      "offset": 6728,
+      "offset": 6132,
       "allocated_bytes": 8788
     }
   ]

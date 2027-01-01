@@ -2005,6 +2005,13 @@ static void enemy_death_voice(mf_game *g,int slot,int owner)
 {
 #if MF_ARCADE_HYBRID
     /* MF_COMBAT_CONNECT already requests exactly one heavy impact. */
+#if MF_ARCADE_DEATH_VOCALS
+    if(g->casino && (g->enemy_class[slot]==MF_ENEMY_HANK || g->enemy_class[slot]==MF_ENEMY_SLIC_VIC)){
+        unsigned cue=g->enemy_class[slot]==MF_ENEMY_HANK?MF_DEATH_VOCAL_HANK:MF_DEATH_VOCAL_VIC;
+        g->enemy_death_vocals|=((cue<<1)|(owner&1))<<(slot*MF_DEATH_VOCAL_SLOT_BITS);
+        return;
+    }
+#endif
     if(stair_rat(g,slot))return;
 #endif
 #if MF_ROXIE_COMBAT

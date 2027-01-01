@@ -273,6 +273,18 @@ int main(void)
     assert(arcade_starts==1 && music_stops==2 && modes[0]==SND_MD_PLAY);
     puts("PASS one heavy impact for overlapping lethal and heavy-hit flags, with no human vocal");
     puts("PASS resumed Drop Zone keeps its original sequence through stair fade and bank-drain ticks");
+    arcade_sequence=CASINO_SCORE;
+    music_state=MUSIC_CASINO_PLAYING;
+    verify_mix=1;
+    mf_music_enemy_defeats((MF_DEATH_VOCAL_HANK<<1) | (((MF_DEATH_VOCAL_VIC<<1)|1)<<4));
+    mf_music_update(1,0,MF_COMBAT_CONNECT(0)|MF_COMBAT_CONNECT(1),440);
+    assert(impact_at[0]==440 && impact_at[1]==440 && vocal_at[0]==440 && vocal_at[1]==440);
+    assert(channel_mask==3 && !mf_music_protected());
+    mf_music_update(1,0,0,460);
+    assert(channel_mask==1);
+    mf_music_update(1,0,0,464);
+    assert(!channel_mask);
+    puts("PASS Hank and Vic overlap P1/P2 lethal hits with independent releases");
     for(int pass=0;pass<2;pass++){
         unsigned now=500+pass*200;
         arcade_sequence=CASINO_SCORE;

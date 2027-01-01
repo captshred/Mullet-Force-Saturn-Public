@@ -22,7 +22,7 @@ static int laugh_stops, overlap_starts, combat_starts;
 #if MF_ARCADE_DEATH_VOCALS
 static int win_starts, win_uploads, win_tone_uploads, chug_starts, chug_offs, reject_chug;
 #if MF_ARCADE_HYBRID
-static int stair_uploads, stair_starts, casino_starts, stage_uploads;
+static int stair_uploads, stair_starts, casino_starts, casino_tone_uploads, stage_uploads;
 #endif
 static int fail_vocal_read, arcade_seq_uploads, arcade_tone_uploads;
 #endif
@@ -123,6 +123,7 @@ char *jo_fs_read_file_in_dir(const char *name,const char *dir,int *length)
 #if MF_ARCADE_HYBRID
         if(name[0]=='S')*length=SNEAKY_BYTES;
         if(name[0]=='L')*length=6492;
+        if(name[0]=='C')*length=MF_CASINO_VOCAL_BYTES;
         if(name[0]=='B')*length=MF_BALL_HIT_TONE_BYTES;
 #endif
         return malloc(*length);
@@ -167,6 +168,13 @@ void slDMACopy(void *src,void *dst,unsigned bytes)
 #endif
     assert(src && (unsigned long)dst==0x25a00000u+CAR_TON_ADDR);
 #if MF_ARCADE_DEATH_VOCALS
+#if MF_ARCADE_HYBRID
+    if(bytes==MF_CASINO_VOCAL_BYTES){
+        assert(bruce_voice<0 && !modes[0]);
+        ++casino_tone_uploads;
+        return;
+    }
+#endif
     if(bytes==MF_DEATH_VOCAL_BYTES) {
         assert(bruce_voice<0 && (bruce_final_done || arcade_tone_uploads) && !modes[0]);
         ++arcade_tone_uploads;
@@ -301,7 +309,7 @@ static void victory_and_chug(void)
         assert(!mf_music_interior(++t,1));
         t+=3;
         assert(mf_music_interior(t,1)==1 && casino_starts==2*i+2);
-        assert(stage_uploads==uploads && arcade_tone_uploads==2);
+        assert(stage_uploads==uploads && arcade_tone_uploads==2+i && casino_tone_uploads==i+1);
         assert(!mf_music_interior(++t,0));
         t+=3;
         assert(mf_music_interior(t,0)==1 && win_tone_uploads==++patches);
@@ -312,7 +320,7 @@ static void victory_and_chug(void)
     assert(!mf_music_interior(++t,1));
     t+=3;
     assert(mf_music_interior(t,1)==1 && casino_starts==17);
-    assert(arcade_tone_uploads==3 && win_tone_uploads==patches);
+    assert(arcade_tone_uploads==10 && casino_tone_uploads==9 && win_tone_uploads==patches);
     modes[0]=SND_MD_STOP;
     mf_music_update(1,0,0,++t);
     assert(casino_starts==17);

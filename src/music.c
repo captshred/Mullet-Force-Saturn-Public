@@ -208,7 +208,7 @@ enum { STAIR_SCORE=2, CASINO_SCORE=3, SNEAKY_VOLUME=108, SNEAKY_TONE_BANK=8,
        SNEAKY_BYTES=8592+SNEAKY_TONE_BYTES };
 _Static_assert(MF_STAGE_SEQ_ADDR+SNEAKY_BYTES<=WIN_TONE_ADDR && !(SNEAKY_BYTES&3),
                "Stair score must fit below the victory descriptors");
-enum { LIFT_BANK=9, LIFT_BYTES=6492, LIFT_ADDR=CAR_TON_ADDR+MF_DEATH_VOCAL_BYTES };
+enum { LIFT_BANK=9, LIFT_BYTES=6492, LIFT_ADDR=CAR_TON_ADDR+MF_CASINO_VOCAL_BYTES };
 _Static_assert(LIFT_ADDR+LIFT_BYTES<=CAR_TON_ADDR+MF_BRUCE_TON_BYTES,"Lift tone lease");
 enum { BALL_HIT_ADDR=CHUG_ADDR+MF_CHUG_BYTES,
        FINALE_ADDR=BALL_HIT_ADDR+MF_BALL_HIT_TONE_BYTES };
@@ -675,7 +675,7 @@ int mf_music_set_arcade(int interior)
     int seq_bytes=0,tone_bytes=0;
     unsigned seq_size=interior?MF_ARCADE_SEQ_BYTES:MF_STAGE_SEQ_BYTES;
     unsigned tone_size=interior?MF_DEATH_VOCAL_BYTES:CAR_TON_BYTES;
-    const char *name="ARCADE.SEQ";
+    const char *name="ARCADE.SEQ", *voices="DEATHVOX.TON";
 #if MF_ARCADE_HYBRID
     if(interior==STAIR_SCORE){
         name="SNEAKY.SEQ";
@@ -694,6 +694,8 @@ int mf_music_set_arcade(int interior)
     /* Level 1 song zero occupies the entire sequence region, including
        the victory patch overlay. Keep the separate interior vocal bank. */
     if(interior==CASINO_SCORE){
+        voices="CASVOX.TON";
+        tone_size=MF_CASINO_VOCAL_BYTES;
         combat_file=0;
         seq_size=MF_STAGE_SEQ_BYTES;
     }
@@ -701,15 +703,14 @@ int mf_music_set_arcade(int interior)
     char *score=combat_file?jo_fs_read_file_in_dir(name,"COMBAT",&seq_bytes):
                         jo_fs_read_file("STAGE.SEQ",&seq_bytes);
 #if MF_ARCADE_HYBRID
-    /* Both interiors share the vocal lease and victory descriptors. */
-    if(interior && arcade_sequence && arcade_sequence!=ROOF_SCORE && !win_loaded) {
+    /* Arcade and stairs share vocals. Casino swaps bank 2 at blackout. */
+    if(interior && interior!=CASINO_SCORE && arcade_sequence && arcade_sequence!=CASINO_SCORE && arcade_sequence!=ROOF_SCORE && !win_loaded) {
         if(!upload_data(score,seq_bytes,seq_size,MF_STAGE_SEQ_ADDR))return 0;
-        if(arcade_sequence==CASINO_SCORE)upload_win_tone();
         arcade_sequence=interior;
         return 1;
     }
 #endif
-    char *tone=interior?jo_fs_read_file_in_dir("DEATHVOX.TON","COMBAT",&tone_bytes):
+    char *tone=interior?jo_fs_read_file_in_dir(voices,"COMBAT",&tone_bytes):
                        jo_fs_read_file("CARPASS.TON",&tone_bytes);
     if(!score || !tone || seq_bytes!=(int)seq_size || tone_bytes!=(int)tone_size) {
         if(score)jo_free(score);

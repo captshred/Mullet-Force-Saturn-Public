@@ -16,7 +16,7 @@ from level1_housekeeping import sample
 ROOT = Path(__file__).resolve().parents[1]
 RATE = 11025
 ADDRESS = 478776
-NAMES = ("bimbo.wav", "dweeb.wav")
+NAMES = ("bimbo2.wav", "dweeb.wav", "Hank.wav", "Vic.wav")
 BRUCE_HURT_PROGRAM = 2
 BRUCE_HURT_RATE = 7796
 ACTIVE_GATE_DB = -25
@@ -92,32 +92,47 @@ def main():
     parser.add_argument("archive", type=Path)
     args = parser.parse_args()
     target_rms = bruce_hurt_reference()
+    out = ROOT / "assets/arcade-death-vocals"
+    size, ticks = pack(args.archive, out, NAMES[:2], target_rms, "DEATHVOX.TON", "manifest.json", "arcade")
+    casino, extra = pack(args.archive, out, NAMES[2:], target_rms, "CASVOX.TON", "casino.json", "casino")
+    assert size <= 27004 and casino + 6492 <= 27004
+    ticks.extend(extra)
+    (ROOT / "src/arcade_death_vocal_data.h").write_text(
+        "#ifndef MF_ARCADE_DEATH_VOCAL_DATA_H\n#define MF_ARCADE_DEATH_VOCAL_DATA_H\n"
+        f"#define MF_DEATH_VOCAL_BYTES {size}u\n#define MF_CASINO_VOCAL_BYTES {casino}u\n"
+        "#define MF_DEATH_VOCAL_TICKS {" + ",".join(map(str, ticks)) + "}\n#endif\n")
+
+
+def pack(archive_path, out, names, target_rms, filename, manifest, area):
     samples, report = [], []
-    with zipfile.ZipFile(args.archive) as archive:
-        for name in NAMES:
-            member, = (item for item in archive.namelist() if Path(item).name == name)
-            pcm, info = convert(archive.read(member), target_rms)
+    with zipfile.ZipFile(archive_path) as archive:
+        for name in names:
+            if name == "dweeb.wav":
+                # Preserve Eugene from the published bank without a private WAV.
+                info = json.loads((out / "manifest.json").read_text())["samples"][1]
+                start = info["offset"]
+                pcm = (out / "DEATHVOX.TON").read_bytes()[start:start+info["pcm_frames"]]
+                assert digest(pcm) == info["pcm_sha256"]
+            else:
+                member, = (item for item in archive.namelist() if Path(item).name == name)
+                pcm, info = convert(archive.read(member), target_rms)
             samples.append(dict(pcm=pcm, frames=len(pcm), rate=RATE, root=60,
                                 bits=8, loop=False, tl=0))
-            report.append(dict(name=name, **info))
+            report.append(dict(info, name=name))
     tone = build_ton(samples)
     for i, (sample, info) in enumerate(zip(samples, report)):
         next_offset = samples[i+1]["tone_offset"] if i+1 < len(samples) else len(tone)
         info.update(offset=sample["tone_offset"], allocated_bytes=next_offset-sample["tone_offset"])
     assert ADDRESS + len(tone) <= 0x80000
-    out = ROOT / "assets/arcade-death-vocals"
     out.mkdir(exist_ok=True)
-    (out / "DEATHVOX.TON").write_bytes(tone)
-    (out / "manifest.json").write_text(json.dumps(dict(address=ADDRESS, bytes=len(tone),
-        sha256=digest(tone), residency="arcade", shared_tone_bank=2,
+    (out / filename).write_bytes(tone)
+    (out / manifest).write_text(json.dumps(dict(address=ADDRESS, bytes=len(tone),
+        sha256=digest(tone), residency=area, shared_tone_bank=2,
         rms_reference=dict(bank="BSFX.TON", program=BRUCE_HURT_PROGRAM, rate=BRUCE_HURT_RATE,
                            block_ms=20, relative_gate_db=ACTIVE_GATE_DB,
                            active_rms=round(target_rms, 4)), samples=report), indent=2) + "\n")
     ticks = [(s["frames"]*60 + RATE-1)//RATE for s in samples]
-    (ROOT / "src/arcade_death_vocal_data.h").write_text(
-        "#ifndef MF_ARCADE_DEATH_VOCAL_DATA_H\n#define MF_ARCADE_DEATH_VOCAL_DATA_H\n"
-        f"#define MF_DEATH_VOCAL_BYTES {len(tone)}u\n"
-        "#define MF_DEATH_VOCAL_TICKS {" + ",".join(map(str, ticks)) + "}\n#endif\n")
+    return len(tone), ticks
 
 
 if __name__ == "__main__":
