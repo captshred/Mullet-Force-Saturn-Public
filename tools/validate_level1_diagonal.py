@@ -150,6 +150,7 @@ ARCADE_HYBRID_PHASE1A_DELTA = {
 }
 ARCADE_DEATH_VOCALS_PHASE1A_DELTA = {
     "assets/arcade-death-vocals/DEATHVOX.TON", "assets/arcade-death-vocals/manifest.json",
+    "assets/arcade-death-vocals/CASVOX.TON", "assets/arcade-death-vocals/casino.json",
     "src/arcade_death_transport.h", "src/arcade_death_vocal_data.h", "src/arcade_death_vocals.h",
     "tools/pack-arcade-death-vocals.py", "tests/arcade_bank/death_vocals.c",
 }
